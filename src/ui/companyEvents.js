@@ -146,6 +146,15 @@ export function bindCompanyEvents(state) {
     content.querySelector('#confirm-event-choice')?.addEventListener('click', () => applyChoice(choice), { once: true });
   }
 
+  function refreshChoiceAvailability() {
+    if (!current || panel.classList.contains('hidden')) return;
+    content.querySelectorAll('[data-event-choice]').forEach(button => {
+      const choice = current?.choices[Number(button.dataset.eventChoice)];
+      if (!choice) return;
+      button.disabled = Boolean(choice.cost && state.money < choice.cost);
+    });
+  }
+
   function renderCurrent() {
     if (!current) return;
     title.textContent = 'Событие';
@@ -185,6 +194,8 @@ export function bindCompanyEvents(state) {
     event.stopImmediatePropagation();
     if (!current) openEvent(nextEvent());
   }, true);
+
+  state.addEventListener('change', refreshChoiceAvailability);
 
   window.addEventListener('stage-change', event => {
     clearTimeout(timer);
