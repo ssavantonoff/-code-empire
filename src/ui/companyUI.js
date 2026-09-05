@@ -199,15 +199,33 @@ export function bindCompanyUI(state) {
   }
 
   document.querySelectorAll('.bottom-nav button').forEach(button => button.addEventListener('click', interceptCompanyNavigation, true));
-  $('#goals-button')?.addEventListener('click', event => {
-    if (state.stage === 'company') { event.preventDefault(); event.stopImmediatePropagation(); renderCompanyPanel('goals'); }
-    else if (state.stage === 'startup') setTimeout(injectCompanyTransition, 0);
-  }, true);
+
+  const goalsButton = $('#goals-button');
+  if (goalsButton) {
+    const baseGoalsHandler = goalsButton.onclick;
+    goalsButton.onclick = event => {
+      if (state.stage === 'company') {
+        event?.preventDefault?.();
+        renderCompanyPanel('goals');
+        return;
+      }
+      baseGoalsHandler?.call(goalsButton, event);
+      if (state.stage === 'startup') setTimeout(injectCompanyTransition, 0);
+    };
+  }
+
   $('#close-panel')?.addEventListener('click', event => {
     if (state.stage !== 'company') return;
     event.preventDefault(); event.stopImmediatePropagation(); closeCompanyPanel();
   }, true);
   window.addEventListener('laptop-click', () => { if (state.stage === 'company' && companyRunning) clickBoost += 300; });
+
+  window.addEventListener('stage-change', event => {
+    if (event.detail !== 'company') return;
+    setCompanyNavigation(true);
+    closeCompanyPanel();
+    renderCompanyHud();
+  });
 
   const observer = new MutationObserver(() => { if (state.stage === 'startup') injectCompanyTransition(); });
   observer.observe(panelContent, { childList: true, subtree: false });
