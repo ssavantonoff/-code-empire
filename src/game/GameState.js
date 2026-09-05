@@ -84,10 +84,19 @@ export class GameState extends EventTarget {
   }
 
   get departmentLevelTotal() { return Object.values(this.departments).reduce((sum, level) => sum + level, 0); }
-  get departmentIncomePerSecond() { return this.departments.engineering * 500 + this.departments.sales * 900 + this.departments.operations * 350; }
+  get departmentIncomePerSecond() {
+    const base = this.departments.engineering * 500 + this.departments.sales * 900 + this.departments.operations * 350;
+    return Math.round(base * (this.purchases.has('company-analytics') ? 1.10 : 1));
+  }
   get companyContractSpeedMultiplier() { return 1 + (this.departments.engineering - 1) * 0.08; }
-  get companyContractRewardMultiplier() { return 1 + (this.departments.sales - 1) * 0.10; }
-  get companyExpenseReductionMultiplier() { return Math.max(0.68, 1 - (this.departments.operations - 1) * 0.08); }
+  get companyContractRewardMultiplier() {
+    const departmentBonus = 1 + (this.departments.sales - 1) * 0.10;
+    return departmentBonus * (this.purchases.has('company-key-accounts') ? 1.10 : 1);
+  }
+  get companyExpenseReductionMultiplier() {
+    const departmentReduction = Math.max(0.68, 1 - (this.departments.operations - 1) * 0.08);
+    return departmentReduction * (this.purchases.has('company-service-desk') ? 0.88 : 1);
+  }
   get companyExpensesPerSecond() {
     if (this.stage !== 'company') return 0;
     const base = 900 + this.departments.engineering * 220 + this.departments.sales * 300 + this.departments.operations * 180;
@@ -99,6 +108,11 @@ export class GameState extends EventTarget {
   upgradeDepartment(role, price) {
     if (this.stage !== 'company' || !(role in this.departments) || this.departments[role] >= this.maxDepartmentLevel || !this.spendMoney(price)) return false;
     this.departments[role] += 1; this.emitChange(); return true;
+  }
+
+  resetCompanyProgress() {
+    this.companyOpened = false;
+    this.departments = { engineering: 1, sales: 1, operations: 1 };
   }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
