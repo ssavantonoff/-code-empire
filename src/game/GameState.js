@@ -78,6 +78,20 @@ export class GameState extends EventTarget {
     return true;
   }
 
+  fireEmployee({ role, severance, income = 0, speedBonus = 0, rewardBonus = 0 }) {
+    if (this.stage !== 'studio') return false;
+    if (!(role in this.staff) || this.staff[role] <= 0) return false;
+    if (!this.spendMoney(severance)) return false;
+
+    this.staff[role] -= 1;
+    this.juniors = this.staff.junior;
+    this.teamIncomePerSecond = Math.max(0, this.teamIncomePerSecond - income);
+    if (speedBonus > 0) this.speedMultiplier /= 1 + speedBonus;
+    if (rewardBonus > 0) this.rewardMultiplier /= 1 + rewardBonus;
+    this.emitChange();
+    return true;
+  }
+
   hireJunior(price) {
     return this.hireEmployee({ role: 'junior', price, income: 100 });
   }
