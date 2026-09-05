@@ -6,6 +6,7 @@ export class GameState extends EventTarget {
     this.completedProjects = 0;
     this.speedMultiplier = 1;
     this.rewardMultiplier = 1;
+    this.clickPowerMs = 300;
     this.automation = false;
     this.purchases = new Set();
     this.stage = 'freelancer';
