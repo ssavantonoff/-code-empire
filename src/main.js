@@ -3,9 +3,11 @@ import './styles.css';
 import { OfficeScene } from './game/OfficeScene.js';
 import { GameState } from './game/GameState.js';
 import { bindUI } from './ui/bindUI.js';
+import { bindCompanyUI } from './ui/companyUI.js';
 
 const gameState = new GameState();
 bindUI(gameState);
+bindCompanyUI(gameState);
 
 const config = {
   type: Phaser.AUTO,
