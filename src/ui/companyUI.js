@@ -12,6 +12,13 @@ const COMPANY_INVESTMENTS = [
   { id: 'company-key-accounts', icon: '💼', name: 'Key Account программа', price: 1_200_000, text: '+10% к награде корпоративных контрактов' }
 ];
 
+const CLICK_UPGRADES = [
+  { id: 'company-click-2', level: 2, boost: 400, price: 250_000 },
+  { id: 'company-click-3', level: 3, boost: 550, price: 600_000 },
+  { id: 'company-click-4', level: 4, boost: 750, price: 1_200_000 },
+  { id: 'company-click-5', level: 5, boost: 1000, price: 2_500_000 }
+];
+
 const COMPANY_PROJECTS = [
   { id: 'enterprise-platform', icon: '🏙️', name: 'Enterprise-платформа', duration: 120_000, reward: 750_000, rep: 120, requirements: { engineering: 1, sales: 1 } },
   { id: 'digital-transformation', icon: '🔄', name: 'Цифровая трансформация бизнеса', duration: 150_000, reward: 1_100_000, rep: 170, requirements: { engineering: 2, sales: 2 } },
@@ -38,6 +45,22 @@ export function bindCompanyUI(state) {
   let clickBoost = 0;
   let passiveCarry = 0;
   let activeCompanyTab = 'office';
+
+  function clickLevel() {
+    let level = 1;
+    for (const upgrade of CLICK_UPGRADES) if (state.purchases.has(upgrade.id)) level = upgrade.level;
+    return level;
+  }
+
+  function clickPower() {
+    const level = clickLevel();
+    return level === 1 ? 300 : CLICK_UPGRADES.find(upgrade => upgrade.level === level)?.boost ?? 300;
+  }
+
+  function nextClickUpgrade() {
+    const level = clickLevel();
+    return CLICK_UPGRADES.find(upgrade => upgrade.level === level + 1) || null;
+  }
 
   function setCompanyNavigation(enabled) {
     const labels = enabled
@@ -120,10 +143,16 @@ export function bindCompanyUI(state) {
 
   function renderCompanyGrowth() {
     panelTitle.textContent = 'Финансы';
-    panelContent.innerHTML = `<div class="goal-hero"><span>📊</span><div><small>Экономика бизнеса</small><h3>Доходы, расходы и стратегические вложения</h3></div></div><div class="startup-stats"><span>📈 <b>+${fmt(state.companyGrossIncomePerSecond)}</b><small>валовый доход ₽/сек</small></span><span>📉 <b>−${fmt(state.companyExpensesPerSecond)}</b><small>расходы ₽/сек</small></span><span>💵 <b>+${fmt(state.companyNetIncomePerSecond)}</b><small>чистая прибыль ₽/сек</small></span></div><p class="panel-note">В отличие от прежнего «Развития», здесь есть и информация, и решения. Стратегические вложения покупаются один раз и меняют экономику компании.</p><div class="card-list">${COMPANY_INVESTMENTS.map(item => {
+    const clickUpgrade = nextClickUpgrade();
+    const clickCard = card(`<div class="item-main"><div class="item-icon">⚡</div><div><strong>Инструменты разработки · Lv.${clickLevel()}</strong><small>Сейчас один клик ускоряет контракт на ${clickPower() / 1000} сек.${clickUpgrade ? ` Следующий уровень: ${clickUpgrade.boost / 1000} сек.` : ' Максимальный уровень.'}</small></div></div><div class="item-actions"><b>${clickUpgrade ? `${fmt(clickUpgrade.price)} ₽` : 'MAX'}</b><button id="upgrade-company-click" ${(!clickUpgrade || state.money < clickUpgrade.price) ? 'disabled' : ''}>${clickUpgrade ? 'Улучшить' : 'Готово'}</button></div>`);
+    panelContent.innerHTML = `<div class="goal-hero"><span>📊</span><div><small>Экономика бизнеса</small><h3>Доходы, расходы и стратегические вложения</h3></div></div><div class="startup-stats"><span>📈 <b>+${fmt(state.companyGrossIncomePerSecond)}</b><small>валовый доход ₽/сек</small></span><span>📉 <b>−${fmt(state.companyExpensesPerSecond)}</b><small>расходы ₽/сек</small></span><span>💵 <b>+${fmt(state.companyNetIncomePerSecond)}</b><small>чистая прибыль ₽/сек</small></span></div><p class="panel-note">Стратегические вложения меняют экономику компании, а инструменты разработки усиливают ручное ускорение контрактов.</p><div class="card-list">${clickCard}${COMPANY_INVESTMENTS.map(item => {
       const bought = state.purchases.has(item.id);
       return card(`<div class="item-main"><div class="item-icon">${item.icon}</div><div><strong>${item.name}</strong><small>${item.text}</small></div></div><div class="item-actions"><b>${bought ? 'Куплено' : `${fmt(item.price)} ₽`}</b><button data-company-investment="${item.id}" ${(bought || state.money < item.price) ? 'disabled' : ''}>${bought ? '✓' : 'Инвестировать'}</button></div>`);
     }).join('')}</div>`;
+    $('#upgrade-company-click')?.addEventListener('click', () => {
+      const upgrade = nextClickUpgrade();
+      if (upgrade && state.buy(upgrade.id, upgrade.price, () => {})) renderCompanyGrowth();
+    });
     panelContent.querySelectorAll('[data-company-investment]').forEach(button => button.onclick = () => {
       const item = COMPANY_INVESTMENTS.find(entry => entry.id === button.dataset.companyInvestment);
       if (item && state.buy(item.id, item.price, () => {})) renderCompanyGrowth();
@@ -230,7 +259,7 @@ export function bindCompanyUI(state) {
     if (state.stage !== 'company') return;
     event.preventDefault(); event.stopImmediatePropagation(); closeCompanyPanel();
   }, true);
-  window.addEventListener('laptop-click', () => { if (state.stage === 'company' && companyRunning) clickBoost += 300; });
+  window.addEventListener('laptop-click', () => { if (state.stage === 'company' && companyRunning) clickBoost += clickPower(); });
   window.addEventListener('company-event-project', event => {
     if (state.stage !== 'company' || !event.detail) return;
     beginCompanyProject(event.detail);
