@@ -29,6 +29,15 @@ const STUDIO_UPGRADES = [
   { id: 'studio-sales', icon: '🤖', name: 'Автоматизация отдела продаж', price: 100000, text: '+500 ₽/сек пассивного дохода', effect: s => s.studioIncomePerSecond += 500 }
 ];
 
+const STAFF = [
+  { role: 'junior', icon: '👨‍💻', name: 'Junior-разработчик', basePrice: 10000, income: 100, unlockRep: 0, text: '+100 ₽/сек' },
+  { role: 'middle', icon: '🧑‍💻', name: 'Middle-разработчик', basePrice: 35000, income: 300, unlockRep: 80, text: '+300 ₽/сек' },
+  { role: 'marketer', icon: '📣', name: 'Маркетолог', basePrice: 70000, income: 400, unlockRep: 120, text: '+400 ₽/сек' },
+  { role: 'senior', icon: '🧠', name: 'Senior-разработчик', basePrice: 80000, income: 600, speedBonus: .05, unlockRep: 150, text: '+600 ₽/сек и +5% скорости' },
+  { role: 'pm', icon: '📋', name: 'Project Manager', basePrice: 90000, income: 100, rewardBonus: .05, unlockRep: 180, text: '+100 ₽/сек и +5% награды' }
+];
+
+const STUDIO_PRICE = 15000;
 const STARTUP_PRICE = 300000;
 
 export function bindUI(state) {
@@ -59,7 +68,7 @@ export function bindUI(state) {
   const freelancerGoals = () => [
     { ok: state.completedProjects >= 10, text: `Выполнить 10 проектов (${Math.min(state.completedProjects, 10)}/10)` },
     { ok: state.automation, text: 'Настроить автоматизацию' },
-    { ok: state.money >= 15000, text: `Накопить 15 000 ₽ (${fmt(state.money)}/15 000)` }
+    { ok: state.money >= STUDIO_PRICE, text: `Накопить ${fmt(STUDIO_PRICE)} ₽ (${fmt(state.money)}/${fmt(STUDIO_PRICE)})` }
   ];
 
   const studioGoals = () => [
@@ -85,10 +94,7 @@ export function bindUI(state) {
   const card = html => `<div class="item-card">${html}</div>`;
 
   function renderUpgradeList(upgrades, intro, studio = false) {
-    const hero = studio
-      ? '<div class="goal-hero"><span>🏢</span><div><small>Развитие студии</small><h3>Строй бизнес, а не только команду</h3></div></div>'
-      : '';
-
+    const hero = studio ? '<div class="goal-hero"><span>🏢</span><div><small>Развитие студии</small><h3>Строй бизнес, а не только команду</h3></div></div>' : '';
     panelContent.innerHTML = `${hero}<p class="panel-note">${intro}</p><div class="card-list">${upgrades.map(u => {
       const bought = state.purchases.has(u.id);
       return card(`<div class="item-main"><div class="item-icon">${u.icon}</div><div><strong>${u.name}</strong><small>${u.text}</small></div></div><div class="item-actions"><b>${bought ? 'Куплено' : fmt(u.price) + ' ₽'}</b><button data-upgrade="${u.id}" ${(bought || state.money < u.price) ? 'disabled' : ''}>${bought ? '✓' : 'Купить'}</button></div>`);
@@ -97,11 +103,39 @@ export function bindUI(state) {
     panelContent.querySelectorAll('[data-upgrade]').forEach(button => {
       button.onclick = () => {
         const upgrade = upgrades.find(u => u.id === button.dataset.upgrade);
-        if (!upgrade) return;
-        if (state.buy(upgrade.id, upgrade.price, upgrade.effect)) {
+        if (upgrade && state.buy(upgrade.id, upgrade.price, upgrade.effect)) {
           window.dispatchEvent(new CustomEvent('office-upgrade', { detail: upgrade.id }));
           renderHud();
           renderPanel('growth');
+        }
+      };
+    });
+  }
+
+  function renderTeam() {
+    panelTitle.textContent = 'Команда';
+    const full = state.employeeCount >= state.employeeLimit;
+    panelContent.innerHTML = `
+      <div class="team-summary"><span>👥 Сотрудники: <b>${state.employeeCount}/${state.employeeLimit}</b></span><span>💵 Команда: <b>+${fmt(state.teamIncomePerSecond)} ₽/сек</b></span></div>
+      ${full ? '<p class="panel-note team-limit-note">В маленькой студии все 6 рабочих мест заняты.</p>' : '<p class="panel-note">У офиса 6 рабочих мест. Выбирай состав команды — места ограничены.</p>'}
+      <div class="card-list">${STAFF.map(member => {
+        const count = state.staff[member.role] ?? 0;
+        const price = Math.round(member.basePrice * Math.pow(1.35, count));
+        const locked = state.reputation < member.unlockRep;
+        const disabled = full || locked || state.money < price;
+        return card(`<div class="item-main"><div class="item-icon">${member.icon}</div><div><strong>${member.name}${count ? ` ×${count}` : ''}</strong><small>${member.text}${member.unlockRep ? ` · нужно ${member.unlockRep} ⭐` : ''}</small></div></div><div class="item-actions"><b>${locked ? 'Закрыто' : fmt(price) + ' ₽'}</b><button data-hire-role="${member.role}" ${disabled ? 'disabled' : ''}>${full ? 'Нет мест' : locked ? '🔒' : 'Нанять'}</button></div>`);
+      }).join('')}</div>`;
+
+    panelContent.querySelectorAll('[data-hire-role]').forEach(button => {
+      button.onclick = () => {
+        const member = STAFF.find(x => x.role === button.dataset.hireRole);
+        if (!member) return;
+        const count = state.staff[member.role] ?? 0;
+        const price = Math.round(member.basePrice * Math.pow(1.35, count));
+        if (state.hireEmployee({ ...member, price })) {
+          window.dispatchEvent(new CustomEvent('team-change', { detail: state.employeeCount }));
+          renderHud();
+          renderTeam();
         }
       };
     });
@@ -117,7 +151,6 @@ export function bindUI(state) {
         panelContent.innerHTML = '<div class="goal-hero"><span>💻</span><div><small>Проект уже выполняется</small><h3>Сначала заверши текущий заказ</h3></div></div><p class="panel-note">Нажимай на любой ноутбук в офисе, чтобы ускорять текущий проект.</p>';
         return;
       }
-
       const projects = currentProjects();
       const intro = state.stage === 'freelancer' ? 'Выбери заказ. Во время работы нажимай на ноутбук, чтобы ускоряться.' : 'Студия берёт более крупные контракты. Выбери следующий проект для команды.';
       panelContent.innerHTML = `<p class="panel-note">${intro}</p><div class="card-list">${projects.map(p => card(`<div class="item-main"><div class="item-icon">${p.icon}</div><div><strong>${p.name}</strong><small>${p.duration / 1000} сек · +${p.rep} ⭐ ${p.unlock ? `· нужно ${p.unlock} проектов` : ''}</small></div></div><div class="item-actions"><b>${fmt(p.reward)} ₽</b><button data-project="${p.id}" ${!unlocked(p) ? 'disabled' : ''}>${unlocked(p) ? 'Взять' : '🔒'}</button></div>`)).join('')}</div>`;
@@ -136,17 +169,7 @@ export function bindUI(state) {
       else renderUpgradeList(STUDIO_UPGRADES, 'Инвестируй в инфраструктуру. Одни улучшения усиливают контракты, другие создают постоянный пассивный доход.', true);
     }
     else if (tab === 'team') {
-      panelTitle.textContent = 'Команда';
-      const price = Math.round(10000 * Math.pow(1.5, state.juniors));
-      panelContent.innerHTML = `<div class="team-summary"><span>👨‍💻 Junior: <b>${state.juniors}</b></span><span>💵 Команда: <b>+${fmt(state.teamIncomePerSecond)} ₽/сек</b></span></div>${card(`<div class="item-main"><div class="item-icon">👨‍💻</div><div><strong>Junior-разработчик</strong><small>Автоматически приносит +100 ₽/сек</small></div></div><div class="item-actions"><b>${fmt(price)} ₽</b><button id="hire-junior" ${state.money < price ? 'disabled' : ''}>Нанять</button></div>`)}`;
-      const hire = $('#hire-junior');
-      if (hire) hire.onclick = () => {
-        if (state.hireJunior(price)) {
-          window.dispatchEvent(new CustomEvent('team-change', { detail: state.juniors }));
-          renderHud();
-          renderPanel('team');
-        }
-      };
+      renderTeam();
     }
     else if (tab === 'goals') {
       panelTitle.textContent = 'Цель главы';
@@ -154,13 +177,15 @@ export function bindUI(state) {
       const ready = currentGoals.every(g => g.ok);
 
       if (state.stage === 'freelancer') {
-        panelContent.innerHTML = `<div class="goal-hero"><span>🏢</span><div><small>Следующий этап</small><h3>Открыть студию</h3></div></div><div class="goal-list">${currentGoals.map(g => `<div class="goal ${g.ok ? 'done' : ''}">${g.ok ? '✅' : '⬜'} <span>${g.text}</span></div>`).join('')}</div>${ready ? '<button class="primary big" id="open-studio">Открыть студию</button>' : '<p class="panel-note">Выполни все условия для перехода дальше.</p>'}`;
+        panelContent.innerHTML = `<div class="goal-hero"><span>🏢</span><div><small>Следующий этап</small><h3>Открыть студию</h3></div></div><div class="goal-list">${currentGoals.map(g => `<div class="goal ${g.ok ? 'done' : ''}">${g.ok ? '✅' : '⬜'} <span>${g.text}</span></div>`).join('')}</div>${card(`<div class="item-main"><div class="item-icon">🔑</div><div><strong>Открытие студии</strong><small>Аренда офиса, мебель и запуск бизнеса.</small></div></div><div class="item-actions"><b>${fmt(STUDIO_PRICE)} ₽</b><button id="open-studio" ${ready ? '' : 'disabled'}>Открыть</button></div>`)}<p class="panel-note">${ready ? `Все условия выполнены. Открытие студии спишет ${fmt(STUDIO_PRICE)} ₽.` : 'Выполни все условия для перехода дальше.'}</p>`;
         const btn = $('#open-studio');
-        if (btn) btn.onclick = () => {
-          state.openStudio();
-          closePanel();
-          window.dispatchEvent(new CustomEvent('stage-change', { detail: 'studio' }));
-          renderHud();
+        if (btn && ready) btn.onclick = () => {
+          if (state.openStudio(STUDIO_PRICE)) {
+            closePanel();
+            window.dispatchEvent(new CustomEvent('stage-change', { detail: 'studio' }));
+            window.dispatchEvent(new CustomEvent('team-change', { detail: state.employeeCount }));
+            renderHud();
+          }
         };
       } else {
         const canFund = ready && state.money >= STARTUP_PRICE && !state.startupFunded;
@@ -208,7 +233,6 @@ export function bindUI(state) {
         requestAnimationFrame(frame);
         return;
       }
-
       const earned = Math.round(project.reward * state.rewardMultiplier);
       state.completeProject(project.reward, project.rep);
       running = false;
@@ -222,13 +246,19 @@ export function bindUI(state) {
     requestAnimationFrame(frame);
   }
 
+  function resetStaff() {
+    state.staff = { junior: 0, middle: 0, senior: 0, pm: 0, marketer: 0 };
+    state.juniors = 0;
+    state.teamIncomePerSecond = 0;
+  }
+
   function ensureDevPanel() {
     let dev = document.querySelector('#dev-panel');
     if (dev) return dev;
     dev = document.createElement('div');
     dev.id = 'dev-panel';
     dev.style.cssText = 'position:fixed;right:16px;top:76px;z-index:9999;width:260px;padding:14px;border-radius:16px;background:rgba(15,18,28,.96);color:white;box-shadow:0 16px 50px rgba(0,0,0,.35);font-family:inherit;display:none;border:1px solid rgba(255,255,255,.12)';
-    dev.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><strong>🧪 DEV-панель</strong><small style="opacity:.65">D — закрыть</small></div><div style="display:grid;gap:8px"><button data-dev="money">+100 000 ₽</button><button data-dev="rep">+100 репутации</button><button data-dev="studio">Открыть студию</button><button data-dev="juniors">Нанять 3 Junior</button><button data-dev="freelancer">Вернуться к фрилансеру</button><button data-dev="reset">Сбросить тестовый прогресс</button></div>';
+    dev.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><strong>🧪 DEV-панель</strong><small style="opacity:.65">D — закрыть</small></div><div style="display:grid;gap:8px"><button data-dev="money">+100 000 ₽</button><button data-dev="rep">+100 репутации</button><button data-dev="studio">Открыть студию бесплатно</button><button data-dev="juniors">Добавить 3 Junior</button><button data-dev="freelancer">Вернуться к фрилансеру</button><button data-dev="reset">Сбросить тестовый прогресс</button></div>';
     dev.querySelectorAll('button').forEach(button => button.style.cssText = 'padding:10px 12px;border:0;border-radius:10px;cursor:pointer;font:inherit;font-weight:700');
     dev.addEventListener('click', event => {
       const action = event.target?.dataset?.dev;
@@ -238,13 +268,19 @@ export function bindUI(state) {
       else if (action === 'studio' && state.stage === 'freelancer') { state.openStudio(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'studio' })); }
       else if (action === 'juniors') {
         if (state.stage === 'freelancer') { state.openStudio(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'studio' })); }
-        state.juniors = Math.max(state.juniors, 3); state.teamIncomePerSecond = state.juniors * 100; state.emitChange(); window.dispatchEvent(new CustomEvent('team-change', { detail: state.juniors }));
+        while (state.staff.junior < 3 && state.employeeCount < state.employeeLimit) {
+          state.staff.junior += 1;
+          state.teamIncomePerSecond += 100;
+        }
+        state.juniors = state.staff.junior;
+        state.emitChange();
+        window.dispatchEvent(new CustomEvent('team-change', { detail: state.employeeCount }));
       }
       else if (action === 'freelancer') {
-        state.stage = 'freelancer'; state.juniors = 0; state.teamIncomePerSecond = 0; state.studioIncomePerSecond = 0; state.startupFunded = false; state.emitChange(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' })); window.dispatchEvent(new CustomEvent('team-change', { detail: 0 }));
+        state.stage = 'freelancer'; resetStaff(); state.studioIncomePerSecond = 0; state.startupFunded = false; state.emitChange(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' })); window.dispatchEvent(new CustomEvent('team-change', { detail: 0 }));
       }
       else if (action === 'reset') {
-        state.money = 0; state.reputation = 0; state.completedProjects = 0; state.speedMultiplier = 1; state.rewardMultiplier = 1; state.automation = false; state.purchases.clear(); state.stage = 'freelancer'; state.juniors = 0; state.teamIncomePerSecond = 0; state.studioIncomePerSecond = 0; state.startupFunded = false; state.emitChange(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' })); window.dispatchEvent(new CustomEvent('team-change', { detail: 0 })); closePanel();
+        state.money = 0; state.reputation = 0; state.completedProjects = 0; state.speedMultiplier = 1; state.rewardMultiplier = 1; state.automation = false; state.purchases.clear(); state.stage = 'freelancer'; resetStaff(); state.studioIncomePerSecond = 0; state.startupFunded = false; state.emitChange(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' })); window.dispatchEvent(new CustomEvent('team-change', { detail: 0 })); closePanel();
       }
       renderHud();
       if (!panel.classList.contains('hidden') && activeTab !== 'office') renderPanel(activeTab);
