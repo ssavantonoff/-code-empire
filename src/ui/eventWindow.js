@@ -1,7 +1,8 @@
 const EVENT_TYPES={
 'Срочный заказ':'warning','Рекомендация клиента':'positive','Проблема с ноутбуком':'negative','Щедрый клиент':'positive','Негативный отзыв':'negative','Помощь сообществу':'warning','Продажа старого шаблона':'positive',
 'Крупный клиент':'positive','Клиент недоволен':'negative','Студию заметили':'positive','Партнёрское агентство':'positive','Сломалось оборудование':'negative','Номинация на премию':'positive','Вернулся старый клиент':'positive',
-'Вирусный рост CodeFlow':'positive','Сбой серверов':'negative','Корпоративный лид':'positive','Обзор CodeFlow':'positive','Найдена уязвимость':'negative','Приглашение на демо':'warning','Запрос на интеграцию':'positive'
+'Вирусный рост CodeFlow':'positive','Сбой серверов':'negative','Корпоративный лид':'positive','Обзор CodeFlow':'positive','Найдена уязвимость':'negative','Приглашение на демо':'warning','Запрос на интеграцию':'positive',
+'Крупный корпоративный клиент':'positive','Сбой инфраструктуры':'negative','Конкурент переманивает специалистов':'negative','Отраслевой рейтинг':'positive','Крупный тендер':'warning','Критическая уязвимость':'negative','Стратегическое партнёрство':'warning'
 };
 const TIMEOUT_CHOICE={negative:1,positive:1,warning:1};
 const EVENT_DURATION=15000;
