@@ -1,9 +1,16 @@
 const COMPANY_PRICE = 1_500_000;
+const STRATEGY_SWITCH_PRICE = 400_000;
 
 const DEPARTMENTS = [
   { role: 'engineering', icon: '🧠', name: 'Разработка', basePrice: 450_000, text: '+500 ₽/сек за уровень · +8% скорости корпоративных контрактов' },
-  { role: 'sales', icon: '🤝', name: 'Продажи', basePrice: 550_000, text: '+900 ₽/сек за уровень · +10% награды за корпоративные контракты' },
+  { role: 'sales', icon: '🤝', name: 'Продажи', basePrice: 550_000, text: '+900 ₽/сек за уровень · +10% награды корпоративных контрактов' },
   { role: 'operations', icon: '🛡️', name: 'Инфраструктура', basePrice: 400_000, text: '+350 ₽/сек за уровень · −8% операционных расходов' }
+];
+
+const COMPANY_STRATEGIES = [
+  { id: 'technology', icon: '🧠', name: 'Технологическое лидерство', text: '+15% скорости контрактов · +5% расходов', short: 'скорость и сложные проекты' },
+  { id: 'growth', icon: '🚀', name: 'Агрессивный рост', text: '+15% награды контрактов · +10% расходов', short: 'максимум выручки' },
+  { id: 'efficiency', icon: '⚙️', name: 'Операционная эффективность', text: '−18% расходов · −8% дохода отделов и наград', short: 'стабильная прибыль' }
 ];
 
 const COMPANY_INVESTMENTS = [
@@ -18,6 +25,12 @@ const COMPANY_PROJECTS = [
   { id: 'critical-infrastructure', icon: '🛰️', name: 'Критическая облачная инфраструктура', duration: 180_000, reward: 1_500_000, rep: 220, requirements: { engineering: 3, operations: 3 } },
   { id: 'national-rollout', icon: '🌐', name: 'Национальный запуск платформы', duration: 210_000, reward: 2_200_000, rep: 300, requirements: { engineering: 4, sales: 3, operations: 3 } }
 ];
+
+const STRATEGY_PROJECTS = {
+  technology: { id: 'ai-modernization', icon: '🤖', name: 'AI-модернизация банка', duration: 190_000, reward: 2_600_000, rep: 280, requirements: { engineering: 3, operations: 2 } },
+  growth: { id: 'market-expansion', icon: '📈', name: 'Масштабирование маркетплейса', duration: 200_000, reward: 2_900_000, rep: 300, requirements: { engineering: 2, sales: 4 } },
+  efficiency: { id: 'cost-optimization', icon: '🏦', name: 'Оптимизация банковской платформы', duration: 175_000, reward: 2_300_000, rep: 260, requirements: { engineering: 2, operations: 4 } }
+};
 
 export function bindCompanyUI(state) {
   const $ = selector => document.querySelector(selector);
@@ -50,8 +63,13 @@ export function bindCompanyUI(state) {
     });
   }
 
+  function currentStrategy() {
+    return COMPANY_STRATEGIES.find(strategy => strategy.id === state.companyStrategy) || null;
+  }
+
   function companyGoals() {
     return [
+      { ok: state.companyStrategy !== 'balanced', text: `Выбрать стратегию компании${currentStrategy() ? ` (${currentStrategy().name})` : ''}` },
       { ok: state.departments.engineering >= 3, text: `Разработка Lv.3 (${state.departments.engineering}/3)` },
       { ok: state.departments.sales >= 3, text: `Продажи Lv.3 (${state.departments.sales}/3)` },
       { ok: state.departments.operations >= 3, text: `Инфраструктура Lv.3 (${state.departments.operations}/3)` },
@@ -107,7 +125,7 @@ export function bindCompanyUI(state) {
 
   function renderDepartments() {
     panelTitle.textContent = 'Отделы';
-    panelContent.innerHTML = `<div class="goal-hero"><span>🏬</span><div><small>Главный рычаг роста</small><h3>Управляй тремя направлениями компании</h3></div></div><p class="panel-note">Здесь находятся реальные улучшения главы. Разработка ускоряет контракты, продажи повышают их стоимость, инфраструктура уменьшает расходы.</p><div class="card-list">${DEPARTMENTS.map(department => {
+    panelContent.innerHTML = `<div class="goal-hero"><span>🏬</span><div><small>Главный рычаг роста</small><h3>Управляй тремя направлениями компании</h3></div></div><p class="panel-note">Разработка ускоряет контракты, продажи повышают их стоимость, инфраструктура уменьшает расходы. Некоторые крупные проекты требуют конкретного уровня отдела.</p><div class="card-list">${DEPARTMENTS.map(department => {
       const level = state.departments[department.role], maxed = level >= state.maxDepartmentLevel, price = departmentPrice(department);
       return card(`<div class="item-main"><div class="item-icon">${department.icon}</div><div><strong>${department.name} · Lv.${level}</strong><small>${department.text}</small></div></div><div class="item-actions"><b>${maxed ? 'MAX' : `${fmt(price)} ₽`}</b><button data-department="${department.role}" ${(maxed || state.money < price) ? 'disabled' : ''}>${maxed ? 'Готово' : 'Расширить'}</button></div>`);
     }).join('')}</div>`;
@@ -120,10 +138,22 @@ export function bindCompanyUI(state) {
 
   function renderCompanyGrowth() {
     panelTitle.textContent = 'Финансы';
-    panelContent.innerHTML = `<div class="goal-hero"><span>📊</span><div><small>Экономика бизнеса</small><h3>Доходы, расходы и стратегические вложения</h3></div></div><div class="startup-stats"><span>📈 <b>+${fmt(state.companyGrossIncomePerSecond)}</b><small>валовый доход ₽/сек</small></span><span>📉 <b>−${fmt(state.companyExpensesPerSecond)}</b><small>расходы ₽/сек</small></span><span>💵 <b>+${fmt(state.companyNetIncomePerSecond)}</b><small>чистая прибыль ₽/сек</small></span></div><p class="panel-note">В отличие от прежнего «Развития», здесь есть и информация, и решения. Стратегические вложения покупаются один раз и меняют экономику компании.</p><div class="card-list">${COMPANY_INVESTMENTS.map(item => {
+    const strategy = currentStrategy();
+    const firstChoice = state.companyStrategy === 'balanced';
+    panelContent.innerHTML = `<div class="goal-hero"><span>📊</span><div><small>Экономика бизнеса</small><h3>Выбирай направление, а не просто покупай бонусы</h3></div></div><div class="startup-stats"><span>📈 <b>+${fmt(state.companyGrossIncomePerSecond)}</b><small>валовый доход ₽/сек</small></span><span>📉 <b>−${fmt(state.companyExpensesPerSecond)}</b><small>расходы ₽/сек</small></span><span>💵 <b>+${fmt(state.companyNetIncomePerSecond)}</b><small>чистая прибыль ₽/сек</small></span></div><p class="panel-note">${strategy ? `Текущая стратегия: <b>${strategy.name}</b> — ${strategy.short}. Сменить направление можно за ${fmt(STRATEGY_SWITCH_PRICE)} ₽.` : 'Сейчас компания работает без специализации. Первый выбор стратегии бесплатный, дальше смена направления стоит денег.'}</p><div class="card-list">${COMPANY_STRATEGIES.map(item => {
+      const active = state.companyStrategy === item.id;
+      const price = firstChoice ? 0 : STRATEGY_SWITCH_PRICE;
+      const disabled = active || (!firstChoice && state.money < price);
+      return card(`<div class="item-main"><div class="item-icon">${item.icon}</div><div><strong>${item.name}</strong><small>${item.text}</small></div></div><div class="item-actions"><b>${active ? 'Активна' : firstChoice ? 'Бесплатно' : `${fmt(price)} ₽`}</b><button data-company-strategy="${item.id}" ${disabled ? 'disabled' : ''}>${active ? '✓' : firstChoice ? 'Выбрать' : 'Сменить'}</button></div>`);
+    }).join('')}</div><p class="panel-note">Стратегия также открывает один специальный корпоративный контракт во вкладке «Контракты».</p><div class="card-list">${COMPANY_INVESTMENTS.map(item => {
       const bought = state.purchases.has(item.id);
       return card(`<div class="item-main"><div class="item-icon">${item.icon}</div><div><strong>${item.name}</strong><small>${item.text}</small></div></div><div class="item-actions"><b>${bought ? 'Куплено' : `${fmt(item.price)} ₽`}</b><button data-company-investment="${item.id}" ${(bought || state.money < item.price) ? 'disabled' : ''}>${bought ? '✓' : 'Инвестировать'}</button></div>`);
     }).join('')}</div>`;
+
+    panelContent.querySelectorAll('[data-company-strategy]').forEach(button => button.onclick = () => {
+      const price = state.companyStrategy === 'balanced' ? 0 : STRATEGY_SWITCH_PRICE;
+      if (state.setCompanyStrategy(button.dataset.companyStrategy, price)) renderCompanyGrowth();
+    });
     panelContent.querySelectorAll('[data-company-investment]').forEach(button => button.onclick = () => {
       const item = COMPANY_INVESTMENTS.find(entry => entry.id === button.dataset.companyInvestment);
       if (item && state.buy(item.id, item.price, () => {})) renderCompanyGrowth();
@@ -136,18 +166,22 @@ export function bindCompanyUI(state) {
     return Object.entries(project.requirements || {}).filter(([role, level]) => state.departments[role] < level).map(([role, level]) => `${labels[role]} Lv.${level}`).join(' · ');
   }
 
+  function projectCard(project, special = false) {
+    const unlocked = projectUnlocked(project), requirement = projectRequirement(project), reward = Math.round(project.reward * state.rewardMultiplier * state.companyContractRewardMultiplier);
+    return card(`<div class="item-main"><div class="item-icon">${project.icon}</div><div><strong>${project.name}${special ? ' · спецконтракт' : ''}</strong><small>${Math.round(project.duration / 1000 / state.companyContractSpeedMultiplier)} сек · +${project.rep} ⭐${requirement ? ` · нужно ${requirement}` : ''}</small></div></div><div class="item-actions"><b>${fmt(reward)} ₽</b><button data-company-project="${project.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? 'Взять' : '🔒'}</button></div>`);
+  }
+
   function renderCompanyWork() {
     panelTitle.textContent = 'Контракты';
     if (companyRunning) {
-      panelContent.innerHTML = '<div class="goal-hero"><span>💼</span><div><small>Корпоративный контракт</small><h3>Сначала заверши текущий проект</h3></div></div><p class="panel-note">Разработка ускоряет выполнение таких контрактов.</p>';
+      panelContent.innerHTML = '<div class="goal-hero"><span>💼</span><div><small>Корпоративный контракт</small><h3>Сначала заверши текущий проект</h3></div></div><p class="panel-note">Разработка и выбранная стратегия влияют на скорость выполнения.</p>';
       return;
     }
-    panelContent.innerHTML = `<div class="goal-hero"><span>💼</span><div><small>Основной активный заработок</small><h3>Крупные корпоративные проекты</h3></div></div><p class="panel-note">Новые контракты открываются конкретными уровнями отделов, поэтому развитие компании напрямую меняет доступную работу.</p><div class="card-list">${COMPANY_PROJECTS.map(project => {
-      const unlocked = projectUnlocked(project), requirement = projectRequirement(project), reward = Math.round(project.reward * state.rewardMultiplier * state.companyContractRewardMultiplier);
-      return card(`<div class="item-main"><div class="item-icon">${project.icon}</div><div><strong>${project.name}</strong><small>${Math.round(project.duration / 1000 / state.companyContractSpeedMultiplier)} сек · +${project.rep} ⭐${requirement ? ` · нужно ${requirement}` : ''}</small></div></div><div class="item-actions"><b>${fmt(reward)} ₽</b><button data-company-project="${project.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? 'Взять' : '🔒'}</button></div>`);
-    }).join('')}</div>`;
+    const special = STRATEGY_PROJECTS[state.companyStrategy];
+    const projects = special ? [...COMPANY_PROJECTS, special] : COMPANY_PROJECTS;
+    panelContent.innerHTML = `<div class="goal-hero"><span>💼</span><div><small>Основной активный заработок</small><h3>Крупные корпоративные проекты</h3></div></div><p class="panel-note">Отделы открывают более сложные контракты. ${special ? `Стратегия «${currentStrategy().name}» дала компании отдельный спецконтракт.` : 'Выбери стратегию в «Финансах», чтобы открыть дополнительный спецконтракт.'}</p><div class="card-list">${COMPANY_PROJECTS.map(project => projectCard(project)).join('')}${special ? projectCard(special, true) : ''}</div>`;
     panelContent.querySelectorAll('[data-company-project]').forEach(button => button.onclick = () => {
-      const project = COMPANY_PROJECTS.find(item => item.id === button.dataset.companyProject);
+      const project = projects.find(item => item.id === button.dataset.companyProject);
       if (project && projectUnlocked(project)) beginCompanyProject(project);
     });
   }
@@ -155,7 +189,7 @@ export function bindCompanyUI(state) {
   function renderCompanyGoals() {
     panelTitle.textContent = 'Цель главы';
     const goals = companyGoals();
-    panelContent.innerHTML = `<div class="goal-hero"><span>🏙️</span><div><small>Глава 4</small><h3>Построить устойчивую IT-компанию</h3></div></div><div class="goal-list">${goals.map(goal => `<div class="goal ${goal.ok ? 'done' : ''}">${goal.ok ? '✅' : '⬜'} <span>${goal.text}</span></div>`).join('')}</div><p class="panel-note">Следующий этап пока не открыт: сначала проверяем, насколько хорошо работает управление компанией.</p>`;
+    panelContent.innerHTML = `<div class="goal-hero"><span>🏙️</span><div><small>Глава 4</small><h3>Построить устойчивую IT-компанию</h3></div></div><div class="goal-list">${goals.map(goal => `<div class="goal ${goal.ok ? 'done' : ''}">${goal.ok ? '✅' : '⬜'} <span>${goal.text}</span></div>`).join('')}</div><p class="panel-note">В этой главе важно не только увеличить цифры, но и выбрать, какой компанией ты строишь Code Empire.</p>`;
   }
 
   function renderCompanyPanel(tab) {
