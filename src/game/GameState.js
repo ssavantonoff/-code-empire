@@ -153,14 +153,45 @@ export class GameState extends EventTarget {
     return true;
   }
 
+  get staffExpensesPerSecond() {
+    return this.staff.junior * 25 +
+      this.staff.middle * 80 +
+      this.staff.pm * 35 +
+      this.staff.senior * 170 +
+      this.staff.marketer * 110;
+  }
+
+  get officeExpensesPerSecond() {
+    if (this.stage === 'studio' || this.stage === 'startup') return 40;
+    return 0;
+  }
+
+  get serverExpensesPerSecond() {
+    if (this.stage !== 'startup') return 0;
+    return [0, 60, 140, 240, 380][this.serverLevel] ?? 380;
+  }
+
+  get totalExpensesPerSecond() {
+    if (this.stage === 'freelancer') return 0;
+    return this.staffExpensesPerSecond + this.officeExpensesPerSecond + this.serverExpensesPerSecond;
+  }
+
   get totalStudioIncomePerSecond() {
     return this.teamIncomePerSecond + this.studioIncomePerSecond;
   }
 
-  get totalIncomePerSecond() {
+  get grossIncomePerSecond() {
     if (this.stage === 'startup') return this.totalStudioIncomePerSecond + this.productIncomePerSecond;
     if (this.stage === 'studio') return this.totalStudioIncomePerSecond;
     return this.automation ? 50 : 0;
+  }
+
+  get netIncomePerSecond() {
+    return this.grossIncomePerSecond - this.totalExpensesPerSecond;
+  }
+
+  get totalIncomePerSecond() {
+    return this.netIncomePerSecond;
   }
 
   emitChange() {
