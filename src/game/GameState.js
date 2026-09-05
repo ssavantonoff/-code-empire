@@ -11,17 +11,17 @@ export class GameState extends EventTarget {
     this.stage = 'freelancer';
 
     this.employeeLimit = 6;
-    this.staff = {
-      junior: 0,
-      middle: 0,
-      senior: 0,
-      pm: 0,
-      marketer: 0
-    };
+    this.staff = { junior: 0, middle: 0, senior: 0, pm: 0, marketer: 0 };
     this.juniors = 0;
     this.teamIncomePerSecond = 0;
     this.studioIncomePerSecond = 0;
+
     this.startupFunded = false;
+    this.productLevel = 0;
+    this.productUsers = 0;
+    this.productIncomePerSecond = 0;
+    this.serverCapacity = 1000;
+    this.marketingLevel = 0;
   }
 
   addMoney(value) {
@@ -65,10 +65,8 @@ export class GameState extends EventTarget {
 
   hireEmployee({ role, price, income = 0, speedBonus = 0, rewardBonus = 0 }) {
     if (this.stage !== 'studio') return false;
-    if (!(role in this.staff)) return false;
-    if (this.employeeCount >= this.employeeLimit) return false;
+    if (!(role in this.staff) || this.employeeCount >= this.employeeLimit) return false;
     if (!this.spendMoney(price)) return false;
-
     this.staff[role] += 1;
     this.juniors = this.staff.junior;
     this.teamIncomePerSecond += income;
@@ -82,7 +80,6 @@ export class GameState extends EventTarget {
     if (this.stage !== 'studio') return false;
     if (!(role in this.staff) || this.staff[role] <= 0) return false;
     if (!this.spendMoney(severance)) return false;
-
     this.staff[role] -= 1;
     this.juniors = this.staff.junior;
     this.teamIncomePerSecond = Math.max(0, this.teamIncomePerSecond - income);
@@ -99,12 +96,51 @@ export class GameState extends EventTarget {
   fundStartup(price) {
     if (this.stage !== 'studio' || this.startupFunded || !this.spendMoney(price)) return false;
     this.startupFunded = true;
+    this.stage = 'startup';
+    this.employeeLimit = 12;
+    this.productLevel = 1;
+    this.productUsers = 100;
+    this.productIncomePerSecond = 250;
+    this.serverCapacity = 1000;
+    this.emitChange();
+    return true;
+  }
+
+  upgradeProduct({ price, users, income }) {
+    if (this.stage !== 'startup' || this.productUsers + users > this.serverCapacity) return false;
+    if (!this.spendMoney(price)) return false;
+    this.productLevel += 1;
+    this.productUsers += users;
+    this.productIncomePerSecond += income;
+    this.emitChange();
+    return true;
+  }
+
+  upgradeServers(price, capacity) {
+    if (this.stage !== 'startup' || !this.spendMoney(price)) return false;
+    this.serverCapacity += capacity;
+    this.emitChange();
+    return true;
+  }
+
+  runMarketing(price, users, income) {
+    if (this.stage !== 'startup' || this.productUsers + users > this.serverCapacity) return false;
+    if (!this.spendMoney(price)) return false;
+    this.marketingLevel += 1;
+    this.productUsers += users;
+    this.productIncomePerSecond += income;
     this.emitChange();
     return true;
   }
 
   get totalStudioIncomePerSecond() {
     return this.teamIncomePerSecond + this.studioIncomePerSecond;
+  }
+
+  get totalIncomePerSecond() {
+    if (this.stage === 'startup') return this.totalStudioIncomePerSecond + this.productIncomePerSecond;
+    if (this.stage === 'studio') return this.totalStudioIncomePerSecond;
+    return this.automation ? 50 : 0;
   }
 
   emitChange() {
