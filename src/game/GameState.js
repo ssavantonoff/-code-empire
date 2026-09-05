@@ -30,7 +30,6 @@ export class GameState extends EventTarget {
     this.companyOpened = false;
     this.departments = { engineering: 1, sales: 1, operations: 1 };
     this.maxDepartmentLevel = 5;
-    this.companyStrategy = 'balanced';
   }
 
   addMoney(value) { this.money = Math.max(0, Math.round(this.money + value)); this.emitChange(); }
@@ -81,39 +80,22 @@ export class GameState extends EventTarget {
 
   openCompany(price) {
     if (this.stage !== 'startup' || this.companyOpened || this.productLevel < 4 || this.productUsers < 3000 || this.productIncomePerSecond < 2000 || this.serverCapacity < 5000 || !this.spendMoney(price)) return false;
-    this.companyOpened = true; this.stage = 'company'; this.employeeLimit = 0; this.companyStrategy = 'balanced'; this.emitChange(); return true;
-  }
-
-  setCompanyStrategy(strategy, price = 0) {
-    if (this.stage !== 'company' || !['balanced', 'technology', 'growth', 'efficiency'].includes(strategy) || strategy === this.companyStrategy) return false;
-    if (price > 0 && !this.spendMoney(price)) return false;
-    this.companyStrategy = strategy;
-    this.emitChange();
-    return true;
+    this.companyOpened = true; this.stage = 'company'; this.employeeLimit = 0; this.emitChange(); return true;
   }
 
   get departmentLevelTotal() { return Object.values(this.departments).reduce((sum, level) => sum + level, 0); }
   get departmentIncomePerSecond() {
     const base = this.departments.engineering * 500 + this.departments.sales * 900 + this.departments.operations * 350;
-    const analytics = this.purchases.has('company-analytics') ? 1.10 : 1;
-    const strategy = this.companyStrategy === 'efficiency' ? 0.92 : 1;
-    return Math.round(base * analytics * strategy);
+    return Math.round(base * (this.purchases.has('company-analytics') ? 1.10 : 1));
   }
-  get companyContractSpeedMultiplier() {
-    const department = 1 + (this.departments.engineering - 1) * 0.08;
-    return department * (this.companyStrategy === 'technology' ? 1.15 : 1);
-  }
+  get companyContractSpeedMultiplier() { return 1 + (this.departments.engineering - 1) * 0.08; }
   get companyContractRewardMultiplier() {
     const departmentBonus = 1 + (this.departments.sales - 1) * 0.10;
-    const keyAccounts = this.purchases.has('company-key-accounts') ? 1.10 : 1;
-    const strategy = this.companyStrategy === 'growth' ? 1.15 : this.companyStrategy === 'efficiency' ? 0.92 : 1;
-    return departmentBonus * keyAccounts * strategy;
+    return departmentBonus * (this.purchases.has('company-key-accounts') ? 1.10 : 1);
   }
   get companyExpenseReductionMultiplier() {
     const departmentReduction = Math.max(0.68, 1 - (this.departments.operations - 1) * 0.08);
-    const serviceDesk = this.purchases.has('company-service-desk') ? 0.88 : 1;
-    const strategy = this.companyStrategy === 'technology' ? 1.05 : this.companyStrategy === 'growth' ? 1.10 : this.companyStrategy === 'efficiency' ? 0.82 : 1;
-    return departmentReduction * serviceDesk * strategy;
+    return departmentReduction * (this.purchases.has('company-service-desk') ? 0.88 : 1);
   }
   get companyExpensesPerSecond() {
     if (this.stage !== 'company') return 0;
@@ -131,7 +113,6 @@ export class GameState extends EventTarget {
   resetCompanyProgress() {
     this.companyOpened = false;
     this.departments = { engineering: 1, sales: 1, operations: 1 };
-    this.companyStrategy = 'balanced';
   }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
