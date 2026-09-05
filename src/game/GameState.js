@@ -23,147 +23,83 @@ export class GameState extends EventTarget {
     this.serverCapacity = 1000;
     this.serverLevel = 1;
     this.marketingLevel = 0;
-
     this.maxProductLevel = 5;
     this.maxServerLevel = 4;
     this.maxMarketingLevel = 4;
+
+    this.companyOpened = false;
+    this.departments = { engineering: 1, sales: 1, operations: 1 };
+    this.maxDepartmentLevel = 5;
   }
 
-  addMoney(value) {
-    this.money = Math.max(0, Math.round(this.money + value));
-    this.emitChange();
-  }
+  addMoney(value) { this.money = Math.max(0, Math.round(this.money + value)); this.emitChange(); }
+  spendMoney(value) { if (this.money < value) return false; this.money -= value; this.emitChange(); return true; }
+  completeProject(reward, reputation) { this.money += Math.round(reward * this.rewardMultiplier); this.reputation += reputation; this.completedProjects += 1; this.emitChange(); }
+  buy(id, price, effect) { if (this.purchases.has(id) || !this.spendMoney(price)) return false; this.purchases.add(id); effect(this); this.emitChange(); return true; }
+  openStudio(price = 0) { if (this.stage !== 'freelancer') return false; if (price > 0 && !this.spendMoney(price)) return false; this.stage = 'studio'; this.emitChange(); return true; }
 
-  spendMoney(value) {
-    if (this.money < value) return false;
-    this.money -= value;
-    this.emitChange();
-    return true;
-  }
-
-  completeProject(reward, reputation) {
-    this.money += Math.round(reward * this.rewardMultiplier);
-    this.reputation += reputation;
-    this.completedProjects += 1;
-    this.emitChange();
-  }
-
-  buy(id, price, effect) {
-    if (this.purchases.has(id) || !this.spendMoney(price)) return false;
-    this.purchases.add(id);
-    effect(this);
-    this.emitChange();
-    return true;
-  }
-
-  openStudio(price = 0) {
-    if (this.stage !== 'freelancer') return false;
-    if (price > 0 && !this.spendMoney(price)) return false;
-    this.stage = 'studio';
-    this.emitChange();
-    return true;
-  }
-
-  get employeeCount() {
-    return Object.values(this.staff).reduce((sum, count) => sum + count, 0);
-  }
-
-  get canManageStaff() {
-    return this.stage === 'studio' || this.stage === 'startup';
-  }
+  get employeeCount() { return Object.values(this.staff).reduce((sum, count) => sum + count, 0); }
+  get canManageStaff() { return this.stage === 'studio' || this.stage === 'startup'; }
 
   hireEmployee({ role, price, income = 0, speedBonus = 0, rewardBonus = 0 }) {
-    if (!this.canManageStaff) return false;
-    if (!(role in this.staff) || this.employeeCount >= this.employeeLimit) return false;
-    if (!this.spendMoney(price)) return false;
-
-    this.staff[role] += 1;
-    this.juniors = this.staff.junior;
-    this.teamIncomePerSecond += income;
+    if (!this.canManageStaff || !(role in this.staff) || this.employeeCount >= this.employeeLimit || !this.spendMoney(price)) return false;
+    this.staff[role] += 1; this.juniors = this.staff.junior; this.teamIncomePerSecond += income;
     if (speedBonus > 0) this.speedMultiplier *= 1 + speedBonus;
     if (rewardBonus > 0) this.rewardMultiplier *= 1 + rewardBonus;
-    this.emitChange();
-    return true;
+    this.emitChange(); return true;
   }
 
   fireEmployee({ role, severance, income = 0, speedBonus = 0, rewardBonus = 0 }) {
-    if (!this.canManageStaff) return false;
-    if (!(role in this.staff) || this.staff[role] <= 0) return false;
-    if (!this.spendMoney(severance)) return false;
-
-    this.staff[role] -= 1;
-    this.juniors = this.staff.junior;
-    this.teamIncomePerSecond = Math.max(0, this.teamIncomePerSecond - income);
+    if (!this.canManageStaff || !(role in this.staff) || this.staff[role] <= 0 || !this.spendMoney(severance)) return false;
+    this.staff[role] -= 1; this.juniors = this.staff.junior; this.teamIncomePerSecond = Math.max(0, this.teamIncomePerSecond - income);
     if (speedBonus > 0) this.speedMultiplier /= 1 + speedBonus;
     if (rewardBonus > 0) this.rewardMultiplier /= 1 + rewardBonus;
-    this.emitChange();
-    return true;
+    this.emitChange(); return true;
   }
 
-  hireJunior(price) {
-    return this.hireEmployee({ role: 'junior', price, income: 100 });
-  }
+  hireJunior(price) { return this.hireEmployee({ role: 'junior', price, income: 100 }); }
 
   fundStartup(price) {
     if (this.stage !== 'studio' || this.startupFunded || !this.spendMoney(price)) return false;
-    this.startupFunded = true;
-    this.stage = 'startup';
-    this.employeeLimit = 12;
-    this.productLevel = 1;
-    this.productUsers = 100;
-    this.productIncomePerSecond = 250;
-    this.serverCapacity = 1000;
-    this.serverLevel = 1;
-    this.marketingLevel = 0;
-    this.emitChange();
-    return true;
+    this.startupFunded = true; this.stage = 'startup'; this.employeeLimit = 12; this.productLevel = 1; this.productUsers = 100;
+    this.productIncomePerSecond = 250; this.serverCapacity = 1000; this.serverLevel = 1; this.marketingLevel = 0; this.emitChange(); return true;
   }
 
   upgradeProduct({ price, users, income }) {
-    if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel) return false;
-    if (this.productUsers + users > this.serverCapacity) return false;
-    if (!this.spendMoney(price)) return false;
-
-    this.productLevel += 1;
-    this.productUsers += users;
-    this.productIncomePerSecond += income;
-    this.emitChange();
-    return true;
+    if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel || this.productUsers + users > this.serverCapacity || !this.spendMoney(price)) return false;
+    this.productLevel += 1; this.productUsers += users; this.productIncomePerSecond += income; this.emitChange(); return true;
   }
-
   upgradeServers(price, capacity) {
-    if (this.stage !== 'startup' || this.serverLevel >= this.maxServerLevel) return false;
-    if (!this.spendMoney(price)) return false;
-
-    this.serverLevel += 1;
-    this.serverCapacity += capacity;
-    this.emitChange();
-    return true;
+    if (this.stage !== 'startup' || this.serverLevel >= this.maxServerLevel || !this.spendMoney(price)) return false;
+    this.serverLevel += 1; this.serverCapacity += capacity; this.emitChange(); return true;
   }
-
   runMarketing(price, users, income) {
-    if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel) return false;
-    if (this.productUsers + users > this.serverCapacity) return false;
-    if (!this.spendMoney(price)) return false;
-
-    this.marketingLevel += 1;
-    this.productUsers += users;
-    this.productIncomePerSecond += income;
-    this.emitChange();
-    return true;
+    if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel || this.productUsers + users > this.serverCapacity || !this.spendMoney(price)) return false;
+    this.marketingLevel += 1; this.productUsers += users; this.productIncomePerSecond += income; this.emitChange(); return true;
   }
 
-  get totalStudioIncomePerSecond() {
-    return this.teamIncomePerSecond + this.studioIncomePerSecond;
+  openCompany(price) {
+    if (this.stage !== 'startup' || this.companyOpened || this.productLevel < 4 || this.productUsers < 3000 || this.productIncomePerSecond < 2000 || this.serverCapacity < 5000 || !this.spendMoney(price)) return false;
+    this.companyOpened = true; this.stage = 'company'; this.employeeLimit = 0; this.emitChange(); return true;
   }
 
+  get departmentLevelTotal() { return Object.values(this.departments).reduce((sum, level) => sum + level, 0); }
+  get departmentIncomePerSecond() { return this.departments.engineering * 500 + this.departments.sales * 900 + this.departments.operations * 350; }
+  get companyExpensesPerSecond() { if (this.stage !== 'company') return 0; return 900 + this.departments.engineering * 220 + this.departments.sales * 300 + this.departments.operations * 180; }
+  get companyGrossIncomePerSecond() { return this.totalStudioIncomePerSecond + this.productIncomePerSecond + this.departmentIncomePerSecond; }
+  get companyNetIncomePerSecond() { return Math.max(0, this.companyGrossIncomePerSecond - this.companyExpensesPerSecond); }
+
+  upgradeDepartment(role, price) {
+    if (this.stage !== 'company' || !(role in this.departments) || this.departments[role] >= this.maxDepartmentLevel || !this.spendMoney(price)) return false;
+    this.departments[role] += 1; this.emitChange(); return true;
+  }
+
+  get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
   get totalIncomePerSecond() {
+    if (this.stage === 'company') return this.companyNetIncomePerSecond;
     if (this.stage === 'startup') return this.totalStudioIncomePerSecond + this.productIncomePerSecond;
     if (this.stage === 'studio') return this.totalStudioIncomePerSecond;
     return this.automation ? 50 : 0;
   }
-
-  emitChange() {
-    this.dispatchEvent(new CustomEvent('change', { detail: this }));
-  }
+  emitChange() { this.dispatchEvent(new CustomEvent('change', { detail: this })); }
 }
