@@ -123,6 +123,7 @@ export class GameState extends EventTarget {
     if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel) return false;
     if (this.productUsers + users > this.serverCapacity) return false;
     if (!this.spendMoney(price)) return false;
+
     this.productLevel += 1;
     this.productUsers += users;
     this.productIncomePerSecond += income;
@@ -133,6 +134,7 @@ export class GameState extends EventTarget {
   upgradeServers(price, capacity) {
     if (this.stage !== 'startup' || this.serverLevel >= this.maxServerLevel) return false;
     if (!this.spendMoney(price)) return false;
+
     this.serverLevel += 1;
     this.serverCapacity += capacity;
     this.emitChange();
@@ -143,6 +145,7 @@ export class GameState extends EventTarget {
     if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel) return false;
     if (this.productUsers + users > this.serverCapacity) return false;
     if (!this.spendMoney(price)) return false;
+
     this.marketingLevel += 1;
     this.productUsers += users;
     this.productIncomePerSecond += income;
@@ -150,45 +153,14 @@ export class GameState extends EventTarget {
     return true;
   }
 
-  get staffExpensesPerSecond() {
-    return this.staff.junior * 25 + this.staff.middle * 80 + this.staff.pm * 35 + this.staff.senior * 170 + this.staff.marketer * 110;
-  }
-
-  get officeExpensesPerSecond() {
-    return this.stage === 'studio' || this.stage === 'startup' ? 40 : 0;
-  }
-
-  get serverExpensesPerSecond() {
-    if (this.stage !== 'startup') return 0;
-    return [0, 60, 140, 240, 380][this.serverLevel] ?? 380;
-  }
-
-  get totalExpensesPerSecond() {
-    if (this.stage === 'freelancer') return 0;
-    return this.staffExpensesPerSecond + this.officeExpensesPerSecond + this.serverExpensesPerSecond;
-  }
-
-  get studioGrossIncomePerSecond() {
+  get totalStudioIncomePerSecond() {
     return this.teamIncomePerSecond + this.studioIncomePerSecond;
   }
 
-  get grossIncomePerSecond() {
-    if (this.stage === 'startup') return this.studioGrossIncomePerSecond + this.productIncomePerSecond;
-    if (this.stage === 'studio') return this.studioGrossIncomePerSecond;
-    return this.automation ? 50 : 0;
-  }
-
-  get netIncomePerSecond() {
-    return this.grossIncomePerSecond - this.totalExpensesPerSecond;
-  }
-
-  get totalStudioIncomePerSecond() {
-    if (this.stage === 'studio') return this.netIncomePerSecond;
-    return this.studioGrossIncomePerSecond;
-  }
-
   get totalIncomePerSecond() {
-    return this.netIncomePerSecond;
+    if (this.stage === 'startup') return this.totalStudioIncomePerSecond + this.productIncomePerSecond;
+    if (this.stage === 'studio') return this.totalStudioIncomePerSecond;
+    return this.automation ? 50 : 0;
   }
 
   emitChange() {
