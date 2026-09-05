@@ -200,6 +200,17 @@ export function bindCompanyUI(state) {
 
   document.querySelectorAll('.bottom-nav button').forEach(button => button.addEventListener('click', interceptCompanyNavigation, true));
 
+  document.addEventListener('click', event => {
+    if (state.stage !== 'company') return;
+    const action = event.target?.dataset?.dev;
+    if (action !== 'money' && action !== 'rep') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (action === 'money') state.addMoney(100_000);
+    else { state.reputation += 100; state.emitChange(); }
+    if (!panel.classList.contains('hidden') && activeCompanyTab !== 'office') renderCompanyPanel(activeCompanyTab);
+  }, true);
+
   const goalsButton = $('#goals-button');
   if (goalsButton) {
     const baseGoalsHandler = goalsButton.onclick;
