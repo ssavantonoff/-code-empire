@@ -34,7 +34,7 @@ export class GameState extends EventTarget {
 
   addMoney(value) { this.money = Math.max(0, Math.round(this.money + value)); this.emitChange(); }
   spendMoney(value) { if (this.money < value) return false; this.money -= value; this.emitChange(); return true; }
-  completeProject(reward, reputation) { this.money += Math.round(reward * this.rewardMultiplier); this.reputation += reputation; this.completedProjects += 1; this.emitChange(); }
+  completeProject(reward, reputation, rewardMultiplier = 1) { this.money += Math.round(reward * this.rewardMultiplier * rewardMultiplier); this.reputation += reputation; this.completedProjects += 1; this.emitChange(); }
   buy(id, price, effect) { if (this.purchases.has(id) || !this.spendMoney(price)) return false; this.purchases.add(id); effect(this); this.emitChange(); return true; }
   openStudio(price = 0) { if (this.stage !== 'freelancer') return false; if (price > 0 && !this.spendMoney(price)) return false; this.stage = 'studio'; this.emitChange(); return true; }
 
@@ -85,7 +85,14 @@ export class GameState extends EventTarget {
 
   get departmentLevelTotal() { return Object.values(this.departments).reduce((sum, level) => sum + level, 0); }
   get departmentIncomePerSecond() { return this.departments.engineering * 500 + this.departments.sales * 900 + this.departments.operations * 350; }
-  get companyExpensesPerSecond() { if (this.stage !== 'company') return 0; return 900 + this.departments.engineering * 220 + this.departments.sales * 300 + this.departments.operations * 180; }
+  get companyContractSpeedMultiplier() { return 1 + (this.departments.engineering - 1) * 0.08; }
+  get companyContractRewardMultiplier() { return 1 + (this.departments.sales - 1) * 0.10; }
+  get companyExpenseReductionMultiplier() { return Math.max(0.68, 1 - (this.departments.operations - 1) * 0.08); }
+  get companyExpensesPerSecond() {
+    if (this.stage !== 'company') return 0;
+    const base = 900 + this.departments.engineering * 220 + this.departments.sales * 300 + this.departments.operations * 180;
+    return Math.round(base * this.companyExpenseReductionMultiplier);
+  }
   get companyGrossIncomePerSecond() { return this.totalStudioIncomePerSecond + this.productIncomePerSecond + this.departmentIncomePerSecond; }
   get companyNetIncomePerSecond() { return Math.max(0, this.companyGrossIncomePerSecond - this.companyExpensesPerSecond); }
 
