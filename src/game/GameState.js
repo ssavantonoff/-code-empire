@@ -9,6 +9,15 @@ export class GameState extends EventTarget {
     this.automation = false;
     this.purchases = new Set();
     this.stage = 'freelancer';
+
+    this.employeeLimit = 6;
+    this.staff = {
+      junior: 0,
+      middle: 0,
+      senior: 0,
+      pm: 0,
+      marketer: 0
+    };
     this.juniors = 0;
     this.teamIncomePerSecond = 0;
     this.studioIncomePerSecond = 0;
@@ -42,19 +51,35 @@ export class GameState extends EventTarget {
     return true;
   }
 
-  openStudio() {
+  openStudio(price = 0) {
     if (this.stage !== 'freelancer') return false;
+    if (price > 0 && !this.spendMoney(price)) return false;
     this.stage = 'studio';
     this.emitChange();
     return true;
   }
 
-  hireJunior(price) {
+  get employeeCount() {
+    return Object.values(this.staff).reduce((sum, count) => sum + count, 0);
+  }
+
+  hireEmployee({ role, price, income = 0, speedBonus = 0, rewardBonus = 0 }) {
+    if (this.stage !== 'studio') return false;
+    if (!(role in this.staff)) return false;
+    if (this.employeeCount >= this.employeeLimit) return false;
     if (!this.spendMoney(price)) return false;
-    this.juniors += 1;
-    this.teamIncomePerSecond = this.juniors * 100;
+
+    this.staff[role] += 1;
+    this.juniors = this.staff.junior;
+    this.teamIncomePerSecond += income;
+    if (speedBonus > 0) this.speedMultiplier *= 1 + speedBonus;
+    if (rewardBonus > 0) this.rewardMultiplier *= 1 + rewardBonus;
     this.emitChange();
     return true;
+  }
+
+  hireJunior(price) {
+    return this.hireEmployee({ role: 'junior', price, income: 100 });
   }
 
   fundStartup(price) {
