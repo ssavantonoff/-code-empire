@@ -11,6 +11,7 @@ const panel=document.querySelector('#panel'),title=document.querySelector('#pane
 const style=document.createElement('style');style.textContent=`
 #panel.event-window{left:16px;right:auto;border-color:var(--event-accent);box-shadow:0 24px 70px rgba(0,0,0,.38),inset 4px 0 0 var(--event-accent)}
 #panel.event-window.hidden{transform:translateX(-20px)}
+#panel.event-window.event-closing{visibility:hidden!important;transition:none!important}
 #panel.event-window.event-positive{--event-accent:#46c978}#panel.event-window.event-negative{--event-accent:#ef6262}#panel.event-window.event-warning{--event-accent:#e4b84b}
 #panel.event-window .panel-head{border-bottom-color:color-mix(in srgb,var(--event-accent) 35%,transparent)}
 #panel.event-window #panel-title{color:var(--event-accent)}
@@ -20,12 +21,12 @@ const style=document.createElement('style');style.textContent=`
 
 let active=null,mutating=false,bypassDeclineConfirm=false;
 function clearTimer(){if(active?.timer)clearInterval(active.timer);if(active)active.timer=null}
-function cleanup(){clearTimer();active=null;panel.classList.remove('event-window','event-positive','event-negative','event-warning')}
+function cleanup(){clearTimer();active=null;panel.classList.remove('event-window','event-positive','event-negative','event-warning','event-closing')}
 function countdownMarkup(){return '<div class="event-countdown">Решение нужно принять за <b>15</b> сек<div class="event-countdown-track"><div class="event-countdown-bar"></div></div></div>'}
 function attachCountdown(container){if(!active||!container||container.querySelector('.event-countdown'))return;const holder=document.createElement('div');holder.innerHTML=countdownMarkup();const box=holder.firstElementChild;const actions=container.querySelector('.event-actions,.confirm-actions');actions?container.insertBefore(box,actions):container.appendChild(box)}
 function updateCountdown(){if(!active)return;const left=Math.max(0,active.deadline-performance.now()),seconds=Math.ceil(left/1000);content.querySelectorAll('.event-countdown').forEach(box=>{const num=box.querySelector('b'),bar=box.querySelector('.event-countdown-bar');if(num&&num.textContent!==String(seconds))num.textContent=seconds;if(bar)bar.style.transform=`scaleX(${left/EVENT_DURATION})`});if(left<=0)timeout()}
 function ensureTimer(){if(!active||active.timer)return;active.timer=setInterval(updateCountdown,100);updateCountdown()}
-function closeResultImmediately(){const cont=content.querySelector('#event-continue');if(!cont)return false;if(active)active.closing=true;clearTimer();panel.classList.add('hidden');cont.click();setTimeout(cleanup,220);return true}
+function closeResultImmediately(){const cont=content.querySelector('#event-continue');if(!cont)return false;if(active)active.closing=true;clearTimer();panel.classList.add('event-closing','hidden');cont.click();requestAnimationFrame(()=>setTimeout(cleanup,0));return true}
 
 function showDeclineConfirm(button){
 if(!active)return;const originalCard=content.querySelector('.event-card:not(.result)');if(!originalCard)return;const label=button.textContent.trim();const neutral=active.type==='warning';
