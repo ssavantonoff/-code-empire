@@ -63,6 +63,23 @@ export function bindCompanyUI(state) {
     });
   }
 
+  function syncDevPanel() {
+    const dev = $('#dev-panel');
+    if (!dev) return;
+    const companyMode = state.stage === 'company';
+    const wantedMode = companyMode ? 'company' : 'default';
+    if (dev.dataset.mode === wantedMode) return;
+    dev.dataset.mode = wantedMode;
+    dev.innerHTML = companyMode
+      ? '<div><strong>🧪 DEV · IT-компания</strong></div><div style="display:grid;gap:8px;margin-top:10px"><button data-company-dev="money">+1 000 000 ₽</button><button data-company-dev="rep">+500 репутации</button><button data-company-dev="departments">Все отделы +1 Lv.</button><button data-company-dev="investments">Купить все инвестиции</button><button data-dev="reset">Сбросить прогресс</button></div>'
+      : '<div><strong>🧪 DEV-панель</strong></div><div style="display:grid;gap:8px;margin-top:10px"><button data-dev="money">+100 000 ₽</button><button data-dev="rep">+100 репутации</button><button data-dev="event">Случайное событие</button><button data-dev="studio">Открыть студию</button><button data-dev="startup">Открыть стартап</button><button data-dev="reset">Сбросить прогресс</button></div>';
+  }
+
+  function refreshOpenCompanyPanel() {
+    if (panel.classList.contains('hidden') || activeCompanyTab === 'office') return;
+    renderCompanyPanel(activeCompanyTab);
+  }
+
   function currentStrategy() {
     return COMPANY_STRATEGIES.find(strategy => strategy.id === state.companyStrategy) || null;
   }
@@ -117,6 +134,7 @@ export function bindCompanyUI(state) {
     window.dispatchEvent(new CustomEvent('stage-change', { detail: 'company' }));
     window.dispatchEvent(new CustomEvent('team-change', { detail: 0 }));
     renderCompanyHud();
+    syncDevPanel();
   }
 
   function departmentPrice(department) {
@@ -236,13 +254,33 @@ export function bindCompanyUI(state) {
 
   document.addEventListener('click', event => {
     if (state.stage !== 'company') return;
-    const action = event.target?.dataset?.dev;
-    if (action !== 'money' && action !== 'rep') return;
+    const action = event.target?.dataset?.companyDev;
+    if (!action) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (action === 'money') state.addMoney(100_000);
-    else { state.reputation += 100; state.emitChange(); }
-    if (!panel.classList.contains('hidden') && activeCompanyTab !== 'office') renderCompanyPanel(activeCompanyTab);
+
+    if (action === 'money') state.addMoney(1_000_000);
+    else if (action === 'rep') { state.reputation += 500; state.emitChange(); }
+    else if (action === 'departments') {
+      let changed = false;
+      Object.keys(state.departments).forEach(role => {
+        if (state.departments[role] < state.maxDepartmentLevel) {
+          state.departments[role] += 1;
+          changed = true;
+        }
+      });
+      if (changed) state.emitChange();
+    } else if (action === 'investments') {
+      let changed = false;
+      COMPANY_INVESTMENTS.forEach(item => {
+        if (!state.purchases.has(item.id)) {
+          state.purchases.add(item.id);
+          changed = true;
+        }
+      });
+      if (changed) state.emitChange();
+    }
+    refreshOpenCompanyPanel();
   }, true);
 
   const goalsButton = $('#goals-button');
@@ -264,18 +302,25 @@ export function bindCompanyUI(state) {
     event.preventDefault(); event.stopImmediatePropagation(); closeCompanyPanel();
   }, true);
   window.addEventListener('laptop-click', () => { if (state.stage === 'company' && companyRunning) clickBoost += 300; });
+  window.addEventListener('keydown', event => {
+    if (event.key.toLowerCase() !== 'd' || event.repeat) return;
+    setTimeout(syncDevPanel, 0);
+  });
 
   window.addEventListener('stage-change', event => {
-    if (event.detail !== 'company') return;
-    setCompanyNavigation(true);
-    closeCompanyPanel();
-    renderCompanyHud();
+    if (event.detail === 'company') {
+      setCompanyNavigation(true);
+      closeCompanyPanel();
+      renderCompanyHud();
+    }
+    setTimeout(syncDevPanel, 0);
   });
 
   const observer = new MutationObserver(() => { if (state.stage === 'startup') injectCompanyTransition(); });
   observer.observe(panelContent, { childList: true, subtree: false });
 
   state.addEventListener('change', () => {
+    syncDevPanel();
     if (state.stage === 'company') {
       setCompanyNavigation(true); renderCompanyHud();
       if (!panel.classList.contains('hidden') && activeCompanyTab === 'growth') renderCompanyGrowth();
