@@ -5,11 +5,13 @@ import { GameState } from './game/GameState.js';
 import { bindUI } from './ui/bindUI.js';
 import { bindCompanyUI } from './ui/companyUI.js';
 import { bindCompanyDev } from './ui/companyDev.js';
+import { bindEventWindow } from './ui/eventWindow.js';
 
 const gameState = new GameState();
 bindUI(gameState);
 bindCompanyUI(gameState);
 bindCompanyDev(gameState);
+bindEventWindow(gameState);
 
 const config = {
   type: Phaser.AUTO,
