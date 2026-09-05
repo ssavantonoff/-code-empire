@@ -13,15 +13,22 @@ export function bindStudioProgression(state) {
   const income = document.querySelector('#income');
   const goalsShort = document.querySelector('#goals-short');
   let passiveCarry = 0;
-  let rendering = false;
 
   const fmt = n => Math.round(n).toLocaleString('ru-RU');
   const card = html => `<div class="item-card">${html}</div>`;
 
+  function studioGoals() {
+    return [
+      { ok: state.juniors >= 3, text: `Нанять 3 Junior-разработчиков (${state.juniors}/3)` },
+      { ok: state.reputation >= 250, text: `Получить 250 репутации (${state.reputation}/250)` },
+      { ok: state.money >= 500000, text: `Накопить 500 000 ₽ (${fmt(state.money)}/500 000)` },
+      { ok: state.purchases.has('studio-sales'), text: 'Автоматизировать отдел продаж' }
+    ];
+  }
+
   function renderStudioGrowth() {
     if (state.stage !== 'studio' || panel.classList.contains('hidden') || panelTitle.textContent !== 'Развитие') return;
 
-    rendering = true;
     panelContent.innerHTML = `
       <div class="goal-hero"><span>🏢</span><div><small>Развитие студии</small><h3>Строй бизнес, а не только команду</h3></div></div>
       <p class="panel-note">Инвестируй в инфраструктуру. Одни улучшения усиливают контракты, другие создают постоянный пассивный доход.</p>
@@ -47,50 +54,53 @@ export function bindStudioProgression(state) {
         const upgrade = STUDIO_UPGRADES.find(u => u.id === button.dataset.studioUpgrade);
         if (upgrade && state.buy(upgrade.id, upgrade.price, upgrade.effect)) {
           window.dispatchEvent(new CustomEvent('office-upgrade', { detail: upgrade.id }));
-          renderStudioGrowth();
         }
       };
     });
-    rendering = false;
   }
 
   function renderStudioGoals() {
     if (state.stage !== 'studio' || panel.classList.contains('hidden') || panelTitle.textContent !== 'Цель главы') return;
 
-    const goals = [
-      { ok: state.juniors >= 3, text: `Нанять 3 Junior-разработчиков (${state.juniors}/3)` },
-      { ok: state.reputation >= 250, text: `Получить 250 репутации (${state.reputation}/250)` },
-      { ok: state.money >= 500000, text: `Накопить 500 000 ₽ (${fmt(state.money)}/500 000)` },
-      { ok: state.purchases.has('studio-sales'), text: 'Автоматизировать отдел продаж' }
-    ];
+    const goals = studioGoals();
     const ready = goals.every(g => g.ok);
 
-    rendering = true;
-    goalsShort.textContent = `${goals.filter(g => g.ok).length}/4`;
     panelContent.innerHTML = `
       <div class="goal-hero"><span>🚀</span><div><small>Следующий этап</small><h3>Создать стартап</h3></div></div>
       <div class="goal-list">${goals.map(g => `<div class="goal ${g.ok ? 'done' : ''}">${g.ok ? '✅' : '⬜'} <span>${g.text}</span></div>`).join('')}</div>
       <p class="panel-note">${ready ? 'Условия стартапа выполнены. Эта глава будет следующим этапом разработки.' : 'Развей студию и выполни все условия для перехода дальше.'}</p>
     `;
-    rendering = false;
   }
 
   function syncStudioUI() {
     if (state.stage !== 'studio') return;
+
+    const goals = studioGoals();
     income.textContent = `💵 +${fmt(state.totalStudioIncomePerSecond)} ₽/сек`;
+    goalsShort.textContent = `${goals.filter(g => g.ok).length}/4`;
+
     if (panelTitle.textContent === 'Развитие') renderStudioGrowth();
-    if (panelTitle.textContent === 'Цель главы') renderStudioGoals();
+    else if (panelTitle.textContent === 'Цель главы') renderStudioGoals();
   }
 
-  const observer = new MutationObserver(() => {
-    if (!rendering) queueMicrotask(syncStudioUI);
-  });
-  observer.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  // bindUI сначала обрабатывает клик и рисует стандартную панель.
+  // После этого один раз подменяем только студийные экраны.
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('button');
+    if (!button) return;
 
+    if (button.dataset.tab === 'growth' || button.dataset.tab === 'goals' || button.id === 'goals-button') {
+      queueMicrotask(syncStudioUI);
+    }
+  });
+
+  // bindUI подписан раньше нас, поэтому после каждого изменения состояния
+  // он обновляет базовый UI, а мы затем аккуратно обновляем студийную часть.
   state.addEventListener('change', () => queueMicrotask(syncStudioUI));
 
   setInterval(() => {
     if (state.stage !== 'studio' || state.studioIncomePerSecond <= 0) return;
+
     passiveCarry += state.studioIncomePerSecond / 4;
     if (passiveCarry >= 1) {
       const whole = Math.floor(passiveCarry);
