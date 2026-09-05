@@ -4,7 +4,7 @@ const COMPANY_EVENTS = [
     text: 'Международная компания готова быстро заключить крупный контракт с вашей IT-компанией.',
     type: 'positive',
     choices: [
-      { label: 'Заключить контракт', delta: 900000, result: '+900 000 ₽' },
+      { label: 'Заключить контракт', project: { id: 'event-company-big-client', name: '🏢 Международный корпоративный контракт', duration: 150000, reward: 1800000, rep: 180 } },
       { label: 'Отказаться', delta: 0, result: 'Компания сохранила ресурсы для текущих задач.' }
     ]
   },
@@ -28,20 +28,20 @@ const COMPANY_EVENTS = [
   },
   {
     id: 'company-rating', icon: '🏆', title: 'Отраслевой рейтинг',
-    text: 'Компания вошла в отраслевой рейтинг. Можно использовать внимание рынка для дополнительной сделки.',
+    text: 'Компания вошла в отраслевой рейтинг. Внимание рынка привело премиального заказчика.',
     type: 'positive',
     choices: [
-      { label: 'Монетизировать внимание', delta: 650000, result: '+650 000 ₽' },
+      { label: 'Принять премиальный заказ', project: { id: 'event-company-rating', name: '🏆 Премиальный проект после рейтинга', duration: 135000, reward: 1500000, rep: 160 } },
       { label: 'Не отвлекаться', delta: 0, result: 'Компания продолжила работать в обычном режиме.' }
     ]
   },
   {
     id: 'company-tender', icon: '📑', title: 'Крупный тендер',
-    text: 'Появился крупный тендер. Участие требует серьёзных расходов, но победа принесёт заметную прибыль.',
+    text: 'Компания получила шанс на особенно крупный тендер. Контракт долгий, но его оплата значительно выше обычной.',
     type: 'warning',
     choices: [
-      { label: 'Участвовать · 400 000 ₽', cost: 400000, delta: 1300000, result: '+900 000 ₽ чистой прибыли' },
-      { label: 'Пропустить тендер', delta: 0, result: 'Компания отказалась от рискованной сделки.' }
+      { label: 'Взяться за тендер', project: { id: 'event-company-tender', name: '📑 Крупный отраслевой тендер', duration: 260000, reward: 3500000, rep: 320 } },
+      { label: 'Пропустить тендер', delta: 0, result: 'Компания отказалась от крупного тендера.' }
     ]
   },
   {
@@ -55,10 +55,10 @@ const COMPANY_EVENTS = [
   },
   {
     id: 'company-partnership', icon: '🤝', title: 'Стратегическое партнёрство',
-    text: 'Крупный технологический партнёр предлагает совместную сделку с разделением расходов и прибыли.',
-    type: 'warning',
+    text: 'Крупный технологический партнёр предлагает совместный проект с высокой стоимостью контракта.',
+    type: 'positive',
     choices: [
-      { label: 'Войти в партнёрство · 600 000 ₽', cost: 600000, delta: 1500000, result: '+900 000 ₽ чистой прибыли' },
+      { label: 'Запустить совместный проект', project: { id: 'event-company-partnership', name: '🤝 Совместный проект с технологическим партнёром', duration: 180000, reward: 2400000, rep: 230 } },
       { label: 'Отказаться', delta: 0, result: 'Компания сохранила независимость.' }
     ]
   }
@@ -126,6 +126,14 @@ export function bindCompanyEvents(state) {
 
   function applyChoice(choice) {
     if (choice.cost && state.money < choice.cost) return;
+    if (choice.project) {
+      const project = { ...choice.project };
+      current = null;
+      panel.classList.add('hidden');
+      window.dispatchEvent(new CustomEvent('company-event-project', { detail: project }));
+      schedule();
+      return;
+    }
     if (choice.cost) state.money -= choice.cost;
     if (choice.delta) state.money = Math.max(0, state.money + choice.delta);
     state.emitChange();
