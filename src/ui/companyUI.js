@@ -175,7 +175,7 @@ export function bindCompanyUI(state) {
   }
 
   function beginCompanyProject(project) {
-    if (companyRunning) return;
+    if (companyRunning) return false;
     companyRunning = true; clickBoost = 0; closeCompanyPanel(); projectCard.classList.remove('hidden'); projectName.textContent = project.name;
     const rewardMultiplier = state.companyContractRewardMultiplier;
     const expectedReward = Math.round(project.reward * state.rewardMultiplier * rewardMultiplier);
@@ -189,6 +189,7 @@ export function bindCompanyUI(state) {
       state.completeProject(project.reward, project.rep, rewardMultiplier); companyRunning = false; projectPercent.textContent = '100%'; projectName.textContent = `✅ ${project.name}`; projectMeta.textContent = `+${fmt(expectedReward)} ₽ · +${project.rep} ⭐`; window.dispatchEvent(new CustomEvent('project-complete')); renderCompanyHud(); setTimeout(() => projectCard.classList.add('hidden'), 1100);
     };
     requestAnimationFrame(frame);
+    return true;
   }
 
   function interceptCompanyNavigation(event) {
@@ -230,6 +231,10 @@ export function bindCompanyUI(state) {
     event.preventDefault(); event.stopImmediatePropagation(); closeCompanyPanel();
   }, true);
   window.addEventListener('laptop-click', () => { if (state.stage === 'company' && companyRunning) clickBoost += 300; });
+  window.addEventListener('company-event-project', event => {
+    if (state.stage !== 'company' || !event.detail) return;
+    beginCompanyProject(event.detail);
+  });
 
   window.addEventListener('stage-change', event => {
     if (event.detail !== 'company') return;
