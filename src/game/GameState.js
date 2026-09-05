@@ -21,7 +21,12 @@ export class GameState extends EventTarget {
     this.productUsers = 0;
     this.productIncomePerSecond = 0;
     this.serverCapacity = 1000;
+    this.serverLevel = 1;
     this.marketingLevel = 0;
+
+    this.maxProductLevel = 5;
+    this.maxServerLevel = 4;
+    this.maxMarketingLevel = 4;
   }
 
   addMoney(value) {
@@ -63,10 +68,15 @@ export class GameState extends EventTarget {
     return Object.values(this.staff).reduce((sum, count) => sum + count, 0);
   }
 
+  get canManageStaff() {
+    return this.stage === 'studio' || this.stage === 'startup';
+  }
+
   hireEmployee({ role, price, income = 0, speedBonus = 0, rewardBonus = 0 }) {
-    if (this.stage !== 'studio') return false;
+    if (!this.canManageStaff) return false;
     if (!(role in this.staff) || this.employeeCount >= this.employeeLimit) return false;
     if (!this.spendMoney(price)) return false;
+
     this.staff[role] += 1;
     this.juniors = this.staff.junior;
     this.teamIncomePerSecond += income;
@@ -77,9 +87,10 @@ export class GameState extends EventTarget {
   }
 
   fireEmployee({ role, severance, income = 0, speedBonus = 0, rewardBonus = 0 }) {
-    if (this.stage !== 'studio') return false;
+    if (!this.canManageStaff) return false;
     if (!(role in this.staff) || this.staff[role] <= 0) return false;
     if (!this.spendMoney(severance)) return false;
+
     this.staff[role] -= 1;
     this.juniors = this.staff.junior;
     this.teamIncomePerSecond = Math.max(0, this.teamIncomePerSecond - income);
@@ -102,13 +113,17 @@ export class GameState extends EventTarget {
     this.productUsers = 100;
     this.productIncomePerSecond = 250;
     this.serverCapacity = 1000;
+    this.serverLevel = 1;
+    this.marketingLevel = 0;
     this.emitChange();
     return true;
   }
 
   upgradeProduct({ price, users, income }) {
-    if (this.stage !== 'startup' || this.productUsers + users > this.serverCapacity) return false;
+    if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel) return false;
+    if (this.productUsers + users > this.serverCapacity) return false;
     if (!this.spendMoney(price)) return false;
+
     this.productLevel += 1;
     this.productUsers += users;
     this.productIncomePerSecond += income;
@@ -117,15 +132,20 @@ export class GameState extends EventTarget {
   }
 
   upgradeServers(price, capacity) {
-    if (this.stage !== 'startup' || !this.spendMoney(price)) return false;
+    if (this.stage !== 'startup' || this.serverLevel >= this.maxServerLevel) return false;
+    if (!this.spendMoney(price)) return false;
+
+    this.serverLevel += 1;
     this.serverCapacity += capacity;
     this.emitChange();
     return true;
   }
 
   runMarketing(price, users, income) {
-    if (this.stage !== 'startup' || this.productUsers + users > this.serverCapacity) return false;
+    if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel) return false;
+    if (this.productUsers + users > this.serverCapacity) return false;
     if (!this.spendMoney(price)) return false;
+
     this.marketingLevel += 1;
     this.productUsers += users;
     this.productIncomePerSecond += income;
