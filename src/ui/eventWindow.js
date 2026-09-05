@@ -2,7 +2,7 @@ const EVENT_TYPES={
 'Срочный заказ':'warning','Рекомендация клиента':'positive','Проблема с ноутбуком':'negative','Щедрый клиент':'positive','Негативный отзыв':'negative','Помощь сообществу':'warning','Продажа старого шаблона':'positive',
 'Крупный клиент':'positive','Клиент недоволен':'negative','Студию заметили':'positive','Партнёрское агентство':'positive','Сломалось оборудование':'negative','Номинация на премию':'positive','Вернулся старый клиент':'positive',
 'Вирусный рост CodeFlow':'positive','Сбой серверов':'negative','Корпоративный лид':'positive','Обзор CodeFlow':'positive','Найдена уязвимость':'negative','Приглашение на демо':'warning','Запрос на интеграцию':'positive',
-'Крупный корпоративный клиент':'positive','Сбой инфраструктуры':'negative','Конкурент переманивает специалистов':'negative','Отраслевой рейтинг':'positive','Крупный тендер':'warning','Критическая уязвимость':'negative','Стратегическое партнёрство':'warning'
+'Крупный корпоративный клиент':'positive','Сбой инфраструктуры':'negative','Конкурент переманивает специалистов':'negative','Отраслевой рейтинг':'positive','Крупный тендер':'warning','Критическая уязвимость':'negative','Стратегическое партнёрство':'positive'
 };
 const TIMEOUT_CHOICE={negative:1,positive:1,warning:1};
 const EVENT_DURATION=15000;
@@ -22,7 +22,8 @@ const style=document.createElement('style');style.textContent=`
 
 let active=null,mutating=false,bypassDeclineConfirm=false;
 function clearTimer(){if(active?.timer)clearInterval(active.timer);if(active)active.timer=null}
-function cleanup(){clearTimer();active=null;panel.classList.remove('event-window','event-positive','event-negative','event-warning','event-closing')}
+function restoreNormalPanelPosition(){panel.style.removeProperty('left');panel.style.removeProperty('right');panel.style.removeProperty('visibility');panel.style.removeProperty('transition')}
+function cleanup(){clearTimer();active=null;panel.classList.remove('event-window','event-positive','event-negative','event-warning','event-closing');restoreNormalPanelPosition()}
 function beginClosing(){if(!active||active.closing)return;active.closing=true;clearTimer();panel.classList.add('event-closing');setTimeout(cleanup,50)}
 function countdownMarkup(){return '<div class="event-countdown">Решение нужно принять за <b>15</b> сек<div class="event-countdown-track"><div class="event-countdown-bar"></div></div></div>'}
 function attachCountdown(container){if(!active||!container||container.querySelector('.event-countdown'))return;const holder=document.createElement('div');holder.innerHTML=countdownMarkup();const box=holder.firstElementChild;const actions=container.querySelector('.event-actions,.confirm-actions');actions?container.insertBefore(box,actions):container.appendChild(box)}
