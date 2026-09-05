@@ -220,6 +220,96 @@ export function bindUI(state) {
     requestAnimationFrame(frame);
   }
 
+  function ensureDevPanel() {
+    let dev = document.querySelector('#dev-panel');
+    if (dev) return dev;
+
+    dev = document.createElement('div');
+    dev.id = 'dev-panel';
+    dev.style.cssText = 'position:fixed;right:16px;top:76px;z-index:9999;width:260px;padding:14px;border-radius:16px;background:rgba(15,18,28,.96);color:white;box-shadow:0 16px 50px rgba(0,0,0,.35);font-family:inherit;display:none;border:1px solid rgba(255,255,255,.12)';
+    dev.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <strong>🧪 DEV-панель</strong>
+        <small style="opacity:.65">D — закрыть</small>
+      </div>
+      <div style="display:grid;gap:8px">
+        <button data-dev="money">+100 000 ₽</button>
+        <button data-dev="rep">+100 репутации</button>
+        <button data-dev="studio">Открыть студию</button>
+        <button data-dev="juniors">Нанять 3 Junior</button>
+        <button data-dev="freelancer">Вернуться к фрилансеру</button>
+        <button data-dev="reset">Сбросить тестовый прогресс</button>
+      </div>
+    `;
+
+    dev.querySelectorAll('button').forEach(button => {
+      button.style.cssText = 'padding:10px 12px;border:0;border-radius:10px;cursor:pointer;font:inherit;font-weight:700';
+    });
+
+    dev.addEventListener('click', event => {
+      const action = event.target?.dataset?.dev;
+      if (!action) return;
+
+      if (action === 'money') {
+        state.addMoney(100000);
+      }
+      else if (action === 'rep') {
+        state.reputation += 100;
+        state.emitChange();
+      }
+      else if (action === 'studio') {
+        if (state.stage === 'freelancer') {
+          state.openStudio();
+          window.dispatchEvent(new CustomEvent('stage-change', { detail: 'studio' }));
+        }
+      }
+      else if (action === 'juniors') {
+        if (state.stage === 'freelancer') {
+          state.openStudio();
+          window.dispatchEvent(new CustomEvent('stage-change', { detail: 'studio' }));
+        }
+        state.juniors = Math.max(state.juniors, 3);
+        state.teamIncomePerSecond = state.juniors * 100;
+        state.emitChange();
+        window.dispatchEvent(new CustomEvent('team-change', { detail: state.juniors }));
+      }
+      else if (action === 'freelancer') {
+        state.stage = 'freelancer';
+        state.juniors = 0;
+        state.teamIncomePerSecond = 0;
+        state.emitChange();
+        window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' }));
+      }
+      else if (action === 'reset') {
+        state.money = 0;
+        state.reputation = 0;
+        state.completedProjects = 0;
+        state.speedMultiplier = 1;
+        state.rewardMultiplier = 1;
+        state.automation = false;
+        state.purchases.clear();
+        state.stage = 'freelancer';
+        state.juniors = 0;
+        state.teamIncomePerSecond = 0;
+        state.emitChange();
+        window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' }));
+        window.dispatchEvent(new CustomEvent('team-change', { detail: 0 }));
+        closePanel();
+      }
+    });
+
+    document.body.appendChild(dev);
+    return dev;
+  }
+
+  window.addEventListener('keydown', event => {
+    if (event.key.toLowerCase() !== 'd' || event.repeat) return;
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    const dev = ensureDevPanel();
+    dev.style.display = dev.style.display === 'none' ? 'block' : 'none';
+  });
+
   window.addEventListener('laptop-click', () => {
     if (running) {
       clickBoost += 300;
