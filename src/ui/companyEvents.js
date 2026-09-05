@@ -108,6 +108,11 @@ export function bindCompanyEvents(state) {
     panel.classList.remove('company-event-window', 'company-event-positive', 'company-event-negative', 'company-event-warning');
   }
 
+  function hideEventWindow() {
+    panel.classList.add('hidden');
+    requestAnimationFrame(() => clearEventClasses());
+  }
+
   function shuffle(items) {
     const copy = [...items];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -177,8 +182,7 @@ export function bindCompanyEvents(state) {
     clearCountdown();
     confirming = false;
     current = null;
-    clearEventClasses();
-    panel.classList.add('hidden');
+    hideEventWindow();
     schedule();
   }
 
@@ -190,8 +194,7 @@ export function bindCompanyEvents(state) {
       clearCountdown();
       confirming = false;
       current = null;
-      clearEventClasses();
-      panel.classList.add('hidden');
+      hideEventWindow();
       window.dispatchEvent(new CustomEvent('company-event-project', { detail: project }));
       schedule();
       return;
@@ -271,6 +274,7 @@ export function bindCompanyEvents(state) {
     deck = [];
     lastId = null;
     firstInStage = true;
+    if (!panel.classList.contains('hidden')) panel.classList.add('hidden');
     clearEventClasses();
     if (event.detail === 'company') schedule();
   });
