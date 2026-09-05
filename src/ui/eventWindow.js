@@ -19,50 +19,26 @@ const style=document.createElement('style');style.textContent=`
 `;document.head.appendChild(style);
 
 let active=null,mutating=false,bypassPositiveConfirm=false;
-
 function clearTimer(){if(active?.timer)clearInterval(active.timer);if(active)active.timer=null}
 function cleanup(){clearTimer();active=null;panel.classList.remove('event-window','event-positive','event-negative','event-warning')}
 function closeResultImmediately(){const cont=content.querySelector('#event-continue');if(!cont)return false;cont.click();return true}
 function countdownMarkup(){return '<div class="event-countdown">Решение нужно принять за <b>15</b> сек<div class="event-countdown-track"><div class="event-countdown-bar"></div></div></div>'}
-function attachCountdown(container){if(!active||!container)return;let box=container.querySelector('.event-countdown');if(!box){const holder=document.createElement('div');holder.innerHTML=countdownMarkup();box=holder.firstElementChild;const actions=container.querySelector('.event-actions,.confirm-actions');actions?container.insertBefore(box,actions):container.appendChild(box)}updateCountdown()}
-function updateCountdown(){if(!active)return;const left=Math.max(0,active.deadline-performance.now()),seconds=Math.ceil(left/1000);content.querySelectorAll('.event-countdown').forEach(box=>{const num=box.querySelector('b'),bar=box.querySelector('.event-countdown-bar');if(num)num.textContent=seconds;if(bar)bar.style.transform=`scaleX(${left/EVENT_DURATION})`});if(left<=0)timeout()}
-function ensureTimer(){if(!active||active.timer)return;active.timer=setInterval(updateCountdown,100)}
+function attachCountdown(container){if(!active||!container||container.querySelector('.event-countdown'))return;const holder=document.createElement('div');holder.innerHTML=countdownMarkup();const box=holder.firstElementChild;const actions=container.querySelector('.event-actions,.confirm-actions');actions?container.insertBefore(box,actions):container.appendChild(box)}
+function updateCountdown(){if(!active)return;const left=Math.max(0,active.deadline-performance.now()),seconds=Math.ceil(left/1000);content.querySelectorAll('.event-countdown').forEach(box=>{const num=box.querySelector('b'),bar=box.querySelector('.event-countdown-bar');if(num&&num.textContent!==String(seconds))num.textContent=seconds;if(bar)bar.style.transform=`scaleX(${left/EVENT_DURATION})`});if(left<=0)timeout()}
+function ensureTimer(){if(!active||active.timer)return;active.timer=setInterval(updateCountdown,100);updateCountdown()}
 
 function showPositiveDeclineConfirm(button){
 if(!active)return;const originalCard=content.querySelector('.event-card:not(.result)');if(!originalCard)return;const originalHandler=button.onclick;const label=button.textContent.trim();
 const confirm=document.createElement('div');confirm.className='confirm-card';confirm.innerHTML=`<div class="confirm-icon">⚠️</div><h3>Отказаться от возможности?</h3><p class="event-confirm-text">${label}</p>${countdownMarkup()}<small>После подтверждения возможность будет упущена.</small><div class="confirm-actions"><button id="event-positive-back">Назад</button><button id="event-positive-confirm" class="danger-action">Подтвердить отказ</button></div>`;
-content.replaceChildren(confirm);attachCountdown(confirm);
-confirm.querySelector('#event-positive-back').onclick=()=>{content.replaceChildren(originalCard);attachCountdown(originalCard);wireEventButtons(originalCard)};
+content.replaceChildren(confirm);
+confirm.querySelector('#event-positive-back').onclick=()=>{content.replaceChildren(originalCard);attachCountdown(originalCard);wireEventButtons(originalCard);updateCountdown()};
 confirm.querySelector('#event-positive-confirm').onclick=()=>{bypassPositiveConfirm=true;originalHandler?.call(button);bypassPositiveConfirm=false};
 }
 
-function wireEventButtons(card){
-const buttons=[...card.querySelectorAll('[data-event-choice]')];buttons.forEach((button,index)=>{
-if(button.dataset.eventWindowBound==='1')return;button.dataset.eventWindowBound='1';
-button.addEventListener('click',event=>{if(active?.type==='positive'&&index>0&&!bypassPositiveConfirm){event.preventDefault();event.stopImmediatePropagation();showPositiveDeclineConfirm(button)}},true);
-});
-}
-
-function timeout(){
-if(!active||active.expiring)return;active.expiring=true;clearTimer();
-const eventCard=content.querySelector('.event-card:not(.result)');
-if(eventCard){const buttons=[...eventCard.querySelectorAll('[data-event-choice]')],index=Math.min(TIMEOUT_CHOICE[active.type]??1,Math.max(0,buttons.length-1)),button=buttons[index]||buttons.find(b=>!b.disabled);if(button&&!button.disabled){bypassPositiveConfirm=true;button.click();bypassPositiveConfirm=false}}
-else{const confirm=content.querySelector('#confirm-event-choice,#event-positive-confirm');if(confirm)confirm.click()}
-queueMicrotask(()=>{if(closeResultImmediately())return;if(panel.classList.contains('hidden'))cleanup()});
-}
-
-function start(card){
-const eventTitle=card.querySelector('h3')?.textContent?.trim();if(!eventTitle)return;cleanup();const type=EVENT_TYPES[eventTitle]||'warning';panel.classList.add('event-window',`event-${type}`);active={type,eventTitle,deadline:performance.now()+EVENT_DURATION,timer:null,expiring:false};attachCountdown(card);wireEventButtons(card);ensureTimer();
-}
-
-function inspect(){
-if(mutating)return;
-if(panel.classList.contains('hidden')){if(active)cleanup();return}
-const result=content.querySelector('.event-card.result');if(active&&result){mutating=true;closeResultImmediately();mutating=false;return}
-const card=content.querySelector('.event-card:not(.result)');if(title.textContent.trim()==='Событие'&&card){if(!active){mutating=true;start(card);mutating=false}else{attachCountdown(card);wireEventButtons(card);ensureTimer()}return}
-const confirm=content.querySelector('.confirm-card');if(active&&confirm){attachCountdown(confirm);ensureTimer()}
-}
-
+function wireEventButtons(card){const buttons=[...card.querySelectorAll('[data-event-choice]')];buttons.forEach((button,index)=>{if(button.dataset.eventWindowBound==='1')return;button.dataset.eventWindowBound='1';button.addEventListener('click',event=>{if(active?.type==='positive'&&index>0&&!bypassPositiveConfirm){event.preventDefault();event.stopImmediatePropagation();showPositiveDeclineConfirm(button)}},true)})}
+function timeout(){if(!active||active.expiring)return;active.expiring=true;clearTimer();const eventCard=content.querySelector('.event-card:not(.result)');if(eventCard){const buttons=[...eventCard.querySelectorAll('[data-event-choice]')],index=Math.min(TIMEOUT_CHOICE[active.type]??1,Math.max(0,buttons.length-1)),button=buttons[index]||buttons.find(b=>!b.disabled);if(button&&!button.disabled){bypassPositiveConfirm=true;button.click();bypassPositiveConfirm=false}}else{content.querySelector('#confirm-event-choice,#event-positive-confirm')?.click()}queueMicrotask(()=>{if(closeResultImmediately())return;if(panel.classList.contains('hidden'))cleanup()})}
+function start(card){const eventTitle=card.querySelector('h3')?.textContent?.trim();if(!eventTitle)return;cleanup();const type=EVENT_TYPES[eventTitle]||'warning';panel.classList.add('event-window',`event-${type}`);active={type,eventTitle,deadline:performance.now()+EVENT_DURATION,timer:null,expiring:false};attachCountdown(card);wireEventButtons(card);ensureTimer()}
+function inspect(){if(mutating)return;if(panel.classList.contains('hidden')){if(active)cleanup();return}const result=content.querySelector('.event-card.result');if(active&&result){mutating=true;closeResultImmediately();mutating=false;return}const card=content.querySelector('.event-card:not(.result)');if(title.textContent.trim()==='Событие'&&card){if(!active){mutating=true;start(card);mutating=false}else{attachCountdown(card);wireEventButtons(card);ensureTimer()}return}const confirm=content.querySelector('.confirm-card');if(active&&confirm){attachCountdown(confirm);ensureTimer()}}
 new MutationObserver(()=>queueMicrotask(inspect)).observe(content,{childList:true,subtree:true});
 new MutationObserver(()=>queueMicrotask(inspect)).observe(panel,{attributes:true,attributeFilter:['class']});
 window.addEventListener('stage-change',cleanup);
