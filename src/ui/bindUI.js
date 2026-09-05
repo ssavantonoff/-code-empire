@@ -1,6 +1,6 @@
 const FREELANCER_PROJECTS = [
   { id: 'bug', name: 'Исправить баг', duration: 5000, reward: 300, rep: 1, unlock: 0, icon: '🐛' },
-  { id: 'landing', name: 'Лендинг для пиццерии', duration: 10000, reward: 500, rep: 2, unlock: 0, icon: '🍕' },
+  { id: 'landing', name: 'Лендинг для пиццерии', duration: 10000, reward: 500, rep: 2, unlock: 1, icon: '🍕' },
   { id: 'card', name: 'Сайт-визитка', duration: 15000, reward: 800, rep: 3, unlock: 2, icon: '🌐' },
   { id: 'corporate', name: 'Корпоративный сайт', duration: 25000, reward: 1500, rep: 5, unlock: 5, icon: '🏢' },
   { id: 'shop', name: 'Интернет-магазин', duration: 40000, reward: 3000, rep: 8, unlock: 8, icon: '🛒' }
@@ -39,6 +39,7 @@ const STAFF = [
 
 const STUDIO_PRICE = 15000;
 const STARTUP_PRICE = 300000;
+const SEVERANCE_RATE = .25;
 
 export function bindUI(state) {
   const $ = s => document.querySelector(s);
@@ -117,13 +118,16 @@ export function bindUI(state) {
     const full = state.employeeCount >= state.employeeLimit;
     panelContent.innerHTML = `
       <div class="team-summary"><span>👥 Сотрудники: <b>${state.employeeCount}/${state.employeeLimit}</b></span><span>💵 Команда: <b>+${fmt(state.teamIncomePerSecond)} ₽/сек</b></span></div>
-      ${full ? '<p class="panel-note team-limit-note">В маленькой студии все 6 рабочих мест заняты.</p>' : '<p class="panel-note">У офиса 6 рабочих мест. Выбирай состав команды — места ограничены.</p>'}
+      ${full ? '<p class="panel-note team-limit-note">В маленькой студии все 6 рабочих мест заняты. Освободи место увольнением или меняй состав позже через расширение офиса.</p>' : '<p class="panel-note">У офиса 6 рабочих мест. Выбирай состав команды — места ограничены.</p>'}
       <div class="card-list">${STAFF.map(member => {
         const count = state.staff[member.role] ?? 0;
-        const price = Math.round(member.basePrice * Math.pow(1.35, count));
+        const hirePrice = Math.round(member.basePrice * Math.pow(1.35, count));
+        const lastHirePrice = count > 0 ? Math.round(member.basePrice * Math.pow(1.35, count - 1)) : 0;
+        const severance = Math.max(1, Math.round(lastHirePrice * SEVERANCE_RATE));
         const locked = state.reputation < member.unlockRep;
-        const disabled = full || locked || state.money < price;
-        return card(`<div class="item-main"><div class="item-icon">${member.icon}</div><div><strong>${member.name}${count ? ` ×${count}` : ''}</strong><small>${member.text}${member.unlockRep ? ` · нужно ${member.unlockRep} ⭐` : ''}</small></div></div><div class="item-actions"><b>${locked ? 'Закрыто' : fmt(price) + ' ₽'}</b><button data-hire-role="${member.role}" ${disabled ? 'disabled' : ''}>${full ? 'Нет мест' : locked ? '🔒' : 'Нанять'}</button></div>`);
+        const hireDisabled = full || locked || state.money < hirePrice;
+        const fireDisabled = count <= 0 || state.money < severance;
+        return card(`<div class="item-main"><div class="item-icon">${member.icon}</div><div><strong>${member.name}${count ? ` ×${count}` : ''}</strong><small>${member.text}${member.unlockRep ? ` · нужно ${member.unlockRep} ⭐` : ''}</small>${count ? `<small>Выходное пособие при увольнении: ${fmt(severance)} ₽</small>` : ''}</div></div><div class="item-actions"><b>${locked ? 'Закрыто' : fmt(hirePrice) + ' ₽'}</b><button data-hire-role="${member.role}" ${hireDisabled ? 'disabled' : ''}>${full ? 'Нет мест' : locked ? '🔒' : 'Нанять'}</button>${count ? `<button class="danger-action" data-fire-role="${member.role}" ${fireDisabled ? 'disabled' : ''}>Уволить</button>` : ''}</div>`);
       }).join('')}</div>`;
 
     panelContent.querySelectorAll('[data-hire-role]').forEach(button => {
@@ -133,6 +137,22 @@ export function bindUI(state) {
         const count = state.staff[member.role] ?? 0;
         const price = Math.round(member.basePrice * Math.pow(1.35, count));
         if (state.hireEmployee({ ...member, price })) {
+          window.dispatchEvent(new CustomEvent('team-change', { detail: state.employeeCount }));
+          renderHud();
+          renderTeam();
+        }
+      };
+    });
+
+    panelContent.querySelectorAll('[data-fire-role]').forEach(button => {
+      button.onclick = () => {
+        const member = STAFF.find(x => x.role === button.dataset.fireRole);
+        if (!member) return;
+        const count = state.staff[member.role] ?? 0;
+        if (count <= 0) return;
+        const lastHirePrice = Math.round(member.basePrice * Math.pow(1.35, count - 1));
+        const severance = Math.max(1, Math.round(lastHirePrice * SEVERANCE_RATE));
+        if (state.fireEmployee({ ...member, severance })) {
           window.dispatchEvent(new CustomEvent('team-change', { detail: state.employeeCount }));
           renderHud();
           renderTeam();
@@ -151,9 +171,14 @@ export function bindUI(state) {
         panelContent.innerHTML = '<div class="goal-hero"><span>💻</span><div><small>Проект уже выполняется</small><h3>Сначала заверши текущий заказ</h3></div></div><p class="panel-note">Нажимай на любой ноутбук в офисе, чтобы ускорять текущий проект.</p>';
         return;
       }
+
       const projects = currentProjects();
-      const intro = state.stage === 'freelancer' ? 'Выбери заказ. Во время работы нажимай на ноутбук, чтобы ускоряться.' : 'Студия берёт более крупные контракты. Выбери следующий проект для команды.';
+      const intro = state.stage === 'freelancer'
+        ? 'Начни с простых задач. Новые заказы открываются по мере выполненных проектов.'
+        : 'Студия берёт более крупные контракты. Выбери следующий проект для команды.';
+
       panelContent.innerHTML = `<p class="panel-note">${intro}</p><div class="card-list">${projects.map(p => card(`<div class="item-main"><div class="item-icon">${p.icon}</div><div><strong>${p.name}</strong><small>${p.duration / 1000} сек · +${p.rep} ⭐ ${p.unlock ? `· нужно ${p.unlock} проектов` : ''}</small></div></div><div class="item-actions"><b>${fmt(p.reward)} ₽</b><button data-project="${p.id}" ${!unlocked(p) ? 'disabled' : ''}>${unlocked(p) ? 'Взять' : '🔒'}</button></div>`)).join('')}</div>`;
+
       panelContent.querySelectorAll('[data-project]').forEach(button => {
         button.onclick = () => {
           const project = projects.find(x => x.id === button.dataset.project);
@@ -233,6 +258,7 @@ export function bindUI(state) {
         requestAnimationFrame(frame);
         return;
       }
+
       const earned = Math.round(project.reward * state.rewardMultiplier);
       state.completeProject(project.reward, project.rep);
       running = false;
@@ -241,6 +267,11 @@ export function bindUI(state) {
       projectMeta.textContent = `+${fmt(earned)} ₽ · +${project.rep} ⭐`;
       window.dispatchEvent(new CustomEvent('project-complete'));
       renderHud();
+
+      if (!panel.classList.contains('hidden') && activeTab === 'work') {
+        renderPanel('work');
+      }
+
       setTimeout(() => projectCard.classList.add('hidden'), 1100);
     };
     requestAnimationFrame(frame);
@@ -277,10 +308,30 @@ export function bindUI(state) {
         window.dispatchEvent(new CustomEvent('team-change', { detail: state.employeeCount }));
       }
       else if (action === 'freelancer') {
-        state.stage = 'freelancer'; resetStaff(); state.studioIncomePerSecond = 0; state.startupFunded = false; state.emitChange(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' })); window.dispatchEvent(new CustomEvent('team-change', { detail: 0 }));
+        state.stage = 'freelancer';
+        resetStaff();
+        state.studioIncomePerSecond = 0;
+        state.startupFunded = false;
+        state.emitChange();
+        window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' }));
+        window.dispatchEvent(new CustomEvent('team-change', { detail: 0 }));
       }
       else if (action === 'reset') {
-        state.money = 0; state.reputation = 0; state.completedProjects = 0; state.speedMultiplier = 1; state.rewardMultiplier = 1; state.automation = false; state.purchases.clear(); state.stage = 'freelancer'; resetStaff(); state.studioIncomePerSecond = 0; state.startupFunded = false; state.emitChange(); window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' })); window.dispatchEvent(new CustomEvent('team-change', { detail: 0 })); closePanel();
+        state.money = 0;
+        state.reputation = 0;
+        state.completedProjects = 0;
+        state.speedMultiplier = 1;
+        state.rewardMultiplier = 1;
+        state.automation = false;
+        state.purchases.clear();
+        state.stage = 'freelancer';
+        resetStaff();
+        state.studioIncomePerSecond = 0;
+        state.startupFunded = false;
+        state.emitChange();
+        window.dispatchEvent(new CustomEvent('stage-change', { detail: 'freelancer' }));
+        window.dispatchEvent(new CustomEvent('team-change', { detail: 0 }));
+        closePanel();
       }
       renderHud();
       if (!panel.classList.contains('hidden') && activeTab !== 'office') renderPanel(activeTab);
