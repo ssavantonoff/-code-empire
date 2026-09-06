@@ -15,6 +15,7 @@ import { bindCompanyBusinessCenter } from './ui/companyBusinessCenterV2.js';
 import { bindCompanyBusinessMilestone } from './ui/companyBusinessMilestone.js';
 import { bindCompanyBusinessAvailability } from './ui/companyBusinessAvailability.js';
 import { bindCorporationUI } from './ui/corporationUI.js';
+import { bindCorporationHomeDevelopment } from './ui/corporationHomeDevelopment.js';
 import { bindCorporationMapActivities } from './ui/corporationMapActivities.js';
 import { bindCorporationMapZoom } from './ui/corporationMapZoom.js';
 import { bindCorporationActivityPolish } from './ui/corporationActivityPolish.js';
@@ -33,6 +34,7 @@ bindCompanyBusinessCenter(gameState);
 bindCompanyBusinessMilestone(gameState);
 bindCompanyBusinessAvailability(gameState);
 bindCorporationUI(gameState);
+bindCorporationHomeDevelopment(gameState);
 bindCorporationMapActivities(gameState);
 bindCorporationMapZoom(gameState);
 bindCorporationActivityPolish(gameState);
@@ -46,6 +48,7 @@ window.addEventListener('stage-change', event => {
   gameState.corporationInternationalReputation = 0;
   gameState.corporationEuropeShare = 0;
   gameState.corporationEuropeIncomePerSecond = 0;
+  gameState.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
 });
 
 const config = {
