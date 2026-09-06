@@ -11,6 +11,7 @@ import { bindClickProgression } from './ui/clickProgression.js';
 import { bindCompanyTasks } from './ui/companyTasks.js';
 import { bindCompanyBusinessCenter } from './ui/companyBusinessCenterV2.js';
 import { bindCompanyBusinessMilestone } from './ui/companyBusinessMilestone.js';
+import { bindCompanyBusinessAvailability } from './ui/companyBusinessAvailability.js';
 
 const gameState = new GameState();
 bindUI(gameState);
@@ -22,6 +23,7 @@ bindClickProgression(gameState);
 bindCompanyTasks(gameState);
 bindCompanyBusinessCenter(gameState);
 bindCompanyBusinessMilestone(gameState);
+bindCompanyBusinessAvailability(gameState);
 
 const config = {
   type: Phaser.AUTO,
