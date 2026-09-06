@@ -1,0 +1,57 @@
+const BRANCHES={
+  product:{icon:'📦',name:'Товар',desc:'Улучшает предложение Code Empire на европейском рынке.',effect:'+8% к подготовке кампаний за уровень',prices:[2_000_000,5_000_000,9_000_000]},
+  promotion:{icon:'📣',name:'Продвижение',desc:'Помогает быстрее привлекать покупателей и наращивать долю.',effect:'+6% к силе продвижения за уровень',prices:[1_800_000,4_500_000,8_000_000]},
+  presence:{icon:'🏪',name:'Присутствие',desc:'Расширяет продажи, партнёров и местную инфраструктуру.',effect:'+12% к доходу Европы за уровень',prices:[2_500_000,6_000_000,10_000_000]}
+};
+
+export function bindCorporationEuropeDevelopment(state){
+  const fmt=value=>Math.round(value).toLocaleString('ru-RU');
+  const style=document.createElement('style');
+  style.textContent=`
+    .corp-eu-dev{margin:13px 0;padding-top:2px}.corp-eu-dev-head{margin:0 0 9px}.corp-eu-dev-head b{display:block;font-size:14px}.corp-eu-dev-head small{display:block;margin-top:3px;color:#8199af;font-size:11px}.corp-eu-dev-list{display:grid;gap:8px}.corp-eu-dev-card{padding:11px 12px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:rgba(255,255,255,.025)}.corp-eu-dev-top{display:flex;align-items:center;justify-content:space-between;gap:9px}.corp-eu-dev-name{display:flex;align-items:center;gap:8px}.corp-eu-dev-name span{font-size:19px}.corp-eu-dev-name b{font-size:13px}.corp-eu-dev-level{color:#7fbaff;font-size:10px;font-weight:900;white-space:nowrap}.corp-eu-dev-card p{margin:6px 0 4px;color:#94aabd;font-size:10.5px;line-height:1.35}.corp-eu-dev-effect{color:#70db95;font-size:10.5px;font-weight:800}.corp-eu-dev-bars{display:flex;gap:4px;margin:8px 0}.corp-eu-dev-bars i{height:4px;flex:1;border-radius:5px;background:rgba(255,255,255,.08)}.corp-eu-dev-bars i.on{background:#58a8f4;box-shadow:0 0 8px rgba(88,168,244,.22)}.corp-eu-dev-buy{width:100%;padding:8px 10px;font-size:11px;font-weight:900}.corp-eu-dev-max{text-align:center;color:#70db95;font-size:10px;font-weight:900}.corp-eu-prep{margin:10px 0 12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(107,165,218,.13);background:rgba(34,75,108,.13);color:#9fb5c8;font-size:10.5px;line-height:1.45}.corp-eu-prep b{color:#dcecff}
+  `;
+  document.head.appendChild(style);
+
+  const levels=()=>state.corporationEuropeDevelopment||{product:0,promotion:0,presence:0};
+  function isEuropePanel(host){
+    if(!host||host.classList.contains('hidden')||host.querySelector('.corp-campaign-progress'))return false;
+    const title=host.querySelector('.corp-side-head h2')?.textContent||'';
+    return title.includes('Европа')&&Boolean(host.querySelector('#corp-start-europe'));
+  }
+  function markup(){
+    const current=levels();
+    return `<div class="corp-eu-dev"><div class="corp-eu-dev-head"><b>Развитие Европы</b><small>Инвестируй в регион перед следующими кампаниями</small></div><div class="corp-eu-dev-list">${Object.entries(BRANCHES).map(([id,b])=>{const level=current[id]||0,price=b.prices[level];return `<div class="corp-eu-dev-card"><div class="corp-eu-dev-top"><div class="corp-eu-dev-name"><span>${b.icon}</span><b>${b.name}</b></div><div class="corp-eu-dev-level">УРОВЕНЬ ${level}/3</div></div><p>${b.desc}</p><div class="corp-eu-dev-effect">${b.effect}</div><div class="corp-eu-dev-bars">${[1,2,3].map(n=>`<i class="${n<=level?'on':''}"></i>`).join('')}</div>${level<3?`<button class="corp-eu-dev-buy" data-corp-eu-buy="${id}" ${state.money<price?'disabled':''}>Улучшить · ${fmt(price)} ₽</button>`:'<div class="corp-eu-dev-max">✓ Максимальный уровень</div>'}</div>`;}).join('')}</div></div><div class="corp-eu-prep"><b>Текущая подготовка:</b> Товар ${current.product}/3 · Продвижение ${current.promotion}/3 · Присутствие ${current.presence}/3</div>`;
+  }
+  function enhance(){
+    if(state.stage!=='corporation'||state.corporationEuropeShare<=0)return;
+    const host=document.querySelector('#corporation-screen #corp-side');
+    if(!isEuropePanel(host)||host.querySelector('.corp-eu-dev'))return;
+    const start=host.querySelector('#corp-start-europe');
+    start.insertAdjacentHTML('beforebegin',markup());
+    bindButtons(host);
+    const income=host.querySelector('.corp-info-grid .corp-info:nth-child(3) b');
+    if(income)income.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;
+  }
+  function bindButtons(host){
+    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>button.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
+      if(price==null||!state.upgradeCorporationEurope(id,price))return;
+      host.querySelector('.corp-eu-dev')?.remove();host.querySelector('.corp-eu-prep')?.remove();enhance();
+    }));
+  }
+  function refresh(){
+    if(state.stage!=='corporation')return;
+    const host=document.querySelector('#corporation-screen #corp-side');
+    if(!isEuropePanel(host)){return;}
+    if(state.corporationEuropeShare>0&&!host.querySelector('.corp-eu-dev'))enhance();
+    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];button.disabled=price==null||state.money<price;});
+    if(state.corporationEuropeShare>0){const income=host.querySelector('.corp-info-grid .corp-info:nth-child(3) b');if(income)income.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;}
+  }
+  document.addEventListener('click',event=>{
+    if(state.stage!=='corporation')return;
+    if(event.target.closest?.('.corp-marker.europe,[data-corp-region="europe"],#corp-result-ok'))setTimeout(enhance,0);
+  });
+  state.addEventListener('change',refresh);
+  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(enhance,0);});
+}
