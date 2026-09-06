@@ -33,6 +33,13 @@ export class GameState extends EventTarget {
     this.maxDepartmentLevel = 5;
     this.companyTaskExpenseReduction = 0;
     this.companyTaskExpenseReductionUntil = 0;
+    this.companyBusinessCenterUnlocked = false;
+    this.companyBusinesses = this.createEmptyCompanyBusinesses();
+  }
+
+  createEmptyCompanyBusinesses() {
+    const empty = () => ({ level: 0, efficiencies: [0, 0, 0], incomes: [0, 0, 0] });
+    return { cloud: empty(), analytics: empty(), security: empty(), hosting: empty() };
   }
 
   addMoney(value) { this.money = Math.max(0, Math.round(this.money + value)); this.emitChange(); }
@@ -109,11 +116,16 @@ export class GameState extends EventTarget {
     const base = 900 + this.departments.engineering * 220 + this.departments.sales * 300 + this.departments.operations * 180;
     return Math.round(base * this.companyExpenseReductionMultiplier * this.companyTaskExpenseMultiplier);
   }
-  get companyGrossIncomePerSecond() { return this.totalStudioIncomePerSecond + this.productIncomePerSecond + this.departmentIncomePerSecond; }
+  get companyBusinessIncomePerSecond() {
+    if (!this.companyBusinessCenterUnlocked) return 0;
+    return Object.values(this.companyBusinesses).reduce((sum, business) => sum + business.incomes.reduce((part, value) => part + value, 0), 0);
+  }
+  get companyGrossIncomePerSecond() { return this.totalStudioIncomePerSecond + this.productIncomePerSecond + this.departmentIncomePerSecond + this.companyBusinessIncomePerSecond; }
   get companyNetIncomePerSecond() { return Math.max(0, this.companyGrossIncomePerSecond - this.companyExpensesPerSecond); }
 
   activateCompanyTaskExpenseReduction(reduction, durationMs) {
     if (this.stage !== 'company') return;
+    if (Date.now() >= this.companyTaskExpenseReductionUntil) this.companyTaskExpenseReduction = 0;
     this.companyTaskExpenseReduction = Math.max(this.companyTaskExpenseReduction, reduction);
     this.companyTaskExpenseReductionUntil = Date.now() + durationMs;
     this.emitChange();
@@ -124,11 +136,33 @@ export class GameState extends EventTarget {
     this.departments[role] += 1; this.emitChange(); return true;
   }
 
+  unlockCompanyBusinessCenter() {
+    if (this.stage !== 'company' || this.companyBusinessCenterUnlocked) return false;
+    this.companyBusinessCenterUnlocked = true;
+    this.emitChange();
+    return true;
+  }
+
+  saveCompanyBusinessResult(id, stageIndex, efficiency, income, advance = false) {
+    if (this.stage !== 'company' || !this.companyBusinessCenterUnlocked || !(id in this.companyBusinesses) || stageIndex < 0 || stageIndex > 2) return false;
+    const business = this.companyBusinesses[id];
+    if (advance && stageIndex !== business.level) return false;
+    if (!advance && stageIndex >= business.level) return false;
+    if (efficiency <= business.efficiencies[stageIndex]) return false;
+    business.efficiencies[stageIndex] = efficiency;
+    business.incomes[stageIndex] = income;
+    if (advance) business.level += 1;
+    this.emitChange();
+    return true;
+  }
+
   resetCompanyProgress() {
     this.companyOpened = false;
     this.departments = { engineering: 1, sales: 1, operations: 1 };
     this.companyTaskExpenseReduction = 0;
     this.companyTaskExpenseReductionUntil = 0;
+    this.companyBusinessCenterUnlocked = false;
+    this.companyBusinesses = this.createEmptyCompanyBusinesses();
   }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
