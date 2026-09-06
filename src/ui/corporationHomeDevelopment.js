@@ -6,7 +6,6 @@ const BRANCHES={
 
 export function bindCorporationHomeDevelopment(state){
   const fmt=value=>Math.round(value).toLocaleString('ru-RU');
-  let renderQueued=false;
 
   const style=document.createElement('style');
   style.textContent=`
@@ -23,14 +22,21 @@ export function bindCorporationHomeDevelopment(state){
     return state.corporationHomeDevelopment;
   }
 
+  function markerMarkup(){
+    return `<span class="icon">🏢</span><span><b>Code Empire</b><small>+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек</small></span>`;
+  }
+
   function updateMarker(){
     const marker=document.querySelector('#corporation-screen .corp-marker.home .corp-marker-card');
     if(!marker)return;
-    marker.innerHTML=`<span class="icon">🏢</span><span><b>Code Empire</b><small>+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек</small></span>`;
+    const html=markerMarkup();
+    if(marker.innerHTML!==html)marker.innerHTML=html;
   }
 
   function isHomePanel(host){
-    return host&&!host.classList.contains('hidden')&&(host.querySelector('.corp-side-head h2')?.textContent||'').includes('Домашний рынок');
+    if(!host||host.classList.contains('hidden'))return false;
+    const title=host.querySelector('.corp-side-head h2')?.textContent||'';
+    return title.includes('Домашний рынок')||title.includes('Code Empire');
   }
 
   function renderHome(){
@@ -42,32 +48,41 @@ export function bindCorporationHomeDevelopment(state){
     host.querySelectorAll('[data-corp-home-buy]').forEach(button=>button.addEventListener('click',()=>{
       const id=button.dataset.corpHomeBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
       if(price==null||!state.upgradeCorporationHome(id,price))return;
-      renderHome();updateMarker();
+      renderHome();
+      updateMarker();
     }));
   }
 
-  function queueRefresh(){
-    if(renderQueued)return;renderQueued=true;
-    requestAnimationFrame(()=>{renderQueued=false;updateMarker();renderHome();});
+  function refreshHomeAvailability(){
+    const host=document.querySelector('#corporation-screen #corp-side');
+    if(!isHomePanel(host))return;
+    host.querySelectorAll('[data-corp-home-buy]').forEach(button=>{
+      const id=button.dataset.corpHomeBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
+      button.disabled=price==null||state.money<price;
+    });
+    const currentIncome=host.querySelector('.corp-home-stat .good');
+    if(currentIncome)currentIncome.textContent=`+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек`;
   }
 
   document.addEventListener('click',event=>{
     if(state.stage!=='corporation')return;
-    if(event.target.closest?.('.corp-marker.home'))setTimeout(queueRefresh,0);
+    if(event.target.closest?.('.corp-marker.home'))setTimeout(()=>{updateMarker();renderHome();},0);
   });
 
   state.addEventListener('change',()=>{
     if(state.stage!=='corporation')return;
     updateMarker();
-    const host=document.querySelector('#corporation-screen #corp-side');
-    if(isHomePanel(host))queueRefresh();
+    refreshHomeAvailability();
+  });
+
+  window.addEventListener('stage-change',event=>{
+    if(event.detail!=='corporation')return;
+    setTimeout(updateMarker,0);
   });
 
   const observer=new MutationObserver(()=>{
     if(state.stage!=='corporation')return;
     updateMarker();
-    const host=document.querySelector('#corporation-screen #corp-side');
-    if(isHomePanel(host))queueRefresh();
   });
   const screen=document.querySelector('#corporation-screen');
   if(screen)observer.observe(screen,{childList:true,subtree:true});
