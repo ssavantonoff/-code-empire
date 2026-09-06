@@ -13,45 +13,57 @@ export function bindCorporationEuropeDevelopment(state){
   document.head.appendChild(style);
 
   const levels=()=>state.corporationEuropeDevelopment||{product:0,promotion:0,presence:0};
-  function isEuropePanel(host){
-    if(!host||host.classList.contains('hidden')||host.querySelector('.corp-campaign-progress'))return false;
-    const title=host.querySelector('.corp-side-head h2')?.textContent||'';
-    return title.includes('Европа')&&Boolean(host.querySelector('#corp-start-europe'));
+  function getEuropePanel(){
+    const host=document.querySelector('#corporation-screen #corp-side');
+    if(!host||host.classList.contains('hidden')||host.querySelector('.corp-campaign-progress'))return null;
+    return host.querySelector('#corp-start-europe')?host:null;
   }
   function markup(){
     const current=levels();
     return `<div class="corp-eu-dev"><div class="corp-eu-dev-head"><b>Развитие Европы</b><small>Инвестируй в регион перед следующими кампаниями</small></div><div class="corp-eu-dev-list">${Object.entries(BRANCHES).map(([id,b])=>{const level=current[id]||0,price=b.prices[level];return `<div class="corp-eu-dev-card"><div class="corp-eu-dev-top"><div class="corp-eu-dev-name"><span>${b.icon}</span><b>${b.name}</b></div><div class="corp-eu-dev-level">УРОВЕНЬ ${level}/3</div></div><p>${b.desc}</p><div class="corp-eu-dev-effect">${b.effect}</div><div class="corp-eu-dev-bars">${[1,2,3].map(n=>`<i class="${n<=level?'on':''}"></i>`).join('')}</div>${level<3?`<button class="corp-eu-dev-buy" data-corp-eu-buy="${id}" ${state.money<price?'disabled':''}>Улучшить · ${fmt(price)} ₽</button>`:'<div class="corp-eu-dev-max">✓ Максимальный уровень</div>'}</div>`;}).join('')}</div></div><div class="corp-eu-prep"><b>Текущая подготовка:</b> Товар ${current.product}/3 · Продвижение ${current.promotion}/3 · Присутствие ${current.presence}/3</div>`;
-  }
-  function enhance(){
-    if(state.stage!=='corporation'||state.corporationEuropeShare<=0)return;
-    const host=document.querySelector('#corporation-screen #corp-side');
-    if(!isEuropePanel(host)||host.querySelector('.corp-eu-dev'))return;
-    const start=host.querySelector('#corp-start-europe');
-    start.insertAdjacentHTML('beforebegin',markup());
-    bindButtons(host);
-    const income=host.querySelector('.corp-info-grid .corp-info:nth-child(3) b');
-    if(income)income.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;
   }
   function bindButtons(host){
     host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>button.addEventListener('click',event=>{
       event.preventDefault();event.stopPropagation();
       const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
       if(price==null||!state.upgradeCorporationEurope(id,price))return;
-      host.querySelector('.corp-eu-dev')?.remove();host.querySelector('.corp-eu-prep')?.remove();enhance();
+      host.querySelector('.corp-eu-dev')?.remove();
+      host.querySelector('.corp-eu-prep')?.remove();
+      enhance();
     }));
+  }
+  function enhance(){
+    if(state.stage!=='corporation'||state.corporationEuropeShare<=0)return;
+    const host=getEuropePanel();
+    if(!host||host.querySelector('.corp-eu-dev'))return;
+    const start=host.querySelector('#corp-start-europe');
+    start.insertAdjacentHTML('beforebegin',markup());
+    bindButtons(host);
+    refresh();
   }
   function refresh(){
     if(state.stage!=='corporation')return;
-    const host=document.querySelector('#corporation-screen #corp-side');
-    if(!isEuropePanel(host)){return;}
-    if(state.corporationEuropeShare>0&&!host.querySelector('.corp-eu-dev'))enhance();
-    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];button.disabled=price==null||state.money<price;});
-    if(state.corporationEuropeShare>0){const income=host.querySelector('.corp-info-grid .corp-info:nth-child(3) b');if(income)income.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;}
+    const host=getEuropePanel();
+    if(!host)return;
+    if(state.corporationEuropeShare>0&&!host.querySelector('.corp-eu-dev')){
+      enhance();
+      return;
+    }
+    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{
+      const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
+      button.disabled=price==null||state.money<price;
+    });
+    if(state.corporationEuropeShare>0){
+      const income=host.querySelector('.corp-info-grid .corp-info:nth-child(3) b');
+      if(income)income.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;
+    }
   }
+
   document.addEventListener('click',event=>{
     if(state.stage!=='corporation')return;
-    if(event.target.closest?.('.corp-marker.europe,[data-corp-region="europe"],#corp-result-ok'))setTimeout(enhance,0);
+    if(event.target.closest?.('[data-corp-region="europe"],#corp-result-ok'))setTimeout(enhance,0);
   });
   state.addEventListener('change',refresh);
   window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(enhance,0);});
+  setInterval(()=>{if(state.stage==='corporation')refresh();},400);
 }
