@@ -31,6 +31,8 @@ export class GameState extends EventTarget {
     this.companyOpened = false;
     this.departments = { engineering: 1, sales: 1, operations: 1 };
     this.maxDepartmentLevel = 5;
+    this.companyTaskExpenseReduction = 0;
+    this.companyTaskExpenseReductionUntil = 0;
   }
 
   addMoney(value) { this.money = Math.max(0, Math.round(this.money + value)); this.emitChange(); }
@@ -98,13 +100,24 @@ export class GameState extends EventTarget {
     const departmentReduction = Math.max(0.68, 1 - (this.departments.operations - 1) * 0.08);
     return departmentReduction * (this.purchases.has('company-service-desk') ? 0.88 : 1);
   }
+  get companyTaskExpenseMultiplier() {
+    if (Date.now() >= this.companyTaskExpenseReductionUntil) return 1;
+    return 1 - this.companyTaskExpenseReduction;
+  }
   get companyExpensesPerSecond() {
     if (this.stage !== 'company') return 0;
     const base = 900 + this.departments.engineering * 220 + this.departments.sales * 300 + this.departments.operations * 180;
-    return Math.round(base * this.companyExpenseReductionMultiplier);
+    return Math.round(base * this.companyExpenseReductionMultiplier * this.companyTaskExpenseMultiplier);
   }
   get companyGrossIncomePerSecond() { return this.totalStudioIncomePerSecond + this.productIncomePerSecond + this.departmentIncomePerSecond; }
   get companyNetIncomePerSecond() { return Math.max(0, this.companyGrossIncomePerSecond - this.companyExpensesPerSecond); }
+
+  activateCompanyTaskExpenseReduction(reduction, durationMs) {
+    if (this.stage !== 'company') return;
+    this.companyTaskExpenseReduction = Math.max(this.companyTaskExpenseReduction, reduction);
+    this.companyTaskExpenseReductionUntil = Date.now() + durationMs;
+    this.emitChange();
+  }
 
   upgradeDepartment(role, price) {
     if (this.stage !== 'company' || !(role in this.departments) || this.departments[role] >= this.maxDepartmentLevel || !this.spendMoney(price)) return false;
@@ -114,6 +127,8 @@ export class GameState extends EventTarget {
   resetCompanyProgress() {
     this.companyOpened = false;
     this.departments = { engineering: 1, sales: 1, operations: 1 };
+    this.companyTaskExpenseReduction = 0;
+    this.companyTaskExpenseReductionUntil = 0;
   }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
