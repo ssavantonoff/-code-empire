@@ -1,54 +1,36 @@
 const ACTIVITIES=[
-  {icon:'💼',title:'Срочный заказ',text:'Крупный клиент на домашнем рынке готов быстро заключить дополнительную сделку.',choices:[{label:'Принять заказ',money:350_000,note:'+350 000 ₽'},{label:'Пропустить',note:'Без изменений'}]},
-  {icon:'📣',title:'Свободное рекламное место',text:'Появилось выгодное рекламное окно для Code Empire.',choices:[{label:'Купить · 250 000 ₽',cost:250_000,money:450_000,note:'+200 000 ₽ чистой выгоды'},{label:'Пропустить',note:'Без изменений'}]},
-  {icon:'🤝',title:'Предложение партнёра',text:'Местный партнёр предлагает короткую совместную акцию.',choices:[{label:'Согласиться · 300 000 ₽',cost:300_000,money:550_000,note:'+250 000 ₽ чистой выгоды'},{label:'Отказаться',note:'Без изменений'}]},
-  {icon:'⚡',title:'Быстрая возможность',text:'Команда заметила способ заработать на внезапном росте спроса.',choices:[{label:'Использовать',money:250_000,note:'+250 000 ₽'},{label:'Не отвлекаться',note:'Без изменений'}]},
-  {icon:'🛠️',title:'Проблема у клиента',text:'Важному клиенту нужна срочная помощь. Быстрое решение укрепит отношения.',choices:[{label:'Помочь · 150 000 ₽',cost:150_000,money:300_000,note:'+150 000 ₽ чистой выгоды'},{label:'Не вмешиваться',note:'Без изменений'}]},
-  {icon:'📦',title:'Дополнительная поставка',text:'Освободились мощности для небольшого дополнительного заказа.',choices:[{label:'Выполнить',money:300_000,note:'+300 000 ₽'},{label:'Пропустить',note:'Без изменений'}]}
+  {icon:'🚚',title:'Срочная поставка',text:'Поймай момент, когда бегунок окажется в зелёной зоне.',game:'timing',reward:320_000},
+  {icon:'📣',title:'Рекламная волна',text:'Быстро нажми на все рекламные точки, пока не вышло время.',game:'targets',reward:300_000},
+  {icon:'🛠️',title:'Проблема у клиента',text:'Расставь действия в правильном порядке и реши проблему.',game:'sequence',reward:340_000,steps:['Проверить проблему','Исправить ошибку','Сообщить клиенту']},
+  {icon:'📦',title:'Срочный заказ',text:'Поймай лучший момент для отправки заказа.',game:'timing',reward:280_000},
+  {icon:'📱',title:'Всплеск интереса',text:'Собери появляющиеся точки внимания, пока интерес не исчез.',game:'targets',reward:260_000},
+  {icon:'🤝',title:'Важный клиент',text:'Выбери правильную последовательность работы с клиентом.',game:'sequence',reward:360_000,steps:['Уточнить запрос','Подготовить предложение','Подтвердить сделку']}
 ];
 
 export function bindCorporationMapActivities(state){
-  let active=null,nextAt=0,lastId=-1,watchTimer=null;
-  const rand=(a,b)=>a+Math.random()*(b-a);
-  const screen=()=>document.querySelector('#corporation-screen');
+  let active=null,nextAt=0,lastId=-1,miniTimer=null;
+  const rand=(a,b)=>a+Math.random()*(b-a),screen=()=>document.querySelector('#corporation-screen');
   const campaignRunning=()=>state.stage==='corporation'&&Boolean(screen()?.querySelector('.corp-campaign-progress'));
+  const EUROPE_SPOTS=[[39.8,34.5],[42.2,35.5],[44.1,37.2],[40.8,39.4],[43.1,40.5],[45.0,38.8],[41.4,37.1]];
 
-  const style=document.createElement('style');
-  style.textContent=`
-    .corp-map-activity{position:absolute;z-index:15;transform:translate(-50%,-50%);width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;font-size:21px;background:#153d5d;border:2px solid #6fc4ff;box-shadow:0 0 0 7px rgba(76,176,244,.10),0 0 28px rgba(76,176,244,.55);animation:corpActivityPulse 1.4s ease-in-out infinite;cursor:pointer}
-    .corp-map-activity:after{content:'!';position:absolute;right:-5px;top:-7px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font-size:11px;font-weight:900;background:#ffc45e;color:#14202b;border:2px solid #071321}
-    .corp-map-activity:hover{transform:translate(-50%,-50%) scale(1.08)}
-    .corp-map-activity-card{position:absolute;z-index:19;left:20px;bottom:78px;width:min(330px,calc(100% - 40px));padding:15px;border:1px solid rgba(111,196,255,.32);border-radius:16px;background:rgba(6,20,34,.96);box-shadow:0 18px 45px rgba(0,0,0,.48);backdrop-filter:blur(12px)}
-    .corp-map-activity-card h3{margin:0 0 6px;font-size:17px}.corp-map-activity-card p{margin:0 0 12px;color:#9eb2c5;font-size:12px;line-height:1.45}.corp-map-activity-actions{display:grid;gap:7px}.corp-map-activity-actions button{width:100%;text-align:left;padding:10px 12px}.corp-map-activity-hint{position:absolute;z-index:8;left:24px;bottom:25px;padding:8px 11px;border-radius:11px;background:rgba(5,18,31,.8);border:1px solid rgba(111,196,255,.16);color:#88a7bf;font-size:11px;pointer-events:none}
-    @keyframes corpActivityPulse{0%,100%{box-shadow:0 0 0 5px rgba(76,176,244,.08),0 0 20px rgba(76,176,244,.4)}50%{box-shadow:0 0 0 11px rgba(76,176,244,.02),0 0 34px rgba(76,176,244,.7)}}
-  `;
-  document.head.appendChild(style);
+  const style=document.createElement('style');style.textContent=`
+    .corp-map-activity{position:absolute;z-index:15;transform:translate(-50%,-50%);width:46px;height:46px;min-width:46px;padding:0;border-radius:50%;font-size:20px;background:#153d5d;border:2px solid #6fc4ff;box-shadow:0 0 0 7px rgba(76,176,244,.10),0 0 28px rgba(76,176,244,.55);animation:corpActivityPulse 1.4s ease-in-out infinite;cursor:pointer}.corp-map-activity:after{content:'!';position:absolute;right:-5px;top:-7px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font-size:11px;font-weight:900;background:#ffc45e;color:#14202b;border:2px solid #071321}.corp-map-activity:hover{transform:translate(-50%,-50%) scale(1.08)}
+    .corp-map-activity-card{position:absolute;z-index:24;left:20px;bottom:78px;width:min(350px,calc(100% - 40px));padding:15px;border:1px solid rgba(111,196,255,.32);border-radius:16px;background:rgba(6,20,34,.97);box-shadow:0 18px 45px rgba(0,0,0,.48);backdrop-filter:blur(12px)}.corp-map-activity-card h3{margin:0 0 6px;font-size:17px}.corp-map-activity-card p{margin:0 0 12px;color:#9eb2c5;font-size:12px;line-height:1.45}.corp-map-activity-hint{position:absolute;z-index:8;left:24px;bottom:25px;padding:8px 11px;border-radius:11px;background:rgba(5,18,31,.8);border:1px solid rgba(111,196,255,.16);color:#88a7bf;font-size:11px;pointer-events:none}
+    .corp-mini-timing{position:relative;height:22px;margin:15px 0;border-radius:12px;background:#172b3c;overflow:hidden}.corp-mini-zone{position:absolute;left:42%;width:18%;top:0;bottom:0;background:rgba(97,208,140,.55);border-left:1px solid #78e5a0;border-right:1px solid #78e5a0}.corp-mini-runner{position:absolute;top:2px;bottom:2px;width:5px;border-radius:5px;background:#fff;box-shadow:0 0 9px #fff}.corp-mini-button{width:100%;padding:10px;font-weight:900}.corp-mini-arena{position:relative;height:145px;margin-top:8px;border-radius:13px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);overflow:hidden}.corp-mini-target{position:absolute;width:34px;height:34px;min-width:34px;padding:0;border-radius:50%;background:#16558a;border:2px solid #7bc8ff;box-shadow:0 0 14px rgba(75,171,244,.55);font-size:15px}.corp-mini-status{display:flex;justify-content:space-between;margin-top:8px;color:#9eb2c5;font-size:11px}.corp-mini-sequence{display:grid;gap:7px}.corp-mini-sequence button{width:100%;text-align:left;padding:10px 12px}.corp-mini-sequence button.done{opacity:.45;pointer-events:none}.corp-mini-sequence button.wrong{animation:corpMiniWrong .25s ease}.corp-mini-result{text-align:center;padding:8px 0}.corp-mini-result b{display:block;font-size:20px;margin-bottom:5px}.corp-mini-result.good b{color:#70db95}.corp-mini-result.bad b{color:#ff8585}
+    @keyframes corpActivityPulse{0%,100%{box-shadow:0 0 0 5px rgba(76,176,244,.08),0 0 20px rgba(76,176,244,.4)}50%{box-shadow:0 0 0 11px rgba(76,176,244,.02),0 0 34px rgba(76,176,244,.7)}}@keyframes corpMiniWrong{50%{transform:translateX(5px)}}
+  `;document.head.appendChild(style);
 
-  function clear(){screen()?.querySelectorAll('.corp-map-activity,.corp-map-activity-card,.corp-map-activity-hint').forEach(x=>x.remove());active=null;}
+  function stopMini(){if(miniTimer){clearInterval(miniTimer);miniTimer=null;}}
+  function clear(){stopMini();screen()?.querySelectorAll('.corp-map-activity,.corp-map-activity-card,.corp-map-activity-hint').forEach(x=>x.remove());active=null;}
   function schedule(){nextAt=performance.now()+rand(8_000,14_000);}
-  function ensureHint(){const root=screen()?.querySelector('.corp-world');if(!root||root.querySelector('.corp-map-activity-hint'))return;const hint=document.createElement('div');hint.className='corp-map-activity-hint';hint.textContent='Во время кампании следи за светящимися точками на карте';root.appendChild(hint);}
-  function spawn(){
-    const root=screen()?.querySelector('.corp-world');if(!root||active)return;
-    let id=Math.floor(Math.random()*ACTIVITIES.length);if(id===lastId)id=(id+1+Math.floor(Math.random()*(ACTIVITIES.length-1)))%ACTIVITIES.length;lastId=id;
-    const activity=ACTIVITIES[id];
-    const spots=[[52,52],[61,43],[48,66],[68,58],[35,61],[62,72]];const spot=spots[Math.floor(Math.random()*spots.length)];
-    const button=document.createElement('button');button.className='corp-map-activity';button.style.left=`${spot[0]}%`;button.style.top=`${spot[1]}%`;button.textContent=activity.icon;button.title=activity.title;root.appendChild(button);
-    active={activity,button};button.addEventListener('click',openCard);
-  }
-  function openCard(){
-    if(!active)return;screen()?.querySelector('.corp-map-activity-card')?.remove();const {activity,button}=active;button.style.display='none';
-    const card=document.createElement('div');card.className='corp-map-activity-card';card.innerHTML=`<h3>${activity.icon} ${activity.title}</h3><p>${activity.text}</p><div class="corp-map-activity-actions">${activity.choices.map((c,i)=>`<button data-map-choice="${i}" ${c.cost&&state.money<c.cost?'disabled':''}>${c.label}</button>`).join('')}</div>`;screen()?.querySelector('.corp-world')?.appendChild(card);
-    card.querySelectorAll('[data-map-choice]').forEach(b=>b.addEventListener('click',()=>resolve(Number(b.dataset.mapChoice))));
-  }
-  function resolve(index){
-    if(!active)return;const choice=active.activity.choices[index];if(!choice)return;if(choice.cost&&!state.spendMoney(choice.cost))return;if(choice.money){state.money+=choice.money;state.emitChange();}
-    const card=screen()?.querySelector('.corp-map-activity-card');if(card)card.innerHTML=`<h3>✓ Решено</h3><p>${choice.note}</p>`;
-    active.button.remove();active=null;setTimeout(()=>card?.remove(),1200);schedule();
-  }
-  function tick(){
-    if(!campaignRunning()){if(active||screen()?.querySelector('.corp-map-activity-card'))clear();nextAt=0;return;}
-    ensureHint();if(!nextAt)schedule();if(!active&&performance.now()>=nextAt)spawn();
-  }
-  watchTimer=setInterval(tick,500);
-  window.addEventListener('stage-change',e=>{if(e.detail!=='corporation'){clear();nextAt=0;}else schedule();});
+  function ensureHint(){const root=screen()?.querySelector('.corp-world');if(!root||root.querySelector('.corp-map-activity-hint'))return;const hint=document.createElement('div');hint.className='corp-map-activity-hint';hint.textContent='Во время кампании следи за заданиями внутри активного региона';root.appendChild(hint);}
+  function spawn(){const root=screen()?.querySelector('.corp-world');if(!root||active)return;let id=Math.floor(Math.random()*ACTIVITIES.length);if(id===lastId)id=(id+1+Math.floor(Math.random()*(ACTIVITIES.length-1)))%ACTIVITIES.length;lastId=id;const activity=ACTIVITIES[id],spot=EUROPE_SPOTS[Math.floor(Math.random()*EUROPE_SPOTS.length)],button=document.createElement('button');button.className='corp-map-activity';button.style.left=`${spot[0]}%`;button.style.top=`${spot[1]}%`;button.textContent=activity.icon;button.title=activity.title;root.appendChild(button);active={activity,button};button.addEventListener('click',openGame);}
+  function cardBase(){screen()?.querySelector('.corp-map-activity-card')?.remove();const card=document.createElement('div');card.className='corp-map-activity-card';screen()?.querySelector('.corp-world')?.appendChild(card);return card;}
+  function openGame(){if(!active)return;active.button.style.display='none';if(active.activity.game==='timing')timingGame();else if(active.activity.game==='targets')targetsGame();else sequenceGame();}
+  function timingGame(){const card=cardBase(),a=active.activity;card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-mini-timing"><i class="corp-mini-zone"></i><i class="corp-mini-runner"></i></div><button class="corp-mini-button">Остановить</button>`;const runner=card.querySelector('.corp-mini-runner');let pos=0,dir=1;miniTimer=setInterval(()=>{pos+=dir*2.4;if(pos>=98){pos=98;dir=-1}if(pos<=0){pos=0;dir=1}runner.style.left=`${pos}%`;},25);card.querySelector('.corp-mini-button').addEventListener('click',()=>{stopMini();const success=pos>=42&&pos<=60;finish(success,success?a.reward:Math.round(a.reward*.25),success?'Точно в цель!':'Не идеально, но часть заказа удалось выполнить.');});}
+  function targetsGame(){const card=cardBase(),a=active.activity;card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-mini-arena"></div><div class="corp-mini-status"><span>Найдено: <b>0/4</b></span><span>Время: <b>8</b> сек</span></div>`;const arena=card.querySelector('.corp-mini-arena'),foundEl=card.querySelector('.corp-mini-status span:first-child b'),timeEl=card.querySelector('.corp-mini-status span:last-child b');let found=0,left=8;function target(){arena.innerHTML='';const b=document.createElement('button');b.className='corp-mini-target';b.textContent='●';b.style.left=`${rand(5,84)}%`;b.style.top=`${rand(8,70)}%`;arena.appendChild(b);b.addEventListener('click',()=>{found++;foundEl.textContent=`${found}/4`;if(found>=4){stopMini();finish(true,a.reward,'Все точки собраны вовремя.');}else target();});}target();miniTimer=setInterval(()=>{left--;timeEl.textContent=left;if(left<=0){stopMini();finish(false,Math.round(a.reward*(found/4)*.6),`Успели собрать ${found} из 4 точек.`);}},1000);}
+  function sequenceGame(){const card=cardBase(),a=active.activity,shuffled=[...a.steps].sort(()=>Math.random()-.5);card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-mini-sequence">${shuffled.map((x,i)=>`<button data-step="${x}" data-index="${i}">${x}</button>`).join('')}</div><div class="corp-mini-status"><span>Шаг: <b>1/${a.steps.length}</b></span><span>Ошибки: <b>0</b></span></div>`;let step=0,errors=0;const stepEl=card.querySelector('.corp-mini-status span:first-child b'),errEl=card.querySelector('.corp-mini-status span:last-child b');card.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.step===a.steps[step]){b.classList.add('done');step++;if(step>=a.steps.length){finish(errors===0,Math.round(a.reward*(errors===0?1:.6)),errors===0?'Всё выполнено в правильном порядке.':'Задача решена, но с лишними действиями.');return;}stepEl.textContent=`${step+1}/${a.steps.length}`;}else{errors++;errEl.textContent=errors;b.classList.remove('wrong');void b.offsetWidth;b.classList.add('wrong');}}));}
+  function finish(success,reward,note){stopMini();if(!active)return;if(reward>0){state.money+=reward;state.emitChange();}const card=screen()?.querySelector('.corp-map-activity-card');if(card)card.innerHTML=`<div class="corp-mini-result ${success?'good':'bad'}"><b>${success?'✓ Отлично':'◔ Выполнено частично'}</b><p>${note}</p><strong>+${Math.round(reward).toLocaleString('ru-RU')} ₽</strong></div>`;active.button.remove();active=null;setTimeout(()=>card?.remove(),1500);schedule();}
+  function tick(){if(!campaignRunning()){if(active||screen()?.querySelector('.corp-map-activity-card'))clear();nextAt=0;return;}ensureHint();if(!nextAt)schedule();if(!active&&performance.now()>=nextAt)spawn();}
+  setInterval(tick,500);window.addEventListener('stage-change',e=>{if(e.detail!=='corporation'){clear();nextAt=0;}else schedule();});
 }
