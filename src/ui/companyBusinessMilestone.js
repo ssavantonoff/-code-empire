@@ -1,7 +1,7 @@
 const PROFIT_TARGET = 6_000;
 const FINAL_PROFIT_TARGET = 20_000;
 const FINAL_TASK_TARGET = 30;
-const CORPORATION_PRICE = 50_000_000;
+const CORPORATION_PRICE = 15_000_000;
 
 const SPECIAL_UPGRADES = [
   'company-rnd-lab',
@@ -85,7 +85,7 @@ export function bindCompanyBusinessMilestone(state) {
     const goals = activeGoals();
     const secondHalf = state.companyBusinessCenterUnlocked;
     title.textContent = 'Цель главы';
-    content.innerHTML = `<div class="goal-hero"><span>${secondHalf ? '📡' : '🏙️'}</span><div><small>Глава 4</small><h3>${secondHalf ? 'Подготовить IT-компанию к Corporation' : 'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((goal, index) => `<div class="goal ${goal.ok ? 'done' : ''}" data-company-milestone-goal="${index}">${goal.ok ? '✅' : '⬜'} <span>${goal.text}</span></div>`).join('')}</div><p class="panel-note">${secondHalf ? '50 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.' : 'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;
+    content.innerHTML = `<div class="goal-hero"><span>${secondHalf ? '📡' : '🏙️'}</span><div><small>Глава 4</small><h3>${secondHalf ? 'Подготовить IT-компанию к Corporation' : 'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((goal, index) => `<div class="goal ${goal.ok ? 'done' : ''}" data-company-milestone-goal="${index}">${goal.ok ? '✅' : '⬜'} <span>${goal.text}</span></div>`).join('')}</div><p class="panel-note">${secondHalf ? '15 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.' : 'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;
     bindCorporationButton();
   }
 
