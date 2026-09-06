@@ -8,6 +8,7 @@ import { bindCompanyDev } from './ui/companyDev.js';
 import { bindEventWindow } from './ui/eventWindow.js';
 import { bindCompanyEvents } from './ui/companyEvents.js';
 import { bindClickProgression } from './ui/clickProgression.js';
+import { bindCompanyTasks } from './ui/companyTasks.js';
 
 const gameState = new GameState();
 bindUI(gameState);
@@ -16,6 +17,7 @@ bindCompanyDev(gameState);
 bindEventWindow(gameState);
 bindCompanyEvents(gameState);
 bindClickProgression(gameState);
+bindCompanyTasks(gameState);
 
 const config = {
   type: Phaser.AUTO,
