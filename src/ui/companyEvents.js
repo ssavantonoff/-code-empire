@@ -29,7 +29,7 @@ export function bindCompanyEvents(state){
   let timer=null,countdownTimer=null,current=null,deadline=0,deck=[],lastId=null,firstInStage=true,confirming=false;
   const randomDelay=(min,max)=>Math.round(min+Math.random()*(max-min));
   const projectRunning=()=>projectCard&&!projectCard.classList.contains('hidden');
-  const busy=()=>current||!panel.classList.contains('hidden')||projectRunning();
+  const busy=()=>current||projectRunning();
   const money=value=>`${Math.abs(value).toLocaleString('ru-RU')} ₽`;
 
   function clearCountdown(){if(countdownTimer)clearInterval(countdownTimer);countdownTimer=null}
