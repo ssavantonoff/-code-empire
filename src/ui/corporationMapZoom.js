@@ -13,11 +13,12 @@ export function bindCorporationMapZoom(state){
   style.textContent=`
     .corp-map-stage{position:absolute;inset:0;transform-origin:0 0;transform:translate3d(0,0,0) scale(1);transition:transform 1.8s cubic-bezier(.52,0,.18,1);will-change:transform}
     .corp-marker.europe{left:47.5%;top:34%}.corp-marker.home{left:73.5%;top:30%}
+    .corp-marker-card{transition:transform 1.25s cubic-bezier(.45,0,.2,1)!important;transform:scale(1);transform-origin:center}
 
     .corp-world.region-zoomed .corp-world-top,.corp-world.region-zoomed .corp-map-label{opacity:0;transition:opacity .8s ease;pointer-events:none}
     .corp-world.region-zoomed .corp-marker{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .65s ease,visibility 0s linear .65s}
     .corp-world.region-zoomed .corp-marker.is-selected-region{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .8s ease .32s}
-    .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:scale(.42);transform-origin:center;transition:transform 1.25s cubic-bezier(.45,0,.2,1);white-space:nowrap}
+    .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:scale(.42);white-space:nowrap}
 
     .corp-world.region-zoomed .corp-lock{opacity:0;transition:opacity .65s ease;pointer-events:none}
     .corp-world.region-zoomed .corp-lock.is-selected-lock{opacity:1;transition:opacity .85s ease .35s}
