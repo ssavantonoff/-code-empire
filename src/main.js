@@ -14,6 +14,7 @@ import { bindCompanyTaskProgress } from './ui/companyTaskProgress.js';
 import { bindCompanyBusinessCenter } from './ui/companyBusinessCenterV2.js';
 import { bindCompanyBusinessMilestone } from './ui/companyBusinessMilestone.js';
 import { bindCompanyBusinessAvailability } from './ui/companyBusinessAvailability.js';
+import { bindCorporationUI } from './ui/corporationUI.js';
 
 const gameState = new GameState();
 bindUI(gameState);
@@ -28,27 +29,27 @@ bindCompanyTaskProgress(gameState);
 bindCompanyBusinessCenter(gameState);
 bindCompanyBusinessMilestone(gameState);
 bindCompanyBusinessAvailability(gameState);
+bindCorporationUI(gameState);
 
 window.addEventListener('stage-change', event => {
   if (event.detail !== 'freelancer') return;
   gameState.companyCompletedTasks = 0;
   gameState.companyBusinessTutorialSeen = false;
   gameState.companyCorporationCreated = false;
+  gameState.corporationBaseIncomePerSecond = 0;
+  gameState.corporationInternationalReputation = 0;
+  gameState.corporationEuropeShare = 0;
+  gameState.corporationEuropeIncomePerSecond = 0;
 });
 
 const config = {
   type: Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#101a2b',
-  scale: {
-    mode: Phaser.Scale.RESIZE,
-    width: '100%',
-    height: '100%'
-  },
+  scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   scene: [OfficeScene]
 };
 
 const game = new Phaser.Game(config);
 game.registry.set('state', gameState);
-
 window.addEventListener('resize', () => game.scale.refresh());
