@@ -11,7 +11,6 @@ export function bindCorporationEuropeDevelopment(state){
   if(!diagnostic){
     diagnostic=document.createElement('div');
     diagnostic.id='corp-eu-dev-diagnostic';
-    diagnostic.textContent='EU DEV MODULE OK';
     diagnostic.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99999;padding:5px 8px;border-radius:7px;background:#153a2a;color:#8dffb2;font:700 10px/1.2 monospace;pointer-events:none;opacity:.9';
     document.body.appendChild(diagnostic);
   }
@@ -47,8 +46,12 @@ export function bindCorporationEuropeDevelopment(state){
     return `<div class="corp-eu-dev"><div class="corp-eu-dev-head"><b>Развитие Европы</b><small>Инвестируй в регион перед следующими кампаниями</small></div><div class="corp-eu-dev-list">${cards}</div></div><div class="corp-eu-prep"><b>Текущая подготовка:</b> Товар ${current.product}/3 · Продвижение ${current.promotion}/3 · Присутствие ${current.presence}/3</div>`;
   }
 
-  function getStartButton(){
-    return document.getElementById('corp-start-europe');
+  function getStartButton(){return document.getElementById('corp-start-europe');}
+
+  function updateDiagnostic(){
+    const start=getStartButton();
+    const block=Boolean(document.querySelector('.corp-eu-dev'));
+    diagnostic.textContent=`EU DEV | stage:${state.stage} | share:${Number(state.corporationEuropeShare||0).toFixed(1)} | button:${start?'yes':'no'} | block:${block?'yes':'no'}`;
   }
 
   function render(){
@@ -57,62 +60,53 @@ export function bindCorporationEuropeDevelopment(state){
     if(!start||!start.isConnected)return;
     const host=start.parentElement;
     if(!host)return;
-
     host.querySelector('.corp-eu-dev')?.remove();
     host.querySelector('.corp-eu-prep')?.remove();
     start.insertAdjacentHTML('beforebegin',markup());
-
     const incomeBoxes=host.querySelectorAll('.corp-info-grid .corp-info');
     const regionIncome=incomeBoxes[2]?.querySelector('b');
     if(regionIncome)regionIncome.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;
+    updateDiagnostic();
   }
 
   function refreshAvailability(){
-    if(state.stage!=='corporation')return;
+    if(state.stage!=='corporation'){updateDiagnostic();return;}
     const start=getStartButton();
-    if(!start||!start.isConnected)return;
+    if(!start||!start.isConnected){updateDiagnostic();return;}
     const host=start.parentElement;
-    if(!host)return;
-
-    if(state.corporationEuropeShare>0&&!host.querySelector('.corp-eu-dev')){
-      render();
-      return;
-    }
-
+    if(!host){updateDiagnostic();return;}
+    if(state.corporationEuropeShare>0&&!host.querySelector('.corp-eu-dev')){render();return;}
     host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{
       const id=button.dataset.corpEuBuy;
       const level=levels()[id]||0;
       const price=BRANCHES[id]?.prices[level];
       button.disabled=price==null||state.money<price;
     });
-
     if(state.corporationEuropeShare>0){
       const incomeBoxes=host.querySelectorAll('.corp-info-grid .corp-info');
       const regionIncome=incomeBoxes[2]?.querySelector('b');
       if(regionIncome)regionIncome.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;
     }
+    updateDiagnostic();
   }
 
   document.addEventListener('click',event=>{
     const buy=event.target.closest?.('[data-corp-eu-buy]');
     if(buy){
-      event.preventDefault();
-      event.stopPropagation();
+      event.preventDefault();event.stopPropagation();
       const id=buy.dataset.corpEuBuy;
       const level=levels()[id]||0;
       const price=BRANCHES[id]?.prices[level];
       if(price!=null&&state.upgradeCorporationEurope(id,price))render();
       return;
     }
-
-    if(state.stage==='corporation'&&event.target.closest?.('[data-corp-region="europe"],#corp-result-ok')){
-      setTimeout(render,50);
-    }
+    if(state.stage==='corporation'&&event.target.closest?.('[data-corp-region="europe"],#corp-result-ok'))setTimeout(()=>{render();updateDiagnostic();},50);
   },true);
 
   state.addEventListener('change',refreshAvailability);
-  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(render,100);});
+  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(()=>{render();updateDiagnostic();},100);});
   setInterval(()=>{
+    updateDiagnostic();
     if(state.stage!=='corporation')return;
     const start=getStartButton();
     if(start&&state.corporationEuropeShare>0){
@@ -121,4 +115,5 @@ export function bindCorporationEuropeDevelopment(state){
       else refreshAvailability();
     }
   },300);
+  updateDiagnostic();
 }
