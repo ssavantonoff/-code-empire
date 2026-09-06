@@ -275,10 +275,35 @@ export function bindCompanyUI(state) {
   const observer = new MutationObserver(() => { if (state.stage === 'startup') injectCompanyTransition(); });
   observer.observe(panelContent, { childList: true, subtree: false });
 
+  function refreshCompanyPurchaseAvailability() {
+    if (state.stage !== 'company' || panel.classList.contains('hidden')) return;
+
+    if (activeCompanyTab === 'growth') {
+      const clickUpgrade = nextClickUpgrade();
+      const clickButton = $('#upgrade-company-click');
+      if (clickButton) clickButton.disabled = !clickUpgrade || state.money < clickUpgrade.price;
+
+      panelContent.querySelectorAll('[data-company-investment]').forEach(button => {
+        const item = COMPANY_INVESTMENTS.find(entry => entry.id === button.dataset.companyInvestment);
+        if (!item) return;
+        button.disabled = state.purchases.has(item.id) || state.money < item.price;
+      });
+    }
+
+    if (activeCompanyTab === 'team') {
+      panelContent.querySelectorAll('[data-department]').forEach(button => {
+        const department = DEPARTMENTS.find(item => item.role === button.dataset.department);
+        if (!department) return;
+        const maxed = state.departments[department.role] >= state.maxDepartmentLevel;
+        button.disabled = maxed || state.money < departmentPrice(department);
+      });
+    }
+  }
+
   state.addEventListener('change', () => {
     if (state.stage === 'company') {
-      setCompanyNavigation(true); renderCompanyHud();
-      if (!panel.classList.contains('hidden') && activeCompanyTab === 'growth') renderCompanyGrowth();
+      renderCompanyHud();
+      refreshCompanyPurchaseAvailability();
     } else {
       setCompanyNavigation(false);
       if (state.stage === 'startup') refreshCompanyTransitionButton();
