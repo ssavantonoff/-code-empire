@@ -7,6 +7,15 @@ const BRANCHES={
 export function bindCorporationEuropeDevelopment(state){
   const fmt=value=>Math.round(value).toLocaleString('ru-RU');
 
+  let diagnostic=document.getElementById('corp-eu-dev-diagnostic');
+  if(!diagnostic){
+    diagnostic=document.createElement('div');
+    diagnostic.id='corp-eu-dev-diagnostic';
+    diagnostic.textContent='EU DEV MODULE OK';
+    diagnostic.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99999;padding:5px 8px;border-radius:7px;background:#153a2a;color:#8dffb2;font:700 10px/1.2 monospace;pointer-events:none;opacity:.9';
+    document.body.appendChild(diagnostic);
+  }
+
   const style=document.createElement('style');
   style.textContent=`
     .corp-eu-dev{margin:14px 0}.corp-eu-dev-head{margin-bottom:9px}.corp-eu-dev-head b{display:block;font-size:14px}.corp-eu-dev-head small{display:block;margin-top:3px;color:#8199af;font-size:11px}
