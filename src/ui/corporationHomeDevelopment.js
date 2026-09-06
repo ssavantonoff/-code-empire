@@ -22,15 +22,16 @@ export function bindCorporationHomeDevelopment(state){
     return state.corporationHomeDevelopment;
   }
 
-  function markerMarkup(){
-    return `<span class="icon">🏢</span><span><b>Code Empire</b><small>+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек</small></span>`;
-  }
-
   function updateMarker(){
     const marker=document.querySelector('#corporation-screen .corp-marker.home .corp-marker-card');
     if(!marker)return;
-    const html=markerMarkup();
-    if(marker.innerHTML!==html)marker.innerHTML=html;
+    const title=marker.querySelector('b');
+    const subtitle=marker.querySelector('small');
+    const icon=marker.querySelector('.icon');
+    if(icon&&icon.textContent!=='🏢')icon.textContent='🏢';
+    if(title&&title.textContent!=='Code Empire')title.textContent='Code Empire';
+    const incomeText=`+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек`;
+    if(subtitle&&subtitle.textContent!==incomeText)subtitle.textContent=incomeText;
   }
 
   function isHomePanel(host){
@@ -61,12 +62,18 @@ export function bindCorporationHomeDevelopment(state){
       button.disabled=price==null||state.money<price;
     });
     const currentIncome=host.querySelector('.corp-home-stat .good');
-    if(currentIncome)currentIncome.textContent=`+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек`;
+    if(currentIncome){
+      const text=`+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек`;
+      if(currentIncome.textContent!==text)currentIncome.textContent=text;
+    }
   }
 
   document.addEventListener('click',event=>{
     if(state.stage!=='corporation')return;
-    if(event.target.closest?.('.corp-marker.home'))setTimeout(()=>{updateMarker();renderHome();},0);
+    if(event.target.closest?.('.corp-marker.home'))setTimeout(()=>{
+      updateMarker();
+      renderHome();
+    },0);
   });
 
   state.addEventListener('change',()=>{
@@ -79,12 +86,4 @@ export function bindCorporationHomeDevelopment(state){
     if(event.detail!=='corporation')return;
     setTimeout(updateMarker,0);
   });
-
-  const observer=new MutationObserver(()=>{
-    if(state.stage!=='corporation')return;
-    updateMarker();
-  });
-  const screen=document.querySelector('#corporation-screen');
-  if(screen)observer.observe(screen,{childList:true,subtree:true});
-  updateMarker();
 }
