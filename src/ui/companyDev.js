@@ -4,24 +4,42 @@ const COMPANY_PRICE = 1_500_000;
 export function bindCompanyDev(state) {
   function ensureCompanyButton() {
     const panel = document.querySelector('#dev-panel');
-    if (!panel || panel.querySelector('[data-company-dev="company"]')) return;
+    if (!panel) return;
 
     const resetButton = panel.querySelector('[data-dev="reset"]');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.companyDev = 'company';
-    button.textContent = 'Открыть IT-компанию';
 
-    if (resetButton?.parentElement) resetButton.parentElement.insertBefore(button, resetButton);
-    else panel.appendChild(button);
+    if (!panel.querySelector('[data-company-dev="company"]')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.companyDev = 'company';
+      button.textContent = 'Открыть IT-компанию';
+      if (resetButton?.parentElement) resetButton.parentElement.insertBefore(button, resetButton);
+      else panel.appendChild(button);
+    }
+
+    if (!panel.querySelector('[data-dev="company-task"]')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.dev = 'company-task';
+      button.textContent = '+ Mini Task';
+      if (resetButton?.parentElement) resetButton.parentElement.insertBefore(button, resetButton);
+      else panel.appendChild(button);
+    }
+
+    if (!panel.querySelector('[data-dev="company-task-clear"]')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.dev = 'company-task-clear';
+      button.textContent = 'Clear Tasks';
+      if (resetButton?.parentElement) resetButton.parentElement.insertBefore(button, resetButton);
+      else panel.appendChild(button);
+    }
   }
 
   function openCompanyFromDev() {
     if (state.stage === 'company') return;
 
-    if (state.stage === 'freelancer') {
-      state.openStudio();
-    }
+    if (state.stage === 'freelancer') state.openStudio();
 
     if (state.stage === 'studio') {
       state.money += STARTUP_PRICE;
