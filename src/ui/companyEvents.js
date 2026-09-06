@@ -51,6 +51,14 @@ export function bindCompanyEvents(state){
   function renderCurrent(){if(!current)return;confirming=false;title.textContent='Событие';content.innerHTML=`<div class="event-card"><div class="event-icon">${current.icon}</div><small>СЛУЧАЙНОЕ СОБЫТИЕ</small><h3>${current.title}</h3><p>${current.text}</p>${countdownMarkup()}<div class="event-actions">${current.choices.map((choice,index)=>`<button data-event-choice="${index}" ${(choice.cost&&state.money<choice.cost)?'disabled':''}>${choice.label}</button>`).join('')}</div></div>`;content.querySelectorAll('[data-event-choice]').forEach(button=>button.addEventListener('click',()=>choose(Number(button.dataset.eventChoice))));updateCountdown()}
   function openEvent(event){if(state.stage!=='company'||!event||busy())return;current=event;deadline=performance.now()+EVENT_DURATION;clearEventClasses();panel.classList.add('company-event-window',`company-event-${event.type}`);panel.classList.remove('hidden');renderCurrent();startCountdown()}
 
+  document.addEventListener('click',event=>{
+    if(state.stage!=='company'||!current)return;
+    if(event.target.closest?.('.bottom-nav button,#goals-button,#close-panel')){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },true);
+
   document.addEventListener('click',event=>{if(state.stage!=='company'||event.target?.dataset?.dev!=='event')return;event.preventDefault();event.stopImmediatePropagation();if(!busy())openEvent(nextEvent())},true);
   state.addEventListener('change',refreshChoiceAvailability);
   window.addEventListener('stage-change',event=>{clearTimeout(timer);clearCountdown();current=null;confirming=false;deck=[];lastId=null;firstInStage=true;panel.classList.add('hidden');clearEventClasses();if(event.detail==='company')schedule()});
