@@ -2,6 +2,7 @@ const PROFIT_TARGET = 6_000;
 const FINAL_PROFIT_TARGET = 20_000;
 const FINAL_TASK_TARGET = 30;
 const CORPORATION_PRICE = 15_000_000;
+const CORPORATION_STARTING_CAPITAL = 5_000_000;
 
 const SPECIAL_UPGRADES = ['company-rnd-lab','company-promotion-department','company-capacity-reserve'];
 
@@ -31,7 +32,7 @@ export function bindCompanyBusinessMilestone(state) {
 
   function corporationMarkup(){
     if(!state.companyBusinessCenterUnlocked||!finalGoalsReady())return'';
-    return `<div class="item-card" id="corporation-transition-card"><div class="item-main"><div class="item-icon">🌍</div><div><strong>Создать корпорацию</strong><small>Все требования Company выполнены. Собери инвестиционный капитал и выйди на мировой рынок.</small></div></div><div class="item-actions"><b>${fmt(CORPORATION_PRICE)} ₽</b><button id="create-corporation" ${state.money<CORPORATION_PRICE?'disabled':''}>Создать</button></div></div>`;
+    return `<div class="item-card" id="corporation-transition-card"><div class="item-main"><div class="item-icon">🌍</div><div><strong>Создать корпорацию</strong><small>Все требования Company выполнены. После создания корпорация получает 5 000 000 ₽ стартового капитала для первого выхода на мировой рынок.</small></div></div><div class="item-actions"><b>${fmt(CORPORATION_PRICE)} ₽</b><button id="create-corporation" ${state.money<CORPORATION_PRICE?'disabled':''}>Создать</button></div></div>`;
   }
   function bindCorporationButton(){content.querySelector('#create-corporation')?.addEventListener('click',()=>{
     if(!finalGoalsReady()||state.companyCorporationCreated||state.money<CORPORATION_PRICE)return;
@@ -39,6 +40,7 @@ export function bindCompanyBusinessMilestone(state) {
     if(!state.spendMoney(CORPORATION_PRICE))return;
     state.companyCorporationCreated=true;
     state.corporationBaseIncomePerSecond=foundationIncome;
+    state.money+=CORPORATION_STARTING_CAPITAL;
     state.stage='corporation';
     state.emitChange();
     panel.classList.add('hidden');
