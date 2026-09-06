@@ -35,6 +35,12 @@ export class GameState extends EventTarget {
     this.companyTaskExpenseReductionUntil = 0;
     this.companyBusinessCenterUnlocked = false;
     this.companyBusinesses = this.createEmptyCompanyBusinesses();
+
+    this.companyCorporationCreated = false;
+    this.corporationBaseIncomePerSecond = 0;
+    this.corporationInternationalReputation = 0;
+    this.corporationEuropeShare = 0;
+    this.corporationEuropeIncomePerSecond = 0;
   }
 
   createEmptyCompanyBusinesses() {
@@ -122,6 +128,7 @@ export class GameState extends EventTarget {
   }
   get companyGrossIncomePerSecond() { return this.totalStudioIncomePerSecond + this.productIncomePerSecond + this.departmentIncomePerSecond + this.companyBusinessIncomePerSecond; }
   get companyNetIncomePerSecond() { return Math.max(0, this.companyGrossIncomePerSecond - this.companyExpensesPerSecond); }
+  get corporationIncomePerSecond() { return this.corporationBaseIncomePerSecond + this.corporationEuropeIncomePerSecond; }
 
   activateCompanyTaskExpenseReduction(reduction, durationMs) {
     if (this.stage !== 'company') return;
@@ -163,10 +170,16 @@ export class GameState extends EventTarget {
     this.companyTaskExpenseReductionUntil = 0;
     this.companyBusinessCenterUnlocked = false;
     this.companyBusinesses = this.createEmptyCompanyBusinesses();
+    this.companyCorporationCreated = false;
+    this.corporationBaseIncomePerSecond = 0;
+    this.corporationInternationalReputation = 0;
+    this.corporationEuropeShare = 0;
+    this.corporationEuropeIncomePerSecond = 0;
   }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
   get totalIncomePerSecond() {
+    if (this.stage === 'corporation') return this.corporationIncomePerSecond;
     if (this.stage === 'company') return this.companyNetIncomePerSecond;
     if (this.stage === 'startup') return this.totalStudioIncomePerSecond + this.productIncomePerSecond;
     if (this.stage === 'studio') return this.totalStudioIncomePerSecond;
