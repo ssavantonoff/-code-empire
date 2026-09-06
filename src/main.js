@@ -9,7 +9,7 @@ import { bindEventWindow } from './ui/eventWindow.js';
 import { bindCompanyEvents } from './ui/companyEvents.js';
 import { bindClickProgression } from './ui/clickProgression.js';
 import { bindCompanyTasks } from './ui/companyTasks.js';
-import { bindCompanyBusinessCenter } from './ui/companyBusinessCenter.js';
+import { bindCompanyBusinessCenter } from './ui/companyBusinessCenterV2.js';
 import { bindCompanyBusinessMilestone } from './ui/companyBusinessMilestone.js';
 
 const gameState = new GameState();
