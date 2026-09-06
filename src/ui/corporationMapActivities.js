@@ -20,15 +20,16 @@ const ACTIVITIES=[
   {icon:'📡',title:'Сигнал от команды',text:'Запомни показанную последовательность и повтори её.',game:'memory',reward:360_000,memory:4},
   {icon:'🧠',title:'Код подтверждения',text:'Запомни короткий сигнал и нажми кнопки в том же порядке.',game:'memory',reward:390_000,memory:5},
 
-  {icon:'🗺️',title:'Новый маршрут',text:'Зажми точку 1 и проведи линию через остальные точки по порядку.',game:'route',reward:370_000,route:5},
-  {icon:'🚚',title:'Маршрут доставки',text:'Не отпуская кнопку, проведи маршрут от 1 до последней точки.',game:'route',reward:400_000,route:5}
+  {icon:'🗺️',title:'Новый маршрут',text:'Зажми точку 1 и проведи линию через остальные точки по порядку.',game:'route',reward:370_000},
+  {icon:'🚚',title:'Маршрут доставки',text:'Не отпуская кнопку, проведи маршрут от 1 до последней точки.',game:'route',reward:400_000}
 ];
 
 export function bindCorporationMapActivities(state){
-  let active=null,nextAt=0,lastId=-1,miniTimer=null,miniTimeouts=[];
+  let active=null,nextAt=0,lastId=-1,miniTimer=null,miniTimeouts=[],gameBag=[];
   const rand=(a,b)=>a+Math.random()*(b-a),screen=()=>document.querySelector('#corporation-screen');
   const campaignRunning=()=>state.stage==='corporation'&&Boolean(screen()?.querySelector('.corp-campaign-progress'));
   const EUROPE_SPOTS=[[39.8,34.5],[42.2,35.5],[44.1,37.2],[40.8,39.4],[43.1,40.5],[45.0,38.8],[41.4,37.1]];
+  const GAME_TYPES=['timing','targets','sequence','memory','route'];
 
   const style=document.createElement('style');style.textContent=`
     .corp-map-activity{position:absolute;z-index:15;transform:translate(-50%,-50%);width:46px;height:46px;min-width:46px;padding:0;border-radius:50%;font-size:20px;background:#153d5d;border:2px solid #6fc4ff;box-shadow:0 0 0 7px rgba(76,176,244,.10),0 0 28px rgba(76,176,244,.55);animation:corpActivityPulse 1.4s ease-in-out infinite;cursor:pointer}.corp-map-activity:after{content:'!';position:absolute;right:-5px;top:-7px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font-size:11px;font-weight:900;background:#ffc45e;color:#14202b;border:2px solid #071321}.corp-map-activity:hover{transform:translate(-50%,-50%) scale(1.08)}
@@ -36,7 +37,7 @@ export function bindCorporationMapActivities(state){
     .corp-mini-timing{position:relative;height:30px;margin:17px 0;border-radius:15px;background:#172b3c;overflow:hidden;border:1px solid rgba(255,255,255,.06)}.corp-mini-zone-good{position:absolute;top:0;bottom:0;background:rgba(225,185,80,.25);border-left:1px solid rgba(245,205,97,.6);border-right:1px solid rgba(245,205,97,.6)}.corp-mini-zone-perfect{position:absolute;top:0;bottom:0;background:rgba(97,208,140,.62);border-left:1px solid #78e5a0;border-right:1px solid #78e5a0;box-shadow:0 0 16px rgba(84,220,135,.25)}.corp-mini-runner{position:absolute;top:3px;bottom:3px;width:6px;border-radius:5px;background:#fff;box-shadow:0 0 10px #fff}.corp-mini-legend{display:flex;gap:14px;margin-top:-7px;margin-bottom:12px;color:#91a9bd;font-size:11px}.corp-mini-legend span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}.corp-mini-legend .perfect:before{background:#63cf89}.corp-mini-legend .good:before{background:#d4ad4f}.corp-mini-button{width:100%;padding:11px;font-weight:900}.corp-mini-arena{position:relative;height:160px;margin-top:8px;border-radius:13px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);overflow:hidden}.corp-mini-target{position:absolute;width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;background:#16558a;border:2px solid #7bc8ff;box-shadow:0 0 14px rgba(75,171,244,.55);font-size:15px}.corp-mini-status{display:flex;justify-content:space-between;margin-top:9px;color:#9eb2c5;font-size:11px}
     .corp-sequence-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0}.corp-sequence-slot{min-height:62px;padding:8px;border:1px dashed rgba(118,180,224,.35);border-radius:12px;background:rgba(255,255,255,.025);display:flex;align-items:center;justify-content:center;text-align:center;color:#6f8aa0;font-size:12px;transition:.15s}.corp-sequence-slot.over{border-color:#6fc4ff;background:rgba(75,162,222,.10)}.corp-sequence-slot.filled{border-style:solid;color:#eaf5ff;background:rgba(51,112,157,.16)}.corp-sequence-pool{display:flex;flex-wrap:wrap;gap:8px}.corp-sequence-chip{flex:1 1 calc(50% - 8px);min-width:150px;padding:10px 12px;border-radius:11px;background:#132f48;border:1px solid rgba(111,196,255,.22);color:#edf6ff;cursor:grab;text-align:left;touch-action:none;user-select:none}.corp-sequence-chip:active{cursor:grabbing}.corp-sequence-chip.used{opacity:.35;pointer-events:none}.corp-sequence-ghost{position:fixed;z-index:9999;pointer-events:none;margin:0;transform:translate(-50%,-50%) scale(1.03);min-width:150px;max-width:220px;padding:10px 12px;border-radius:11px;background:#1b4263;border:1px solid #6fc4ff;color:#edf6ff;box-shadow:0 12px 30px rgba(0,0,0,.45);opacity:.96}.corp-sequence-actions{display:flex;gap:8px;margin-top:12px}.corp-sequence-actions button{flex:1;padding:10px}
     .corp-memory-board{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}.corp-memory-key{height:72px;border-radius:14px;font-size:28px;background:#102b42;border:1px solid rgba(111,196,255,.24);transition:.12s}.corp-memory-key.show{transform:scale(1.04);background:#226a9e;border-color:#9bd7ff;box-shadow:0 0 22px rgba(98,194,255,.42)}.corp-memory-key:disabled{opacity:.7}.corp-memory-caption{text-align:center;margin:10px 0 0;color:#91a9bd;font-size:12px}
-    .corp-route-arena{position:relative;height:190px;margin-top:12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);overflow:hidden;touch-action:none;user-select:none}.corp-route-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.corp-route-line{fill:none;stroke:#6fc4ff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(111,196,255,.5))}.corp-route-point{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#112e47;border:2px solid #75c8ff;font-weight:900;z-index:2;pointer-events:none}.corp-route-point.done{background:#236b48;border-color:#7ce2a3}.corp-route-point.next{box-shadow:0 0 0 7px rgba(111,196,255,.10),0 0 18px rgba(111,196,255,.55)}.corp-route-help{text-align:center;margin-top:9px;color:#91a9bd;font-size:11px}.corp-mini-result{text-align:center;padding:10px 0}.corp-mini-result b{display:block;font-size:21px;margin-bottom:5px}.corp-mini-result.perfect b{color:#70db95}.corp-mini-result.good b{color:#ffd36e}.corp-mini-result.bad b{color:#ff8585}
+    .corp-route-arena{position:relative;height:205px;margin-top:12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);overflow:hidden;touch-action:none;user-select:none}.corp-route-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.corp-route-line{fill:none;stroke:#6fc4ff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(111,196,255,.5))}.corp-route-point{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#112e47;border:2px solid #75c8ff;font-weight:900;z-index:2;pointer-events:none}.corp-route-point.done{background:#236b48;border-color:#7ce2a3}.corp-route-point.next{box-shadow:0 0 0 6px rgba(111,196,255,.10),0 0 18px rgba(111,196,255,.55)}.corp-route-help{text-align:center;margin-top:9px;color:#91a9bd;font-size:11px}.corp-mini-result{text-align:center;padding:10px 0}.corp-mini-result b{display:block;font-size:21px;margin-bottom:5px}.corp-mini-result.perfect b{color:#70db95}.corp-mini-result.good b{color:#ffd36e}.corp-mini-result.bad b{color:#ff8585}
     @keyframes corpActivityPulse{0%,100%{box-shadow:0 0 0 5px rgba(76,176,244,.08),0 0 20px rgba(76,176,244,.4)}50%{box-shadow:0 0 0 11px rgba(76,176,244,.02),0 0 34px rgba(76,176,244,.7)}}
   `;document.head.appendChild(style);
 
@@ -44,8 +45,16 @@ export function bindCorporationMapActivities(state){
   function later(fn,ms){const id=setTimeout(fn,ms);miniTimeouts.push(id);return id;}
   function clear(){stopMini();document.querySelector('.corp-sequence-ghost')?.remove();screen()?.querySelectorAll('.corp-map-activity,.corp-map-activity-card,.corp-map-activity-hint').forEach(x=>x.remove());active=null;}
   function schedule(){nextAt=performance.now()+rand(8_000,14_000);}
+  function shuffle(list){for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}return list;}
+  function nextGameType(){if(!gameBag.length)gameBag=shuffle([...GAME_TYPES]);return gameBag.pop();}
   function ensureHint(){const root=screen()?.querySelector('.corp-world');if(!root||root.querySelector('.corp-map-activity-hint'))return;const hint=document.createElement('div');hint.className='corp-map-activity-hint';hint.textContent='Во время кампании следи за заданиями внутри активного региона';root.appendChild(hint);}
-  function spawn(){const root=screen()?.querySelector('.corp-world');if(!root||active)return;let id=Math.floor(Math.random()*ACTIVITIES.length);if(id===lastId)id=(id+1+Math.floor(Math.random()*(ACTIVITIES.length-1)))%ACTIVITIES.length;lastId=id;const activity=ACTIVITIES[id],spot=EUROPE_SPOTS[Math.floor(Math.random()*EUROPE_SPOTS.length)],button=document.createElement('button');button.className='corp-map-activity';button.style.left=`${spot[0]}%`;button.style.top=`${spot[1]}%`;button.textContent=activity.icon;button.title=activity.title;root.appendChild(button);active={activity,button};button.addEventListener('click',openGame);}
+  function spawn(){
+    const root=screen()?.querySelector('.corp-world');if(!root||active)return;
+    const game=nextGameType();let pool=ACTIVITIES.map((activity,id)=>({activity,id})).filter(x=>x.activity.game===game&&x.id!==lastId);
+    if(!pool.length)pool=ACTIVITIES.map((activity,id)=>({activity,id})).filter(x=>x.activity.game===game);
+    const picked=pool[Math.floor(Math.random()*pool.length)];if(!picked)return;
+    lastId=picked.id;const activity=picked.activity,spot=EUROPE_SPOTS[Math.floor(Math.random()*EUROPE_SPOTS.length)],button=document.createElement('button');button.className='corp-map-activity';button.style.left=`${spot[0]}%`;button.style.top=`${spot[1]}%`;button.textContent=activity.icon;button.title=activity.title;root.appendChild(button);active={activity,button};button.addEventListener('click',openGame);
+  }
   function cardBase(){screen()?.querySelector('.corp-map-activity-card')?.remove();const card=document.createElement('div');card.className='corp-map-activity-card';screen()?.querySelector('.corp-world')?.appendChild(card);return card;}
   function openGame(){if(!active)return;active.button.style.display='none';const game=active.activity.game;if(game==='timing')timingGame();else if(game==='targets')targetsGame();else if(game==='sequence')sequenceGame();else if(game==='memory')memoryGame();else routeGame();}
 
@@ -90,15 +99,25 @@ export function bindCorporationMapActivities(state){
   }
 
   function routeGame(){
-    const card=cardBase(),a=active.activity,count=a.route||5,base=[[11,68],[29,25],[48,72],[67,30],[87,62]],mirror=Math.random()>.5,points=base.slice(0,count).map(([x,y])=>[mirror?100-x:x,y]);let reached=0,drawing=false,current=null;
-    card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-route-arena"><svg class="corp-route-svg"><polyline class="corp-route-line" points=""></polyline></svg>${points.map(([x,y],i)=>`<span class="corp-route-point ${i===0?'next':''}" data-route="${i}" style="left:${x}%;top:${y}%">${i+1}</span>`).join('')}</div><div class="corp-route-help">Зажми 1 и веди курсор через 2 → ${count}</div>`;
+    const card=cardBase(),a=active.activity,count=Math.floor(rand(5,8));
+    const templates=[
+      [[10,72],[24,24],[41,68],[57,19],[70,73],[85,34],[92,68]],
+      [[11,30],[25,72],[39,20],[53,66],[68,27],[82,76],[91,39]],
+      [[9,66],[22,31],[37,77],[51,27],[65,63],[79,18],[92,58]],
+      [[12,22],[27,68],[43,34],[56,78],[70,29],[84,66],[92,25]]
+    ];
+    let points=templates[Math.floor(Math.random()*templates.length)].slice(0,count).map(p=>[...p]);
+    if(Math.random()>.5)points=points.map(([x,y])=>[100-x,y]);
+    if(Math.random()>.5)points=points.map(([x,y])=>[x,100-y]);
+    let reached=0,drawing=false,current=null;
+    card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-route-arena"><svg class="corp-route-svg"><polyline class="corp-route-line" points=""></polyline></svg>${points.map(([x,y],i)=>`<span class="corp-route-point ${i===0?'next':''}" data-route="${i}" style="left:${x}%;top:${y}%">${i+1}</span>`).join('')}</div><div class="corp-route-help">Зажми 1 и веди курсор через 2 → ${count}. Не отпускай линию.</div>`;
     const arena=card.querySelector('.corp-route-arena'),line=card.querySelector('.corp-route-line'),dots=[...card.querySelectorAll('.corp-route-point')];
     const local=ev=>{const r=arena.getBoundingClientRect();return [ev.clientX-r.left,ev.clientY-r.top,r];};
     const redraw=(mouse=null)=>{const r=arena.getBoundingClientRect(),coords=[];for(let i=0;i<reached;i++)coords.push(`${points[i][0]/100*r.width},${points[i][1]/100*r.height}`);if(mouse&&drawing)coords.push(`${mouse[0]},${mouse[1]}`);line.setAttribute('points',coords.join(' '));dots.forEach((d,i)=>{d.classList.toggle('done',i<reached);d.classList.toggle('next',i===reached);});};
-    const move=ev=>{if(!drawing)return;ev.preventDefault();const [x,y,r]=local(ev);current=[x,y];const next=points[reached];if(next){const px=next[0]/100*r.width,py=next[1]/100*r.height;if(Math.hypot(x-px,y-py)<=25){reached++;if(reached>=count){drawing=false;cleanup();redraw();finish('perfect',a.reward,'Маршрут проведён точно по всем точкам.');return;}}}redraw(current);};
+    const move=ev=>{if(!drawing)return;ev.preventDefault();const [x,y,r]=local(ev);current=[x,y];const next=points[reached];if(next){const px=next[0]/100*r.width,py=next[1]/100*r.height;if(Math.hypot(x-px,y-py)<=20){reached++;if(reached>=count){drawing=false;cleanup();redraw();finish('perfect',a.reward,'Маршрут проведён точно по всем точкам.');return;}}}redraw(current);};
     const end=()=>{if(!drawing)return;drawing=false;cleanup();redraw();if(reached>=count)return;const ratio=reached/count;finish(ratio>=.6?'good':'bad',Math.round(a.reward*(ratio>=.6?.6:.2)),`Пройдено ${reached} из ${count} точек маршрута.`);};
     const cleanup=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);};
-    arena.addEventListener('pointerdown',ev=>{if(drawing||reached>0)return;const [x,y,r]=local(ev),first=points[0],px=first[0]/100*r.width,py=first[1]/100*r.height;if(Math.hypot(x-px,y-py)>28)return;ev.preventDefault();drawing=true;reached=1;redraw([x,y]);document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);});
+    arena.addEventListener('pointerdown',ev=>{if(drawing||reached>0)return;const [x,y,r]=local(ev),first=points[0],px=first[0]/100*r.width,py=first[1]/100*r.height;if(Math.hypot(x-px,y-py)>24)return;ev.preventDefault();drawing=true;reached=1;redraw([x,y]);document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);});
   }
 
   function finish(level,reward,note){stopMini();document.querySelector('.corp-sequence-ghost')?.remove();if(!active)return;if(reward>0){state.money+=reward;state.emitChange();}const card=screen()?.querySelector('.corp-map-activity-card');const title=level==='perfect'?'✓ Идеально':level==='good'?'✓ Хорошо':'◔ Неудачно';if(card)card.innerHTML=`<div class="corp-mini-result ${level}"><b>${title}</b><p>${note}</p><strong>+${Math.round(reward).toLocaleString('ru-RU')} ₽</strong></div>`;active.button.remove();active=null;setTimeout(()=>card?.remove(),1500);schedule();}
@@ -108,6 +127,6 @@ export function bindCorporationMapActivities(state){
   }
   document.addEventListener('click',e=>{if(state.stage!=='corporation'||!e.target.closest?.('[data-corp-event-choice]'))return;setTimeout(refreshCampaignDecisionProgress,0);});
 
-  function tick(){if(!campaignRunning()){if(active||screen()?.querySelector('.corp-map-activity-card'))clear();nextAt=0;return;}ensureHint();if(!nextAt)schedule();if(!active&&performance.now()>=nextAt)spawn();}
-  setInterval(tick,500);window.addEventListener('stage-change',e=>{if(e.detail!=='corporation'){clear();nextAt=0;}else schedule();});
+  function tick(){if(!campaignRunning()){if(active||screen()?.querySelector('.corp-map-activity-card'))clear();nextAt=0;gameBag=[];return;}ensureHint();if(!nextAt)schedule();if(!active&&performance.now()>=nextAt)spawn();}
+  setInterval(tick,500);window.addEventListener('stage-change',e=>{if(e.detail!=='corporation'){clear();nextAt=0;gameBag=[];}else schedule();});
 }
