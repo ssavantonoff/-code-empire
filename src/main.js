@@ -27,6 +27,13 @@ bindCompanyBusinessCenter(gameState);
 bindCompanyBusinessMilestone(gameState);
 bindCompanyBusinessAvailability(gameState);
 
+window.addEventListener('stage-change', event => {
+  if (event.detail !== 'freelancer') return;
+  gameState.companyCompletedTasks = 0;
+  gameState.companyBusinessTutorialSeen = false;
+  gameState.companyCorporationCreated = false;
+});
+
 const config = {
   type: Phaser.AUTO,
   parent: 'game',
