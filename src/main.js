@@ -3,6 +3,7 @@ import './styles.css';
 import { OfficeScene } from './game/OfficeScene.js';
 import { GameState } from './game/GameState.js';
 import { bindUI } from './ui/bindUI.js';
+import { bindCompanyV3 } from './ui/companyV3.js';
 import { bindCompanyUI } from './ui/companyUI.js';
 import { bindCompanyDev } from './ui/companyDev.js';
 import { bindEventWindow } from './ui/eventWindow.js';
@@ -15,6 +16,7 @@ import { bindCompanyBusinessAvailability } from './ui/companyBusinessAvailabilit
 
 const gameState = new GameState();
 bindUI(gameState);
+bindCompanyV3(gameState);
 bindCompanyUI(gameState);
 bindCompanyDev(gameState);
 bindEventWindow(gameState);
