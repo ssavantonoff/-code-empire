@@ -29,7 +29,8 @@ export function bindCompanyEvents(state){
   let timer=null,countdownTimer=null,current=null,deadline=0,deck=[],lastId=null,firstInStage=true,confirming=false;
   const randomDelay=(min,max)=>Math.round(min+Math.random()*(max-min));
   const projectRunning=()=>projectCard&&!projectCard.classList.contains('hidden');
-  const busy=()=>current||projectRunning();
+  const taskBeingSolved=()=>panel.dataset.companyTaskActive==='true';
+  const busy=()=>current||projectRunning()||taskBeingSolved();
   const money=value=>`${Math.abs(value).toLocaleString('ru-RU')} ₽`;
 
   function clearCountdown(){if(countdownTimer)clearInterval(countdownTimer);countdownTimer=null}
@@ -38,7 +39,7 @@ export function bindCompanyEvents(state){
   function shuffle(items){const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}if(lastId&&copy.length>1&&copy[0].id===lastId)[copy[0],copy[1]]=[copy[1],copy[0]];return copy}
   function nextEvent(){if(!deck.length)deck=shuffle(COMPANY_EVENTS);const event=deck.shift();lastId=event.id;return event}
   function schedule(){clearTimeout(timer);if(state.stage!=='company')return;timer=setTimeout(attemptOpen,firstInStage?randomDelay(FIRST_MIN,FIRST_MAX):randomDelay(NEXT_MIN,NEXT_MAX))}
-  function attemptOpen(){if(state.stage!=='company')return;if(busy()){timer=setTimeout(attemptOpen,15000);return}firstInStage=false;openEvent(nextEvent())}
+  function attemptOpen(){if(state.stage!=='company')return;if(busy()){timer=setTimeout(attemptOpen,5000);return}firstInStage=false;openEvent(nextEvent())}
   function countdownMarkup(){return '<div class="company-event-countdown">Решение нужно принять за <b>15</b> сек<div class="company-event-countdown-track"><div class="company-event-countdown-bar"></div></div></div>'}
   function updateCountdown(){if(!current)return;const left=Math.max(0,deadline-performance.now()),seconds=Math.ceil(left/1000);content.querySelectorAll('.company-event-countdown').forEach(box=>{const num=box.querySelector('b'),bar=box.querySelector('.company-event-countdown-bar');if(num)num.textContent=String(seconds);if(bar)bar.style.transform=`scaleX(${left/EVENT_DURATION})`});if(left<=0)choose(Math.min(1,current.choices.length-1),true)}
   function startCountdown(){clearCountdown();countdownTimer=setInterval(updateCountdown,100);updateCountdown()}
