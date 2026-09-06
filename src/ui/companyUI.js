@@ -43,6 +43,12 @@ export function bindCompanyUI(state) {
 
   let companyRunning = false;
   let clickBoost = 0;
+  let taskTimeBoost = 0;
+  let pendingTaskTimeBoost = 0;
+  let taskSalesBonus = 0;
+  let pendingTaskSalesBonus = 0;
+  let activeProject = null;
+  let activeBaseRewardMultiplier = 1;
   let passiveCarry = 0;
   let activeCompanyTab = 'office';
 
@@ -203,19 +209,49 @@ export function bindCompanyUI(state) {
     document.querySelectorAll('.bottom-nav button').forEach(button => button.classList.toggle('active', button.dataset.tab === 'office'));
   }
 
+  function currentTaskRewardMultiplier() {
+    return activeBaseRewardMultiplier * (1 + taskSalesBonus);
+  }
+
+  function refreshActiveProjectMeta() {
+    if (!companyRunning || !activeProject) return;
+    const expectedReward = Math.round(activeProject.reward * state.rewardMultiplier * currentTaskRewardMultiplier());
+    projectMeta.textContent = `${fmt(expectedReward)} ₽ · +${activeProject.rep} ⭐ · корпоративный контракт${taskSalesBonus > 0 ? ` · бонус продаж +${Math.round(taskSalesBonus * 100)}%` : ''}`;
+  }
+
   function beginCompanyProject(project) {
     if (companyRunning) return false;
-    companyRunning = true; clickBoost = 0; closeCompanyPanel(); projectCard.classList.remove('hidden'); projectName.textContent = project.name;
-    const rewardMultiplier = state.companyContractRewardMultiplier;
-    const expectedReward = Math.round(project.reward * state.rewardMultiplier * rewardMultiplier);
-    projectMeta.textContent = `${fmt(expectedReward)} ₽ · +${project.rep} ⭐ · корпоративный контракт`;
+    companyRunning = true;
+    activeProject = project;
+    clickBoost = 0;
+    taskTimeBoost = pendingTaskTimeBoost;
+    pendingTaskTimeBoost = 0;
+    taskSalesBonus = pendingTaskSalesBonus;
+    pendingTaskSalesBonus = 0;
+    activeBaseRewardMultiplier = state.companyContractRewardMultiplier;
+    closeCompanyPanel();
+    projectCard.classList.remove('hidden');
+    projectName.textContent = project.name;
+    refreshActiveProjectMeta();
     projectProgress.style.width = '0%'; projectPercent.textContent = '0%';
     const duration = project.duration / state.speedMultiplier / state.companyContractSpeedMultiplier, startedAt = performance.now();
     const frame = now => {
-      const value = Math.min(1, (now - startedAt + clickBoost) / duration);
+      const value = Math.min(1, (now - startedAt + clickBoost + taskTimeBoost) / duration);
       projectProgress.style.width = `${value * 100}%`; projectPercent.textContent = `${Math.floor(value * 100)}%`;
       if (value < 1) return requestAnimationFrame(frame);
-      state.completeProject(project.reward, project.rep, rewardMultiplier); companyRunning = false; projectPercent.textContent = '100%'; projectName.textContent = `✅ ${project.name}`; projectMeta.textContent = `+${fmt(expectedReward)} ₽ · +${project.rep} ⭐`; window.dispatchEvent(new CustomEvent('project-complete')); renderCompanyHud(); setTimeout(() => projectCard.classList.add('hidden'), 1100);
+      const rewardMultiplier = currentTaskRewardMultiplier();
+      const finalReward = Math.round(project.reward * state.rewardMultiplier * rewardMultiplier);
+      state.completeProject(project.reward, project.rep, rewardMultiplier);
+      companyRunning = false;
+      activeProject = null;
+      taskTimeBoost = 0;
+      taskSalesBonus = 0;
+      projectPercent.textContent = '100%';
+      projectName.textContent = `✅ ${project.name}`;
+      projectMeta.textContent = `+${fmt(finalReward)} ₽ · +${project.rep} ⭐`;
+      window.dispatchEvent(new CustomEvent('project-complete'));
+      renderCompanyHud();
+      setTimeout(() => projectCard.classList.add('hidden'), 1100);
     };
     requestAnimationFrame(frame);
     return true;
@@ -259,7 +295,30 @@ export function bindCompanyUI(state) {
     if (state.stage !== 'company') return;
     event.preventDefault(); event.stopImmediatePropagation(); closeCompanyPanel();
   }, true);
-  window.addEventListener('laptop-click', () => { if (state.stage === 'company' && companyRunning) clickBoost += clickPower(); });
+
+  window.addEventListener('laptop-click', () => {
+    if (state.stage === 'company' && companyRunning) clickBoost += clickPower();
+  });
+
+  window.addEventListener('company-task-reward', event => {
+    if (state.stage !== 'company' || !event.detail) return;
+    const { role, correct } = event.detail;
+    if (role === 'engineering') {
+      const amount = correct ? 8_000 : 3_000;
+      if (companyRunning) taskTimeBoost = Math.min(30_000, taskTimeBoost + amount);
+      else pendingTaskTimeBoost = Math.min(30_000, pendingTaskTimeBoost + amount);
+    }
+    if (role === 'sales') {
+      const amount = correct ? 0.03 : 0.01;
+      if (companyRunning) {
+        taskSalesBonus = Math.min(0.10, taskSalesBonus + amount);
+        refreshActiveProjectMeta();
+      } else {
+        pendingTaskSalesBonus = Math.min(0.10, pendingTaskSalesBonus + amount);
+      }
+    }
+  });
+
   window.addEventListener('company-event-project', event => {
     if (state.stage !== 'company' || !event.detail) return;
     beginCompanyProject(event.detail);
