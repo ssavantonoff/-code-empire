@@ -16,6 +16,7 @@ import { bindCompanyBusinessMilestone } from './ui/companyBusinessMilestone.js';
 import { bindCompanyBusinessAvailability } from './ui/companyBusinessAvailability.js';
 import { bindCorporationUI } from './ui/corporationUI.js';
 import { bindCorporationMapActivities } from './ui/corporationMapActivities.js';
+import { bindCorporationMapZoom } from './ui/corporationMapZoom.js';
 
 const gameState = new GameState();
 bindUI(gameState);
@@ -32,6 +33,7 @@ bindCompanyBusinessMilestone(gameState);
 bindCompanyBusinessAvailability(gameState);
 bindCorporationUI(gameState);
 bindCorporationMapActivities(gameState);
+bindCorporationMapZoom(gameState);
 
 window.addEventListener('stage-change', event => {
   if (event.detail !== 'freelancer') return;
