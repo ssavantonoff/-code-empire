@@ -42,6 +42,7 @@ export class GameState extends EventTarget {
     this.corporationEuropeShare = 0;
     this.corporationEuropeIncomePerSecond = 0;
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
+    this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   }
 
   createEmptyCompanyBusinesses() {
@@ -138,11 +139,25 @@ export class GameState extends EventTarget {
     const levels = this.corporationHomeDevelopment || { scale: 0 };
     return 1 + levels.scale * 0.05;
   }
-  get corporationIncomePerSecond() { return this.corporationHomeIncomePerSecond + Math.round(this.corporationEuropeIncomePerSecond * this.corporationForeignIncomeMultiplier); }
+  get corporationEuropePresenceMultiplier() {
+    const levels = this.corporationEuropeDevelopment || { presence: 0 };
+    return 1 + levels.presence * 0.12;
+  }
+  get corporationEuropeCurrentIncomePerSecond() {
+    return Math.round(this.corporationEuropeIncomePerSecond * this.corporationEuropePresenceMultiplier * this.corporationForeignIncomeMultiplier);
+  }
+  get corporationIncomePerSecond() { return this.corporationHomeIncomePerSecond + this.corporationEuropeCurrentIncomePerSecond; }
 
   upgradeCorporationHome(branch, price) {
     if (this.stage !== 'corporation' || !this.corporationHomeDevelopment || !(branch in this.corporationHomeDevelopment) || this.corporationHomeDevelopment[branch] >= 3 || !this.spendMoney(price)) return false;
     this.corporationHomeDevelopment[branch] += 1;
+    this.emitChange();
+    return true;
+  }
+
+  upgradeCorporationEurope(branch, price) {
+    if (this.stage !== 'corporation' || this.corporationEuropeShare <= 0 || !this.corporationEuropeDevelopment || !(branch in this.corporationEuropeDevelopment) || this.corporationEuropeDevelopment[branch] >= 3 || !this.spendMoney(price)) return false;
+    this.corporationEuropeDevelopment[branch] += 1;
     this.emitChange();
     return true;
   }
@@ -193,6 +208,7 @@ export class GameState extends EventTarget {
     this.corporationEuropeShare = 0;
     this.corporationEuropeIncomePerSecond = 0;
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
+    this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
