@@ -7,10 +7,10 @@ export function bindCorporationEuropeMarket(state){
 
   const style=document.createElement('style');
   style.textContent=`
+    #corporation-screen #corp-side:has(#corp-start-europe) .corp-note{display:none!important}
     #corporation-screen.eu-syncing .corp-marker.europe .corp-marker-card small,
     #corporation-screen.eu-syncing #corp-side .corp-side-head small,
-    #corporation-screen.eu-syncing #corp-side .corp-info-grid,
-    #corporation-screen.eu-syncing #corp-side .corp-note{visibility:hidden}
+    #corporation-screen.eu-syncing #corp-side .corp-info-grid{visibility:hidden}
     .corp-eu-market-warning{margin:10px 0;padding:9px 10px;border-radius:11px;border:1px solid rgba(255,177,92,.2);background:rgba(255,177,92,.06);color:#d7b784;font-size:10px;line-height:1.45}
     .corp-eu-outcome-note{margin:12px 0;padding:11px;border-radius:12px;border:1px solid rgba(111,175,231,.17);background:rgba(50,106,157,.08);color:#a8bfd3;font-size:11px;line-height:1.5}.corp-eu-outcome-note b{color:#edf5ff}
   `;
@@ -49,7 +49,6 @@ export function bindCorporationEuropeMarket(state){
         ];
         infos.slice(0,4).forEach((item,index)=>{setText(item.querySelector('small'),values[index][0]);setText(item.querySelector('b'),values[index][1]);});
       }
-      setText(host?.querySelector('.corp-note'),'За кампанию произойдут три ситуации на рынке. Перспективы, конкуренция и последствия напрямую влияют на итоговый прирост доли.');
       host?.querySelectorAll('.corp-eu-market-warning').forEach(x=>x.remove());
       const setback=Math.max(0,Number(state.corporationEuropeSetback||0));
       if(setback>0)start.insertAdjacentHTML('beforebegin',`<div class="corp-eu-market-warning">⚠️ Последствия ${setback}/3. Рынок ещё не восстановился, поэтому следующая кампания будет слабее.</div>`);
