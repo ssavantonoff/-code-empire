@@ -41,6 +41,11 @@ export class GameState extends EventTarget {
     this.corporationInternationalReputation = 0;
     this.corporationEuropeShare = 0;
     this.corporationEuropeIncomePerSecond = 0;
+    this.corporationEuropeReputation = 20;
+    this.corporationEuropeProspects = 80;
+    this.corporationEuropeCompetition = 70;
+    this.corporationEuropeSetback = 0;
+    this.corporationEuropeLastOutcome = 'none';
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   }
@@ -147,6 +152,37 @@ export class GameState extends EventTarget {
     return Math.round(this.corporationEuropeIncomePerSecond * this.corporationEuropePresenceMultiplier * this.corporationForeignIncomeMultiplier);
   }
   get corporationIncomePerSecond() { return this.corporationHomeIncomePerSecond + this.corporationEuropeCurrentIncomePerSecond; }
+  get corporationEuropeProspectsLabel() {
+    if (this.corporationEuropeProspects >= 75) return 'Высокие';
+    if (this.corporationEuropeProspects >= 50) return 'Средние';
+    return 'Низкие';
+  }
+  get corporationEuropeCompetitionLabel() {
+    if (this.corporationEuropeCompetition >= 85) return 'Очень высокая';
+    if (this.corporationEuropeCompetition >= 65) return 'Высокая';
+    if (this.corporationEuropeCompetition >= 45) return 'Средняя';
+    return 'Низкая';
+  }
+
+  applyCorporationEuropeOutcome(outcome) {
+    if (outcome !== 'success' && outcome !== 'abort') return false;
+    const clamp = value => Math.max(0, Math.min(100, Math.round(value)));
+    if (outcome === 'success') {
+      this.corporationEuropeReputation = clamp(this.corporationEuropeReputation + 10);
+      this.corporationEuropeProspects = clamp(this.corporationEuropeProspects + 6);
+      this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition - 5);
+      this.corporationEuropeSetback = Math.max(0, this.corporationEuropeSetback - 1);
+    } else {
+      this.corporationEuropeReputation = clamp(this.corporationEuropeReputation - 8);
+      this.corporationEuropeProspects = clamp(this.corporationEuropeProspects - 12);
+      this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 10);
+      this.corporationEuropeSetback = Math.min(3, this.corporationEuropeSetback + 1);
+      this.corporationInternationalReputation = Math.max(0, this.corporationInternationalReputation - 5);
+    }
+    this.corporationEuropeLastOutcome = outcome;
+    this.emitChange();
+    return true;
+  }
 
   upgradeCorporationHome(branch, price) {
     if (this.stage !== 'corporation' || !this.corporationHomeDevelopment || !(branch in this.corporationHomeDevelopment) || this.corporationHomeDevelopment[branch] >= 3 || !this.spendMoney(price)) return false;
@@ -207,6 +243,11 @@ export class GameState extends EventTarget {
     this.corporationInternationalReputation = 0;
     this.corporationEuropeShare = 0;
     this.corporationEuropeIncomePerSecond = 0;
+    this.corporationEuropeReputation = 20;
+    this.corporationEuropeProspects = 80;
+    this.corporationEuropeCompetition = 70;
+    this.corporationEuropeSetback = 0;
+    this.corporationEuropeLastOutcome = 'none';
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   }
