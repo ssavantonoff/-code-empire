@@ -32,14 +32,8 @@ export function bindCorporationNavigationGuard(state){
   }
 
   function openEuropeFromMarkets(){
-    const screen=document.querySelector('#corporation-screen');
-    screen?.classList.add('eu-market-prepaint');
-    const worldButton=nav.querySelector('button[data-tab="office"]');
-    worldButton?.click();
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      const europe=document.querySelector('#corporation-screen .corp-marker.europe');
-      europe?.click();
-    }));
+    nav.querySelector('button[data-tab="office"]')?.click();
+    document.querySelector('#corporation-screen .corp-marker.europe')?.click();
   }
 
   document.addEventListener('click',event=>{
