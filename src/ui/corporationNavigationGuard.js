@@ -37,6 +37,7 @@ export function bindCorporationNavigationGuard(state){
   function openEuropeFromMarkets(){
     prepareEurope();
     nav.querySelector('button[data-tab="office"]')?.click();
+    window.dispatchEvent(new CustomEvent('corporation-open-region',{detail:'europe'}));
   }
 
   document.addEventListener('click',event=>{
