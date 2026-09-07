@@ -76,6 +76,14 @@ export function bindCorporationHomeDevelopment(state){
     },0);
   });
 
+  const screen=document.querySelector('#corporation-screen');
+  if(screen){
+    const markerObserver=new MutationObserver(()=>{
+      if(state.stage==='corporation')updateMarker();
+    });
+    markerObserver.observe(screen,{childList:true,subtree:true});
+  }
+
   state.addEventListener('change',()=>{
     if(state.stage!=='corporation')return;
     updateMarker();
@@ -84,6 +92,6 @@ export function bindCorporationHomeDevelopment(state){
 
   window.addEventListener('stage-change',event=>{
     if(event.detail!=='corporation')return;
-    setTimeout(updateMarker,0);
+    queueMicrotask(updateMarker);
   });
 }
