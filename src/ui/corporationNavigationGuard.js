@@ -32,14 +32,18 @@ export function bindCorporationNavigationGuard(state){
   }
 
   function regionZoomed(){return Boolean(document.querySelector('#corporation-screen .corp-world.region-zoomed'));}
+  function prepareEurope(){window.dispatchEvent(new CustomEvent('corporation-prepare-region',{detail:'europe'}));}
 
   function openEuropeFromMarkets(){
+    prepareEurope();
     nav.querySelector('button[data-tab="office"]')?.click();
-    window.dispatchEvent(new CustomEvent('corporation-open-region',{detail:'europe'}));
   }
 
   document.addEventListener('click',event=>{
     if(state.stage!=='corporation')return;
+
+    const campaignReturn=event.target.closest?.('#corp-result-ok,#corp-abort-ok');
+    if(campaignReturn)prepareEurope();
 
     const close=event.target.closest?.('.corp-close');
     if(close&&regionZoomed()&&!campaignActive()){
