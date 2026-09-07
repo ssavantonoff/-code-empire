@@ -31,13 +31,23 @@ export function bindCorporationNavigationGuard(state){
     return Boolean(screen.querySelector('.corp-campaign-progress,.corp-abort-confirm'));
   }
 
+  function regionZoomed(){return Boolean(document.querySelector('#corporation-screen .corp-world.region-zoomed'));}
+
   function openEuropeFromMarkets(){
     nav.querySelector('button[data-tab="office"]')?.click();
-    document.querySelector('#corporation-screen .corp-marker.europe')?.click();
+    window.dispatchEvent(new CustomEvent('corporation-open-region',{detail:'europe'}));
   }
 
   document.addEventListener('click',event=>{
     if(state.stage!=='corporation')return;
+
+    const close=event.target.closest?.('.corp-close');
+    if(close&&regionZoomed()&&!campaignActive()){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.dispatchEvent(new CustomEvent('corporation-world-overview'));
+      return;
+    }
 
     const openEurope=event.target.closest?.('[data-corp-open-world]');
     if(openEurope){
@@ -48,6 +58,13 @@ export function bindCorporationNavigationGuard(state){
     }
 
     const button=event.target.closest?.('.bottom-nav button');
+    if(button?.dataset.tab==='office'&&regionZoomed()&&!campaignActive()){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.dispatchEvent(new CustomEvent('corporation-world-overview'));
+      return;
+    }
+
     if(button&&campaignActive()&&button.dataset.tab!=='office'){
       event.preventDefault();
       event.stopImmediatePropagation();
