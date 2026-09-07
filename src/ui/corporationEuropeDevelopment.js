@@ -21,77 +21,47 @@ export function bindCorporationEuropeDevelopment(state){
   `;
   document.head.appendChild(style);
 
-  function levels(){
-    if(!state.corporationEuropeDevelopment)state.corporationEuropeDevelopment={product:0,promotion:0,presence:0};
-    return state.corporationEuropeDevelopment;
-  }
+  function levels(){if(!state.corporationEuropeDevelopment)state.corporationEuropeDevelopment={product:0,promotion:0,presence:0};return state.corporationEuropeDevelopment;}
 
   function markup(){
     const current=levels();
     const cards=Object.entries(BRANCHES).map(([id,branch])=>{
-      const level=current[id]||0;
-      const price=branch.prices[level];
-      const bars=[1,2,3].map(n=>`<i class="${n<=level?'on':''}"></i>`).join('');
-      const action=level<3
-        ? `<button class="corp-eu-dev-buy" data-corp-eu-buy="${id}" ${state.money<price?'disabled':''}>${fmt(price)} ₽</button>`
-        : '<div class="corp-eu-dev-max">✓ Максимум</div>';
+      const level=current[id]||0,price=branch.prices[level],bars=[1,2,3].map(n=>`<i class="${n<=level?'on':''}"></i>`).join('');
+      const action=level<3?`<button class="corp-eu-dev-buy" data-corp-eu-buy="${id}" ${state.money<price?'disabled':''}>${fmt(price)} ₽</button>`:'<div class="corp-eu-dev-max">✓ Максимум</div>';
       return `<div class="corp-eu-dev-card"><div class="corp-eu-dev-main"><div class="corp-eu-dev-top"><span class="icon">${branch.icon}</span><b class="corp-eu-dev-name">${branch.name}</b><span class="corp-eu-dev-level">${level}/3</span></div><div class="corp-eu-dev-effect">${branch.effect}</div><div class="corp-eu-dev-bars">${bars}</div></div>${action}</div>`;
     }).join('');
     return `<div class="corp-eu-dev"><div class="corp-eu-dev-head"><b>Развитие Европы</b><small>Подготовка к следующим кампаниям</small></div><div class="corp-eu-dev-list">${cards}</div><div class="corp-eu-prep"><b>Подготовка:</b> Товар ${current.product}/3 · Продвижение ${current.promotion}/3 · Присутствие ${current.presence}/3</div></div>`;
   }
 
   function getStartButton(){return document.getElementById('corp-start-europe');}
-
-  function updateMarker(){
-    const card=document.querySelector('#corporation-screen .corp-marker.europe .corp-marker-card');
-    if(!card)return;
-    const share=Number(state.corporationEuropeShare||0).toFixed(1);
-    const title=card.querySelector('b');
-    if(title)title.textContent=`Европа · ${share}%`;
-  }
+  function updateMarker(){const card=document.querySelector('#corporation-screen .corp-marker.europe .corp-marker-card');if(!card)return;const title=card.querySelector('b');if(title)title.textContent=`Европа · ${Number(state.corporationEuropeShare||0).toFixed(1)}%`;}
 
   function render(){
     if(state.stage!=='corporation'||state.corporationEuropeShare<=0)return;
-    const start=getStartButton();
-    if(!start||!start.isConnected)return;
+    const start=getStartButton();if(!start||!start.isConnected)return;
     const host=start.parentElement;if(!host)return;
     host.querySelector('.corp-eu-dev')?.remove();
-    const info=host.querySelector('.corp-info-grid');
-    if(info)info.insertAdjacentHTML('afterend',markup());
-    else start.insertAdjacentHTML('beforebegin',markup());
-    refreshAvailability();
-    updateMarker();
+    const info=host.querySelector('.corp-info-grid');if(info)info.insertAdjacentHTML('afterend',markup());else start.insertAdjacentHTML('beforebegin',markup());
+    refreshAvailability();updateMarker();
   }
 
   function refreshAvailability(){
-    if(state.stage!=='corporation')return;
-    updateMarker();
-    const start=getStartButton();
-    if(!start||!start.isConnected)return;
+    if(state.stage!=='corporation')return;updateMarker();
+    const start=getStartButton();if(!start||!start.isConnected)return;
     const host=start.parentElement;if(!host)return;
     if(state.corporationEuropeShare>0&&!host.querySelector('.corp-eu-dev')){render();return;}
-    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{
-      const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
-      button.disabled=price==null||state.money<price;
-    });
-    if(state.corporationEuropeShare>0){
-      const regionIncome=host.querySelectorAll('.corp-info-grid .corp-info')[2]?.querySelector('b');
-      if(regionIncome)regionIncome.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;
-    }
+    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];button.disabled=price==null||state.money<price;});
+    if(state.corporationEuropeShare>0){const regionIncome=host.querySelectorAll('.corp-info-grid .corp-info')[2]?.querySelector('b');if(regionIncome)regionIncome.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;}
   }
 
   document.addEventListener('click',event=>{
-    const buy=event.target.closest?.('[data-corp-eu-buy]');
-    if(buy){
-      event.preventDefault();event.stopPropagation();
-      const id=buy.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
-      if(price!=null&&state.upgradeCorporationEurope(id,price))render();
-      return;
-    }
-
-    if(state.stage==='corporation'&&event.target.closest?.('[data-corp-region="europe"]'))setTimeout(render,60);
+    const buy=event.target.closest?.('[data-corp-eu-buy]');if(!buy)return;
+    event.preventDefault();event.stopPropagation();
+    const id=buy.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
+    if(price!=null&&state.upgradeCorporationEurope(id,price))render();
   },true);
 
   state.addEventListener('change',refreshAvailability);
-  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(()=>{updateMarker();render();},100);});
+  window.addEventListener('corporation-region-opened',event=>{if(event.detail==='europe')queueMicrotask(render);});
+  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(()=>{updateMarker();render();},50);});
 }
