@@ -4,6 +4,7 @@ export function bindCorporationActivityPolish(state){
     .corp-map-activity-card{width:min(540px,calc(100% - 44px))!important;padding:24px!important;border-radius:20px!important}
     .corp-map-activity-card h3{font-size:21px!important}.corp-map-activity-card p{font-size:14px!important}
     .corp-mini-arena{height:190px!important}.corp-route-arena{height:225px!important}.corp-memory-key{height:84px!important;font-size:32px!important}
+    .corp-mini-runner{width:4px!important;transform:translateX(-50%);box-shadow:none!important}
     .corp-memory-wrap{position:relative;overflow:hidden;border-radius:16px;isolation:isolate}.corp-memory-ready{position:absolute;z-index:20;inset:0;display:grid;place-items:center;border-radius:16px;background:#05121f;text-align:center;pointer-events:auto}.corp-memory-ready b{display:block;font-size:52px;line-height:1;color:#edf6ff}.corp-memory-ready span{display:block;margin-top:8px;font-size:13px;color:#9eb2c5}.corp-memory-ready.go b{font-size:25px;color:#76dca0}
   `;
   document.head.appendChild(style);
