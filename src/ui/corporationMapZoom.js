@@ -11,8 +11,6 @@ export function bindCorporationMapZoom(state){
 
   const style=document.createElement('style');
   style.textContent=`
-    #corporation-screen.corp-direct-region-open .corp-world{visibility:hidden}
-    #corporation-screen.corp-direct-region-open .corp-map-stage{transition:none!important}
     .corp-map-stage{position:absolute;inset:0;transform-origin:0 0;transform:translate3d(0,0,0) scale(1);transition:transform 1.8s cubic-bezier(.52,0,.18,1);will-change:transform}
     .corp-marker.europe{left:47.5%;top:34%}.corp-marker.home{left:73.5%;top:30%}
     .corp-marker-card{transition:transform 1.25s cubic-bezier(.45,0,.2,1)!important;transform:scale(1);transform-origin:center}
@@ -36,44 +34,96 @@ export function bindCorporationMapZoom(state){
   document.head.appendChild(style);
 
   const screen=()=>document.querySelector('#corporation-screen');
-  let currentWorld=null,observer=null,currentRegion=null,resizeTimer=null,pendingRegion=null,exitTimer=null;
-  const initializedWorlds=new WeakSet();
+  let currentWorld=null,currentRegion=null,resizeTimer=null,exitTimer=null;
+
   function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe';}
   function regionIndex(region){const i=REGIONS.indexOf(region);return i>=0?i:0;}
-  function isCampaignActive(){return Boolean(currentWorld?.querySelector('#corp-side .corp-campaign-progress,.corp-abort-confirm'));}
-  function revealDirectRegion(){const root=screen();if(!root?.classList.contains('corp-direct-region-open'))return;requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('corp-direct-region-open')));}
-  function makeSwitcher(world){let switcher=world.querySelector(':scope > .corp-region-switcher');if(switcher)return switcher;switcher=document.createElement('div');switcher.className='corp-region-switcher';switcher.innerHTML=`<button class="corp-region-arrow" data-region-step="-1" aria-label="Предыдущий регион">‹</button><div class="corp-region-dots">${REGIONS.map(region=>`<button class="corp-region-dot ${isLocked(region)?'locked':''}" data-region-switch="${region}" aria-label="${REGION_LABELS[region]}"></button>`).join('')}</div><button class="corp-region-arrow" data-region-step="1" aria-label="Следующий регион">›</button>`;world.appendChild(switcher);switcher.querySelectorAll('[data-region-switch]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();selectRegion(button.dataset.regionSwitch);}));switcher.querySelectorAll('[data-region-step]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const next=(regionIndex(currentRegion)+Number(button.dataset.regionStep)+REGIONS.length)%REGIONS.length;selectRegion(REGIONS[next]);}));return switcher;}
-  function makeLockedCard(world){let card=world.querySelector(':scope > .corp-locked-region-card');if(card)return card;card=document.createElement('div');card.className='corp-locked-region-card';world.appendChild(card);return card;}
-  function updateSwitcher(){const world=currentWorld;if(!world)return;const switcher=makeSwitcher(world),campaignActive=isCampaignActive();switcher.classList.toggle('visible',Boolean(currentRegion));switcher.querySelectorAll('[data-region-switch]').forEach(button=>{button.classList.toggle('active',button.dataset.regionSwitch===currentRegion);button.disabled=campaignActive;});switcher.querySelectorAll('[data-region-step]').forEach(button=>button.disabled=campaignActive);}
-  function updateRegionVisuals(){const world=currentWorld;if(!world)return;world.querySelectorAll('.corp-marker').forEach(marker=>marker.classList.remove('is-selected-region'));world.querySelectorAll('.corp-lock').forEach(lock=>lock.classList.remove('is-selected-lock'));if(currentRegion==='europe')world.querySelector('.corp-marker.europe')?.classList.add('is-selected-region');if(currentRegion==='home')world.querySelector('.corp-marker.home')?.classList.add('is-selected-region');const lockClass=currentRegion==='north-america'?'na':currentRegion==='asia'?'asia':currentRegion==='south'?'south':null;if(lockClass)world.querySelector(`.corp-lock.${lockClass}`)?.classList.add('is-selected-lock');const card=makeLockedCard(world),locked=isLocked(currentRegion);card.classList.toggle('visible',locked);if(locked)card.innerHTML=`<b>🔒</b><strong>${REGION_LABELS[currentRegion]}</strong><small>Регион пока закрыт.<br>Условия открытия добавим вместе с прогрессией.</small>`;else card.innerHTML='';}
-  function applyTransform(region){const world=currentWorld,stage=world?.querySelector(':scope > .corp-map-stage');if(!world||!stage)return;if(!region){stage.style.transform='translate3d(0px,0px,0) scale(1)';return;}const cfg=REGION_VIEW[region];if(!cfg)return;const w=world.clientWidth,h=world.clientHeight,side=world.querySelector('#corp-side');let rightEdge=w;if(side&&!side.classList.contains('hidden')&&!isLocked(region)){const wr=world.getBoundingClientRect(),sr=side.getBoundingClientRect();rightEdge=Math.max(w*.48,sr.left-wr.left-18);}const targetX=cfg.x*w,targetY=cfg.y*h,desiredX=rightEdge*.5,desiredY=h*cfg.screenY;const scale=window.innerWidth<=820?Math.max(1.68,cfg.scale*.82):cfg.scale;const tx=desiredX-targetX*scale,ty=desiredY-targetY*scale;stage.style.transform=`translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${scale})`;}
-  function setZoom(region){const world=currentWorld||screen()?.querySelector('.corp-world');if(!world)return;currentRegion=region||null;world.classList.remove('region-zoomed',...REGIONS.map(x=>`zoom-${x}`));if(currentRegion)world.classList.add('region-zoomed',`zoom-${currentRegion}`);updateSwitcher();updateRegionVisuals();requestAnimationFrame(()=>applyTransform(currentRegion));}
-  function selectRegion(region){
-    if(!REGIONS.includes(region))return;
-    if(isCampaignActive()){if(currentRegion!=='europe')setZoom('europe');revealDirectRegion();return;}
-    setZoom(region);
-    if(isLocked(region)){currentWorld?.querySelector('#corp-side')?.classList.add('hidden');requestAnimationFrame(()=>applyTransform(region));revealDirectRegion();return;}
-    const marker=currentWorld?.querySelector(`[data-corp-region="${region}"]`),side=currentWorld?.querySelector('#corp-side');
-    if(marker){
-      marker.click();
-      queueMicrotask(()=>{
-        const expected=region==='europe'?'Европа':'Code Empire';
-        const title=side?.querySelector('h2')?.textContent||'';
-        if(side?.classList.contains('hidden')||!title.includes(expected))marker.click();
-        applyTransform(region);
-        revealDirectRegion();
-      });
-    }else revealDirectRegion();
+  function campaignActive(){return Boolean(currentWorld?.querySelector('.corp-campaign-progress,.corp-abort-confirm'));}
+
+  function makeSwitcher(world){
+    let switcher=world.querySelector(':scope > .corp-region-switcher');if(switcher)return switcher;
+    switcher=document.createElement('div');switcher.className='corp-region-switcher';
+    switcher.innerHTML=`<button class="corp-region-arrow" data-region-step="-1">‹</button><div class="corp-region-dots">${REGIONS.map(region=>`<button class="corp-region-dot ${isLocked(region)?'locked':''}" data-region-switch="${region}" aria-label="${REGION_LABELS[region]}"></button>`).join('')}</div><button class="corp-region-arrow" data-region-step="1">›</button>`;
+    world.appendChild(switcher);
+    switcher.querySelectorAll('[data-region-switch]').forEach(button=>button.addEventListener('click',()=>selectRegion(button.dataset.regionSwitch)));
+    switcher.querySelectorAll('[data-region-step]').forEach(button=>button.addEventListener('click',()=>{const next=(regionIndex(currentRegion)+Number(button.dataset.regionStep)+REGIONS.length)%REGIONS.length;selectRegion(REGIONS[next]);}));
+    return switcher;
   }
-  function smoothExit(){if(!currentWorld||!currentRegion||isCampaignActive())return;clearTimeout(exitTimer);const side=currentWorld.querySelector('#corp-side');side?.classList.add('corp-region-exiting');setZoom(null);exitTimer=setTimeout(()=>{side?.classList.add('hidden');side?.classList.remove('corp-region-exiting');},380);}
-  function ensureStage(){if(state.stage!=='corporation')return;const world=screen()?.querySelector('.corp-world');if(!world)return;if(world!==currentWorld){currentWorld=world;currentRegion=null;observer?.disconnect();let stage=world.querySelector(':scope > .corp-map-stage');if(!stage){stage=document.createElement('div');stage.className='corp-map-stage';const movable=[...world.children].filter(el=>el.id!=='corp-side'&&!el.classList.contains('corp-map-activity-card')&&!el.classList.contains('corp-map-activity-hint')&&!el.classList.contains('corp-region-switcher')&&!el.classList.contains('corp-locked-region-card'));world.insertBefore(stage,world.firstChild);movable.forEach(el=>stage.appendChild(el));}stage.style.transform='translate3d(0px,0px,0) scale(1)';makeSwitcher(world);makeLockedCard(world);updateRegionVisuals();observer=new MutationObserver(records=>{const target=world.querySelector(':scope > .corp-map-stage');if(!target)return;records.forEach(record=>record.addedNodes.forEach(node=>{if(!(node instanceof HTMLElement)||node===target)return;if(node.id==='corp-side'||node.classList.contains('corp-map-activity-card')||node.classList.contains('corp-map-activity-hint')||node.classList.contains('corp-region-switcher')||node.classList.contains('corp-locked-region-card'))return;if(node.classList.contains('corp-map-activity'))target.appendChild(node);}));});observer.observe(world,{childList:true});if(!initializedWorlds.has(world)){initializedWorlds.add(world);requestAnimationFrame(()=>{const requested=pendingRegion;pendingRegion=null;if(requested){selectRegion(requested);return;}const side=world.querySelector('#corp-side'),campaignOpen=Boolean(side?.querySelector('.corp-campaign-progress'));if(side&&!campaignOpen){side.classList.add('hidden');setZoom(null);}else syncFromPanel();});}}else if(pendingRegion){const requested=pendingRegion;pendingRegion=null;selectRegion(requested);}}
-  function syncFromPanel(){const world=currentWorld;if(!world)return;const side=world.querySelector('#corp-side');if(!side||side.classList.contains('hidden'))return;const title=side.querySelector('h2')?.textContent||'';if(side.querySelector('.corp-campaign-progress')){if(currentRegion!=='europe')setZoom('europe');else{updateSwitcher();applyTransform('europe');}return;}if(title.includes('Code Empire')||title.includes('Домашний рынок')){if(currentRegion!=='home')setZoom('home');else applyTransform('home');}else if(title.includes('Европа')||title.includes('Выбери подход')){if(currentRegion!=='europe')setZoom('europe');else applyTransform('europe');}}
-  document.addEventListener('click',event=>{if(state.stage!=='corporation')return;if(event.target.closest?.('[data-region-switch],[data-region-step]'))return;const region=event.target.closest?.('[data-corp-region]')?.dataset.corpRegion;if((region==='europe'||region==='home')&&(!isCampaignActive()||region==='europe')){setZoom(region);requestAnimationFrame(()=>requestAnimationFrame(()=>applyTransform(region)));}},true);
-  window.addEventListener('corporation-prepare-region',event=>{if(state.stage!=='corporation'||!REGIONS.includes(event.detail))return;pendingRegion=event.detail;screen()?.classList.add('corp-direct-region-open');});
-  window.addEventListener('corporation-open-region',event=>{if(state.stage!=='corporation'||!REGIONS.includes(event.detail))return;pendingRegion=event.detail;ensureStage();});
+
+  function makeLockedCard(world){let card=world.querySelector(':scope > .corp-locked-region-card');if(card)return card;card=document.createElement('div');card.className='corp-locked-region-card';world.appendChild(card);return card;}
+
+  function ensureStage(){
+    if(state.stage!=='corporation')return false;
+    const world=screen()?.querySelector('.corp-world');if(!world)return false;
+    if(world!==currentWorld){
+      currentWorld=world;currentRegion=null;
+      let stage=world.querySelector(':scope > .corp-map-stage');
+      if(!stage){
+        stage=document.createElement('div');stage.className='corp-map-stage';
+        const movable=[...world.children].filter(el=>el.id!=='corp-side'&&!el.classList.contains('corp-region-switcher')&&!el.classList.contains('corp-locked-region-card')&&!el.classList.contains('corp-map-activity-card')&&!el.classList.contains('corp-map-activity-hint'));
+        world.insertBefore(stage,world.firstChild);movable.forEach(el=>stage.appendChild(el));
+      }
+      makeSwitcher(world);makeLockedCard(world);
+    }
+    return true;
+  }
+
+  function updateVisuals(){
+    if(!currentWorld)return;
+    const switcher=makeSwitcher(currentWorld),locked=isLocked(currentRegion),activeCampaign=campaignActive();
+    switcher.classList.toggle('visible',Boolean(currentRegion));
+    switcher.querySelectorAll('[data-region-switch]').forEach(button=>{button.classList.toggle('active',button.dataset.regionSwitch===currentRegion);button.disabled=activeCampaign;});
+    switcher.querySelectorAll('[data-region-step]').forEach(button=>button.disabled=activeCampaign);
+    currentWorld.querySelectorAll('.corp-marker').forEach(marker=>marker.classList.remove('is-selected-region'));
+    currentWorld.querySelectorAll('.corp-lock').forEach(lock=>lock.classList.remove('is-selected-lock'));
+    if(currentRegion==='europe')currentWorld.querySelector('.corp-marker.europe')?.classList.add('is-selected-region');
+    if(currentRegion==='home')currentWorld.querySelector('.corp-marker.home')?.classList.add('is-selected-region');
+    const lockClass=currentRegion==='north-america'?'na':currentRegion==='asia'?'asia':currentRegion==='south'?'south':null;
+    if(lockClass)currentWorld.querySelector(`.corp-lock.${lockClass}`)?.classList.add('is-selected-lock');
+    const card=makeLockedCard(currentWorld);card.classList.toggle('visible',locked);
+    card.innerHTML=locked?`<b>🔒</b><strong>${REGION_LABELS[currentRegion]}</strong><small>Регион пока закрыт.<br>Условия открытия добавим вместе с прогрессией.</small>`:'';
+  }
+
+  function applyTransform(region){
+    if(!ensureStage())return;
+    const stage=currentWorld.querySelector(':scope > .corp-map-stage');if(!stage)return;
+    if(!region){stage.style.transform='translate3d(0px,0px,0) scale(1)';return;}
+    const cfg=REGION_VIEW[region];if(!cfg)return;
+    const w=currentWorld.clientWidth,h=currentWorld.clientHeight,side=currentWorld.querySelector('#corp-side');
+    let rightEdge=w;
+    if(side&&!side.classList.contains('hidden')&&!isLocked(region)){const wr=currentWorld.getBoundingClientRect(),sr=side.getBoundingClientRect();rightEdge=Math.max(w*.48,sr.left-wr.left-18);}
+    const scale=window.innerWidth<=820?Math.max(1.68,cfg.scale*.82):cfg.scale;
+    const tx=rightEdge*.5-cfg.x*w*scale,ty=h*cfg.screenY-cfg.y*h*scale;
+    stage.style.transform=`translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${scale})`;
+  }
+
+  function setZoom(region){
+    if(!ensureStage())return;
+    currentRegion=region||null;
+    currentWorld.classList.remove('region-zoomed',...REGIONS.map(x=>`zoom-${x}`));
+    if(currentRegion)currentWorld.classList.add('region-zoomed',`zoom-${currentRegion}`);
+    updateVisuals();requestAnimationFrame(()=>applyTransform(currentRegion));
+  }
+
+  function selectRegion(region){
+    if(!REGIONS.includes(region)||campaignActive())return;
+    if(isLocked(region)){currentWorld?.querySelector('#corp-side')?.classList.add('hidden');setZoom(region);return;}
+    window.dispatchEvent(new CustomEvent('corporation-request-region',{detail:region}));
+  }
+
+  function smoothExit(){
+    if(!ensureStage()||!currentRegion||campaignActive())return;
+    clearTimeout(exitTimer);
+    const side=currentWorld.querySelector('#corp-side');side?.classList.add('corp-region-exiting');
+    setZoom(null);
+    exitTimer=setTimeout(()=>{side?.classList.add('hidden');side?.classList.remove('corp-region-exiting');},380);
+  }
+
+  window.addEventListener('corporation-region-opened',event=>{if(state.stage==='corporation'&&REGIONS.includes(event.detail))setZoom(event.detail);});
+  window.addEventListener('corporation-world-rendered',()=>{if(state.stage==='corporation'){ensureStage();if(!currentRegion)setZoom(null);}});
   window.addEventListener('corporation-world-overview',()=>{if(state.stage==='corporation')smoothExit();});
   window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>applyTransform(currentRegion),120);});
-  const rootObserver=new MutationObserver(()=>ensureStage());rootObserver.observe(document.body,{childList:true,subtree:true});
-  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(ensureStage,0);else{observer?.disconnect();observer=null;currentWorld=null;currentRegion=null;pendingRegion=null;screen()?.classList.remove('corp-direct-region-open');}});
-  setInterval(()=>{if(state.stage==='corporation'){ensureStage();if(isCampaignActive())updateSwitcher();}},500);ensureStage();
+  window.addEventListener('stage-change',event=>{if(event.detail!=='corporation'){currentWorld=null;currentRegion=null;}else setTimeout(ensureStage,0);});
+  setInterval(()=>{if(state.stage==='corporation'&&campaignActive())updateVisuals();},500);
+  ensureStage();
 }
