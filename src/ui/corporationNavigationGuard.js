@@ -1,17 +1,28 @@
 export function bindCorporationNavigationGuard(state){
-  const labels={office:['🌍','Мир'],work:['📍','Рынки'],growth:['🏆','Сделки'],team:['🏢','Активы']};
   const nav=document.querySelector('.bottom-nav');
   if(!nav)return;
 
-  function syncLabels(){
-    if(state.stage!=='corporation')return;
-    nav.querySelectorAll('button').forEach(button=>{
-      const item=labels[button.dataset.tab];
-      if(!item)return;
-      const html=`${item[0]}<span>${item[1]}</span>`;
-      if(button.innerHTML!==html)button.innerHTML=html;
-      if(button.dataset.tab==='team')button.classList.remove('hidden');
-    });
+  const style=document.createElement('style');
+  style.textContent=`
+    .bottom-nav.corporation-nav button{font-size:0}
+    .bottom-nav.corporation-nav button span{display:none!important}
+    .bottom-nav.corporation-nav button::before{display:block;font-size:18px;line-height:1.1;color:inherit}
+    .bottom-nav.corporation-nav button::after{display:block;margin-top:3px;font-size:12px;line-height:1.15;color:inherit}
+    .bottom-nav.corporation-nav button[data-tab="office"]::before{content:'🌍'}
+    .bottom-nav.corporation-nav button[data-tab="office"]::after{content:'Мир'}
+    .bottom-nav.corporation-nav button[data-tab="work"]::before{content:'📍'}
+    .bottom-nav.corporation-nav button[data-tab="work"]::after{content:'Рынки'}
+    .bottom-nav.corporation-nav button[data-tab="growth"]::before{content:'🏆'}
+    .bottom-nav.corporation-nav button[data-tab="growth"]::after{content:'Сделки'}
+    .bottom-nav.corporation-nav button[data-tab="team"]::before{content:'🏢'}
+    .bottom-nav.corporation-nav button[data-tab="team"]::after{content:'Активы'}
+  `;
+  document.head.appendChild(style);
+
+  function syncNavMode(){
+    const active=state.stage==='corporation';
+    nav.classList.toggle('corporation-nav',active);
+    if(active)nav.querySelector('button[data-tab="team"]')?.classList.remove('hidden');
   }
 
   function campaignActive(){
@@ -20,24 +31,34 @@ export function bindCorporationNavigationGuard(state){
     return Boolean(screen.querySelector('.corp-campaign-progress,.corp-abort-confirm'));
   }
 
+  function openEuropeFromMarkets(){
+    const worldButton=nav.querySelector('button[data-tab="office"]');
+    worldButton?.click();
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const europe=document.querySelector('#corporation-screen .corp-marker.europe');
+      europe?.click();
+    }));
+  }
+
   document.addEventListener('click',event=>{
     if(state.stage!=='corporation')return;
+
+    const openEurope=event.target.closest?.('[data-corp-open-world]');
+    if(openEurope){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(!campaignActive())openEuropeFromMarkets();
+      return;
+    }
+
     const button=event.target.closest?.('.bottom-nav button');
     if(!button)return;
-    syncLabels();
     if(campaignActive()&&button.dataset.tab!=='office'){
       event.preventDefault();
       event.stopImmediatePropagation();
     }
   },true);
 
-  const observer=new MutationObserver(syncLabels);
-  observer.observe(nav,{subtree:true,childList:true,characterData:true});
-
-  window.addEventListener('stage-change',event=>{
-    if(event.detail==='corporation')queueMicrotask(syncLabels);
-  });
-  state.addEventListener('change',syncLabels);
-
-  syncLabels();
+  window.addEventListener('stage-change',syncNavMode);
+  syncNavMode();
 }
