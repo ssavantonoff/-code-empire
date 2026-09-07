@@ -25,13 +25,6 @@ export function bindCorporationNavigationGuard(state){
     if(active)nav.querySelector('button[data-tab="team"]')?.classList.remove('hidden');
   }
 
-  function syncCompanyLabel(){
-    if(state.stage!=='corporation')return;
-    document.querySelectorAll('#corporation-screen .corp-region-card h3,#corporation-screen .corp-section h1').forEach(title=>{
-      if(title.textContent?.includes('Домашний рынок'))title.textContent=title.textContent.replace('Домашний рынок','Code Empire');
-    });
-  }
-
   function campaignActive(){
     const screen=document.querySelector('#corporation-screen');
     if(!screen)return false;
@@ -62,12 +55,9 @@ export function bindCorporationNavigationGuard(state){
     if(button&&campaignActive()&&button.dataset.tab!=='office'){
       event.preventDefault();
       event.stopImmediatePropagation();
-      return;
     }
-
-    queueMicrotask(syncCompanyLabel);
   },true);
 
-  window.addEventListener('stage-change',()=>{syncNavMode();queueMicrotask(syncCompanyLabel);});
+  window.addEventListener('stage-change',syncNavMode);
   syncNavMode();
 }
