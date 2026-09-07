@@ -32,6 +32,8 @@ export function bindCorporationNavigationGuard(state){
   }
 
   function openEuropeFromMarkets(){
+    const screen=document.querySelector('#corporation-screen');
+    screen?.classList.add('eu-market-prepaint');
     const worldButton=nav.querySelector('button[data-tab="office"]');
     worldButton?.click();
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
