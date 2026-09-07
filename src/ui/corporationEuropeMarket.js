@@ -85,8 +85,8 @@ export function bindCorporationEuropeMarket(state){
     const result=document.querySelector('#corporation-screen .corp-result');
     if(!result||result.querySelector('.corp-eu-outcome-note'))return;
     const text=type==='abort'
-      ? `<b>Рынок отреагировал на уход:</b> репутация Европы −8, международная репутация −5, перспективы снизились, конкуренция выросла. Текущие условия: ${prospectsLabel()} перспективы · ${competitionLabel()} конкуренция.`
-      : `<b>Европа стала сильнее:</b> репутация региона +10, перспективы улучшились, давление конкурентов снизилось. Репутация Европы: ${fmt(state.corporationEuropeReputation)}/100.`;
+      ? `<b>Рынок отреагировал на уход:</b> репутация Европы снизилась до ${fmt(state.corporationEuropeReputation)}/100, международная репутация — до ${fmt(state.corporationInternationalReputation)}. Перспективы: ${prospectsLabel()} · конкуренция: ${competitionLabel()}.`
+      : `<b>Европа стала сильнее:</b> репутация региона выросла до ${fmt(state.corporationEuropeReputation)}/100, перспективы улучшились, давление конкурентов снизилось. Текущие условия: ${prospectsLabel()} перспективы · ${competitionLabel()} конкуренция.`;
     const button=result.querySelector('button');
     if(button)button.insertAdjacentHTML('beforebegin',`<div class="corp-eu-outcome-note">${text}</div>`);
     else result.insertAdjacentHTML('beforeend',`<div class="corp-eu-outcome-note">${text}</div>`);
