@@ -89,18 +89,6 @@ export function bindCorporationEuropeDevelopment(state){
       return;
     }
 
-    const resultOk=event.target.closest?.('#corp-result-ok');
-    if(resultOk&&state.stage==='corporation'&&state.corporationEuropeShare>0){
-      event.preventDefault();event.stopImmediatePropagation();
-      updateMarker();
-      const europe=document.querySelector('#corporation-screen [data-corp-region="europe"]');
-      if(europe){
-        europe.click();
-        setTimeout(()=>{render();document.querySelector('#corporation-screen #corp-side')?.scrollTo({top:0,behavior:'smooth'});},80);
-      }
-      return;
-    }
-
     if(state.stage==='corporation'&&event.target.closest?.('[data-corp-region="europe"]'))setTimeout(render,60);
   },true);
 
