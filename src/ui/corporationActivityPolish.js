@@ -4,7 +4,7 @@ export function bindCorporationActivityPolish(state){
     .corp-map-activity-card{width:min(540px,calc(100% - 44px))!important;padding:24px!important;border-radius:20px!important}
     .corp-map-activity-card h3{font-size:21px!important}.corp-map-activity-card p{font-size:14px!important}
     .corp-mini-arena{height:190px!important}.corp-route-arena{height:225px!important}.corp-memory-key{height:84px!important;font-size:32px!important}
-    .corp-memory-wrap{position:relative}.corp-memory-ready{position:absolute;z-index:5;inset:0;display:grid;place-items:center;border-radius:16px;background:rgba(5,18,31,.94);backdrop-filter:blur(5px);text-align:center;pointer-events:auto}.corp-memory-ready b{display:block;font-size:52px;line-height:1;color:#edf6ff}.corp-memory-ready span{display:block;margin-top:8px;font-size:13px;color:#9eb2c5}.corp-memory-ready.go b{font-size:25px;color:#76dca0}
+    .corp-memory-wrap{position:relative;overflow:hidden;border-radius:16px;isolation:isolate}.corp-memory-ready{position:absolute;z-index:20;inset:0;display:grid;place-items:center;border-radius:16px;background:#05121f;text-align:center;pointer-events:auto}.corp-memory-ready b{display:block;font-size:52px;line-height:1;color:#edf6ff}.corp-memory-ready span{display:block;margin-top:8px;font-size:13px;color:#9eb2c5}.corp-memory-ready.go b{font-size:25px;color:#76dca0}
   `;
   document.head.appendChild(style);
 
@@ -23,7 +23,7 @@ export function bindCorporationActivityPolish(state){
     const overlay=document.createElement('div');overlay.className='corp-memory-ready';overlay.innerHTML='<div><b>3</b><span>Приготовься</span></div>';wrap.appendChild(overlay);
 
     let recorded=[],capturing=true,replaying=false,readySeen=false,count=3;
-    keys.forEach(key=>key.disabled=true);
+    keys.forEach(key=>{key.disabled=true;key.classList.remove('show');});
 
     const keyObserver=new MutationObserver(records=>{
       if(!capturing||replaying)return;
