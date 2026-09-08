@@ -27,7 +27,7 @@ export function bindCorporationNavigationGuard(state){
 
   function campaignActive(){
     const screen=document.querySelector('#corporation-screen');
-    return Boolean(screen?.querySelector('.corp-campaign-progress'));
+    return Boolean(screen?.querySelector('.corp-campaign-progress,.corp-abort-confirm'));
   }
 
   function regionZoomed(){return Boolean(document.querySelector('#corporation-screen .corp-world.region-zoomed'));}

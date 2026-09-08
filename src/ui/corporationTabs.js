@@ -41,7 +41,7 @@ export function bindCorporationTabs(state){
       if(badge){badge.textContent=unlocked?'ДОСТУПЕН':'🔒 ЗАКРЫТО';badge.classList.toggle('locked',!unlocked);}
       const text=northAmericaCard.querySelector('p');if(text)text.textContent=unlocked?'Требования Европы выполнены. Кампании региона — следующий этап разработки.':`Нужно: доля Европы 30%, репутация 50 и три уровня развития (${state.corporationEuropeDevelopmentTotal}/3).`;
     }
-    host.querySelectorAll('[data-corp-market]').forEach(button=>button.addEventListener('click',()=>{const region=button.dataset.corpMarket;if(region==='home')window.dispatchEvent(new CustomEvent('corporation-request-region',{detail:'home'}));else renderMarket(region);}));
+    host.querySelectorAll('[data-corp-market]').forEach(button=>button.addEventListener('click',()=>renderMarket(button.dataset.corpMarket)));
   }
 
   function developmentRows(){
@@ -74,7 +74,13 @@ export function bindCorporationTabs(state){
       else{if(description)description.textContent='Улучшения откроются после первой успешной кампании в Европе.';list?.insertAdjacentHTML('beforebegin','<div class="corp-market-dev-lock-note">🔒 Сначала закрепись на рынке и получи первую долю Европы.</div>');}
     }
     host.querySelector('[data-corp-market-back]')?.addEventListener('click',renderMarkets);
-    host.querySelectorAll('[data-market-eu-buy]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.marketEuBuy,level=Number(state.corporationEuropeDevelopment?.[id]||0),price=EUROPE_BRANCHES[id]?.prices[level];if(price!=null&&state.upgradeCorporationEurope(id,price))renderMarket('europe');}));
+    host.querySelectorAll('[data-market-eu-buy]').forEach(button=>button.addEventListener('click',()=>{
+      const id=button.dataset.marketEuBuy,level=Number(state.corporationEuropeDevelopment?.[id]||0),price=EUROPE_BRANCHES[id]?.prices[level],scrollTop=host.querySelector('.corp-section')?.scrollTop||0;
+      if(price!=null&&state.upgradeCorporationEurope(id,price)){
+        renderMarket('europe');
+        const nextSection=host.querySelector('.corp-section');if(nextSection){nextSection.scrollTop=scrollTop;requestAnimationFrame(()=>{nextSection.scrollTop=scrollTop;});}
+      }
+    }));
     refreshDevelopmentAvailability();
   }
 

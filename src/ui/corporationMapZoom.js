@@ -38,7 +38,7 @@ export function bindCorporationMapZoom(state){
 
   function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe'&&(region!=='north-america'||!state.corporationNorthAmericaUnlocked);}
   function regionIndex(region){const i=REGIONS.indexOf(region);return i>=0?i:0;}
-  function campaignActive(){return Boolean(currentWorld?.querySelector('.corp-campaign-progress'));}
+  function campaignActive(){return Boolean(currentWorld?.querySelector('.corp-campaign-progress,.corp-abort-confirm'));}
 
   function makeSwitcher(world){
     const host=screen()||world;let switcher=host.querySelector(':scope > .corp-region-switcher');if(switcher)return switcher;

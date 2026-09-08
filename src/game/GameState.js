@@ -171,6 +171,7 @@ export class GameState extends EventTarget {
   }
   get corporationEuropeStatus() {
     const share = Number(this.corporationEuropeShare || 0);
+    if (share <= 0) return 'Высокий потенциал';
     if (share >= 60) return 'Доминирующая компания';
     if (share >= 50) return 'Лидер рынка';
     if (share >= 30) return 'Крупный конкурент';
@@ -187,7 +188,7 @@ export class GameState extends EventTarget {
   }
 
   applyCorporationEuropeOutcome(outcome) {
-    if (!['major', 'success', 'partial', 'failure'].includes(outcome)) return false;
+    if (!['major', 'success', 'partial', 'failure', 'abort'].includes(outcome)) return false;
     const clamp = value => Math.max(0, Math.min(100, Math.round(value)));
     if (outcome === 'major') {
       this.corporationEuropeReputation = clamp(this.corporationEuropeReputation + 12);
@@ -209,6 +210,12 @@ export class GameState extends EventTarget {
       this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 8);
       this.corporationEuropeSetback = Math.min(3, this.corporationEuropeSetback + 1);
       this.corporationInternationalReputation = Math.max(0, this.corporationInternationalReputation - 6);
+    } else {
+      this.corporationEuropeReputation = clamp(this.corporationEuropeReputation - 8);
+      this.corporationEuropeProspects = clamp(this.corporationEuropeProspects - 12);
+      this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 10);
+      this.corporationEuropeSetback = Math.min(3, this.corporationEuropeSetback + 1);
+      this.corporationInternationalReputation = Math.max(0, this.corporationInternationalReputation - 5);
     }
     this.corporationEuropeLastOutcome = outcome;
     this.emitChange();

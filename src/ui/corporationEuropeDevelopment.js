@@ -37,19 +37,17 @@ export function bindCorporationEuropeDevelopment(state){
   }
 
   function getStartButton(){return document.getElementById('corp-start-europe');}
-  function updateMarker(){const card=document.querySelector('#corporation-screen .corp-marker.europe .corp-marker-card');if(!card)return;const title=card.querySelector('b'),details=card.querySelector('small');if(title)title.textContent=`Европа · ${Number(state.corporationEuropeShare||0).toFixed(1)}%`;if(details)details.textContent=`${state.corporationEuropeStatus} · ${Math.round(Number(state.corporationEuropeReputation||0))}/100 ⭐`;}
-
   function render(){
     if(state.stage!=='corporation')return;
     const start=getStartButton();if(!start||!start.isConnected)return;
     const host=start.parentElement;if(!host)return;
     host.querySelector('.corp-eu-dev')?.remove();
     const info=host.querySelector('.corp-info-grid');if(info)info.insertAdjacentHTML('afterend',markup());else start.insertAdjacentHTML('beforebegin',markup());
-    refreshAvailability();updateMarker();
+    refreshAvailability();
   }
 
   function refreshAvailability(){
-    if(state.stage!=='corporation')return;updateMarker();
+    if(state.stage!=='corporation')return;
     const start=getStartButton();if(!start||!start.isConnected)return;
     const host=start.parentElement;if(!host)return;
     const unlocked=Number(state.corporationEuropeShare||0)>0,currentState=host.querySelector('.corp-eu-dev')?.dataset.corpEuDevState;
@@ -67,5 +65,5 @@ export function bindCorporationEuropeDevelopment(state){
 
   state.addEventListener('change',refreshAvailability);
   window.addEventListener('corporation-region-opened',event=>{if(event.detail==='europe')queueMicrotask(render);});
-  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(()=>{updateMarker();render();},50);});
+  window.addEventListener('stage-change',event=>{if(event.detail==='corporation')setTimeout(render,50);});
 }
