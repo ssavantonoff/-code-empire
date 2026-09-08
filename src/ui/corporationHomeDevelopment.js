@@ -76,6 +76,14 @@ export function bindCorporationHomeDevelopment(state){
     },0);
   });
 
+  window.addEventListener('corporation-region-opened',event=>{
+    if(event.detail!=='home')return;
+    requestAnimationFrame(()=>{
+      updateMarker();
+      renderHome();
+    });
+  });
+
   const screen=document.querySelector('#corporation-screen');
   if(screen){
     const markerObserver=new MutationObserver(()=>{
