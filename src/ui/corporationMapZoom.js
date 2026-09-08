@@ -38,7 +38,7 @@ export function bindCorporationMapZoom(state){
 
   function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe'&&(region!=='north-america'||!state.corporationNorthAmericaUnlocked);}
   function regionIndex(region){const i=REGIONS.indexOf(region);return i>=0?i:0;}
-  function campaignActive(){return Boolean(currentWorld?.querySelector('.corp-campaign-progress,.corp-abort-confirm'));}
+  function campaignActive(){return Boolean(currentWorld?.querySelector('.corp-campaign-progress'));}
 
   function makeSwitcher(world){
     const host=screen()||world;let switcher=host.querySelector(':scope > .corp-region-switcher');if(switcher)return switcher;
@@ -129,6 +129,7 @@ export function bindCorporationMapZoom(state){
   }
 
   window.addEventListener('corporation-region-opened',event=>{if(state.stage==='corporation'&&REGIONS.includes(event.detail))setZoom(event.detail);});
+  window.addEventListener('corporation-campaign-state-changed',updateVisuals);
   window.addEventListener('corporation-world-rendered',()=>{if(state.stage==='corporation'){ensureStage();if(!currentRegion)setZoom(null);}});
   window.addEventListener('corporation-world-overview',()=>{if(state.stage==='corporation')smoothExit();});
   window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>applyTransform(currentRegion),120);});

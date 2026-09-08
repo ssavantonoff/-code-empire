@@ -12,7 +12,9 @@ export function bindCompanyDev(state){
     add('[data-company-dev="europe-first-win"]',{companyDev:'europe-first-win'},'🇪🇺 После 1-й кампании');
     add('[data-company-dev="north-america-ready"]',{companyDev:'north-america-ready'},'🌎 Условия Северной Америки');
     add('[data-company-dev="campaign-event"]',{companyDev:'campaign-event'},'⏭ Событие кампании');
-    add('[data-company-dev="campaign-finish"]',{companyDev:'campaign-finish'},'✓ Завершить кампанию');
+    add('[data-company-dev="campaign-success"]',{companyDev:'campaign-success'},'✓ Кампания: успех');
+    add('[data-company-dev="campaign-partial"]',{companyDev:'campaign-partial'},'⚖️ Кампания: частично');
+    add('[data-company-dev="campaign-failure"]',{companyDev:'campaign-failure'},'⚠️ Кампания: провал');
     add('[data-dev="company-task"]',{dev:'company-task'},'+ Mini Task');
     add('[data-dev="company-task-clear"]',{dev:'company-task-clear'},'Clear Tasks');
   }
@@ -61,7 +63,11 @@ export function bindCompanyDev(state){
     const europeFirstWin=event.target.closest?.('[data-company-dev="europe-first-win"]');if(europeFirstWin){event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent('corporation-dev-first-win'));return;}
     const northAmericaReady=event.target.closest?.('[data-company-dev="north-america-ready"]');if(northAmericaReady){event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent('corporation-dev-north-america-ready'));return;}
     const campaignEvent=event.target.closest?.('[data-company-dev="campaign-event"]');if(campaignEvent){event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent('corporation-dev-campaign-event'));return;}
-    const campaignFinish=event.target.closest?.('[data-company-dev="campaign-finish"]');if(campaignFinish){event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent('corporation-dev-campaign-finish'));return;}
+    const campaignResult=event.target.closest?.('[data-company-dev^="campaign-"]');
+    if(campaignResult&&['campaign-success','campaign-partial','campaign-failure'].includes(campaignResult.dataset.companyDev)){
+      event.preventDefault();event.stopImmediatePropagation();
+      window.dispatchEvent(new CustomEvent('corporation-dev-campaign-finish',{detail:campaignResult.dataset.companyDev.replace('campaign-','')}));return;
+    }
     const goals=event.target.closest?.('[data-dev="company-goals"]');if(goals){event.preventDefault();event.stopImmediatePropagation();completeCompanyGoals();}
   },true);
 }

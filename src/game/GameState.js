@@ -187,19 +187,28 @@ export class GameState extends EventTarget {
   }
 
   applyCorporationEuropeOutcome(outcome) {
-    if (outcome !== 'success' && outcome !== 'abort') return false;
+    if (!['major', 'success', 'partial', 'failure'].includes(outcome)) return false;
     const clamp = value => Math.max(0, Math.min(100, Math.round(value)));
-    if (outcome === 'success') {
+    if (outcome === 'major') {
+      this.corporationEuropeReputation = clamp(this.corporationEuropeReputation + 12);
+      this.corporationEuropeProspects = clamp(this.corporationEuropeProspects + 8);
+      this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition - 6);
+      this.corporationEuropeSetback = Math.max(0, this.corporationEuropeSetback - 1);
+    } else if (outcome === 'success') {
       this.corporationEuropeReputation = clamp(this.corporationEuropeReputation + 10);
       this.corporationEuropeProspects = clamp(this.corporationEuropeProspects + 6);
       this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition - 5);
       this.corporationEuropeSetback = Math.max(0, this.corporationEuropeSetback - 1);
-    } else {
-      this.corporationEuropeReputation = clamp(this.corporationEuropeReputation - 8);
-      this.corporationEuropeProspects = clamp(this.corporationEuropeProspects - 12);
-      this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 10);
+    } else if (outcome === 'partial') {
+      this.corporationEuropeReputation = clamp(this.corporationEuropeReputation + 3);
+      this.corporationEuropeProspects = clamp(this.corporationEuropeProspects + 1);
+      this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 2);
+    } else if (outcome === 'failure') {
+      this.corporationEuropeReputation = clamp(this.corporationEuropeReputation - 10);
+      this.corporationEuropeProspects = clamp(this.corporationEuropeProspects - 10);
+      this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 8);
       this.corporationEuropeSetback = Math.min(3, this.corporationEuropeSetback + 1);
-      this.corporationInternationalReputation = Math.max(0, this.corporationInternationalReputation - 5);
+      this.corporationInternationalReputation = Math.max(0, this.corporationInternationalReputation - 6);
     }
     this.corporationEuropeLastOutcome = outcome;
     this.emitChange();

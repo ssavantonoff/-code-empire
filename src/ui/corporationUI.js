@@ -1,6 +1,14 @@
+import {
+  DEFAULT_EUROPE_ALLOCATION,
+  EUROPE_CAMPAIGN_OBJECTIVES,
+  EUROPE_CAMPAIGN_STRATEGIES,
+  getEuropeCampaignForecast,
+  resolveEuropeCampaign
+} from '../game/corporationCampaignRules.js';
+
 const EUROPE_ENTRY_PRICE=5_000_000;
 const CAMPAIGN_DURATION=90_000;
-const CHECKPOINT_WINDOWS=[[15_000,30_000],[38_000,58_000],[65_000,82_000]];
+const CHECKPOINT_WINDOWS=[[12_000,20_000],[28_000,40_000],[48_000,62_000],[70_000,83_000]];
 
 const CAMPAIGN_EVENTS=[
   [
@@ -20,6 +28,11 @@ const CAMPAIGN_EVENTS=[
     {id:'retailer',icon:'🏪',title:'Крупная сеть заинтересовалась Code Empire',text:'Сеть готова разместить предложение компании сразу в нескольких странах.',choices:[{label:'Подписать контракт · 1 600 000 ₽',cost:1_600_000,bonus:2.6,note:'Сеть дала Code Empire сильный рывок.'},{label:'Пока отказаться',bonus:0,note:'Компания решила не брать на себя дополнительные расходы.'}]},
     {id:'influencer',icon:'📱',title:'О компании начали говорить в соцсетях',text:'Внимание можно превратить в дополнительный рост прямо сейчас.',choices:[{label:'Поддержать волну · 650 000 ₽',cost:650_000,bonus:1.5,note:'Соцсети усилили узнаваемость Code Empire.'},{label:'Не вмешиваться',bonus:.4,note:'Органический интерес дал небольшой бонус.'}]},
     {id:'distribution',icon:'🚚',title:'Предложили выгодное расширение поставок',text:'Новый партнёр обещает быстрее охватить покупателей, но требует вложений.',choices:[{label:'Расширить охват · 1 100 000 ₽',cost:1_100_000,bonus:2,income:1.03,note:'Охват и будущая доходность немного выросли.'},{label:'Оставить всё как есть',bonus:0,note:'Кампания завершится по исходному плану.'}]}
+  ],
+  [
+    {id:'final_push',icon:'🏁',title:'Финальный рывок кампании',text:'Команда предлагает вложить остаток ресурсов в последний рывок.',choices:[{label:'Усилить финал · 900 000 ₽',cost:900_000,bonus:1.8,note:'Финальный рывок заметно укрепил результат.'},{label:'Закрепить позиции',bonus:.5,note:'Команда осторожно закрепила полученные позиции.'},{label:'Рискнуть без вложений',bonus:-.8,note:'Рискованный финал ослабил итог кампании.'}]},
+    {id:'final_capacity',icon:'🏭',title:'Мощностей не хватает перед запуском',text:'Спрос оказался выше прогноза, и нужно решить, как завершать кампанию.',choices:[{label:'Арендовать мощности · 1 100 000 ₽',cost:1_100_000,bonus:2,note:'Дополнительные мощности помогли выполнить обещания.'},{label:'Ограничить продажи',bonus:.2,income:1.04,note:'Продажи ограничены, зато доходность сохранена.'},{label:'Продолжить без изменений',bonus:-1.2,note:'Нехватка мощностей испортила часть результата.'}]},
+    {id:'final_message',icon:'🎯',title:'Рынок ждёт финальное сообщение',text:'Последнее публичное решение определит, как покупатели запомнят кампанию.',choices:[{label:'Говорить о качестве',bonus:1.2,note:'Финальное сообщение усилило доверие к продукту.'},{label:'Объявить скидку',bonus:1.6,income:.94,note:'Скидка дала рост, но снизила доходность.'},{label:'Сохранить текущий курс',bonus:.3,note:'Компания завершила кампанию без резких шагов.'}]}
   ]
 ];
 
@@ -40,7 +53,8 @@ export function bindCorporationUI(state){
   const europeStatus=()=>state.corporationEuropeStatus||'Первые позиции';
   const campaignFactor=()=>Math.max(.35,Math.min(1.15,1+(Number(state.corporationEuropeProspects||80)-80)*.015-(Number(state.corporationEuropeCompetition||70)-70)*.015-Math.max(0,Number(state.corporationEuropeSetback||0))*.15));
   let campaign=null,timer=null,passiveCarry=0,lastPassive=performance.now(),introSeen=false,panelMode='europe';
-  const lastEventIds=[null,null,null];
+  let campaignPlan={strategyId:'quality',objectiveId:'expansion',allocation:{...DEFAULT_EUROPE_ALLOCATION}};
+  const lastEventIds=[null,null,null,null];
 
   const screen=document.createElement('section');screen.id='corporation-screen';screen.className='corporation-screen hidden';shell.appendChild(screen);
   const style=document.createElement('style');style.textContent=`
@@ -55,10 +69,11 @@ export function bindCorporationUI(state){
     .corp-side{position:absolute;z-index:20;right:18px;top:18px;bottom:18px;width:min(420px,calc(100% - 36px));overflow:auto;padding:20px;border:1px solid rgba(132,180,220,.2);border-radius:20px;background:linear-gradient(180deg,rgba(8,22,38,.96),rgba(6,16,28,.97));box-shadow:0 22px 55px rgba(0,0,0,.48);backdrop-filter:blur(14px)}.corp-side.hidden{display:none}.corp-side-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:16px}.corp-side-head h2{margin:3px 0 2px;font-size:27px}.corp-side-head small{color:#93a9bf}.corp-close{width:38px;height:38px;min-width:38px;border-radius:11px;padding:0;background:#132940}
     .corp-region-hero,.corp-share-box{padding:14px;border:1px solid rgba(255,255,255,.08);border-radius:15px;background:rgba(255,255,255,.025);margin-bottom:12px}.corp-region-hero{background:linear-gradient(135deg,rgba(35,87,132,.25),rgba(10,30,48,.35))}.corp-region-hero p{margin:6px 0 0;color:#99afc4;font-size:12px;line-height:1.45}.corp-share-row{display:grid;grid-template-columns:105px 1fr 44px;align-items:center;gap:8px;margin:8px 0;font-size:12px}.corp-share-row b{text-align:right}.corp-bar{height:8px;border-radius:9px;background:rgba(255,255,255,.07);overflow:hidden}.corp-bar i{display:block;height:100%;background:#4e9cff}.corp-share-row.nexora .corp-bar i{background:#df5960}.corp-share-row.veltrix .corp-bar i{background:#a267e8}.corp-share-row.other .corp-bar i{background:#64788d}
     .corp-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.corp-info{padding:12px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(255,255,255,.025)}.corp-info small{display:block;color:#91a6ba;font-size:11px}.corp-info b{display:block;margin-top:5px;font-size:14px}.corp-info .good{color:#70db95}.corp-info .bad{color:#ff7676}.corp-primary{width:100%;margin-top:12px;padding:14px;font-weight:900;font-size:15px}.corp-note{color:#94abc0;font-size:12px;line-height:1.5}.corp-kicker{font-size:11px;font-weight:900;letter-spacing:.12em;color:#7897b4;text-transform:uppercase}
-    .corp-strategies{display:grid;gap:9px}.corp-strategy{width:100%;text-align:left;padding:13px 14px}.corp-strategy small{color:#91a5ba}.corp-campaign-progress{height:10px;border-radius:10px;background:rgba(255,255,255,.08);overflow:hidden;margin:16px 0}.corp-campaign-progress i{display:block;height:100%;background:#61d08c;transition:width .2s linear}.corp-event{margin-top:14px;padding:13px;border:1px solid rgba(255,192,79,.25);border-radius:14px;background:rgba(255,192,79,.06)}.corp-event p{color:#b7c5d4;font-size:12px}.corp-checkpoints{display:flex;gap:7px;margin:10px 0 15px}.corp-checkpoint{flex:1;height:5px;border-radius:8px;background:rgba(255,255,255,.08)}.corp-checkpoint.done{background:#61d08c}.corp-checkpoint.active{background:#ffc45e;box-shadow:0 0 12px rgba(255,196,94,.35)}.corp-result{text-align:center}.corp-result .big{font-size:35px;font-weight:900;margin:12px 0}.corp-result-icon{font-size:48px}.corp-result-log{text-align:left;margin:14px 0;padding:12px;border-radius:13px;background:rgba(255,255,255,.03)}.corp-result-log div{margin:6px 0;color:#a9bbcc;font-size:12px}.corp-abort{width:100%;margin-top:14px;background:rgba(255,111,111,.08);border:1px solid rgba(255,111,111,.26);color:#ff9b9b}.corp-abort:hover{background:rgba(255,111,111,.14)}.corp-abort-confirm{margin-top:16px;padding:14px;border-radius:14px;border:1px solid rgba(255,111,111,.22);background:rgba(255,111,111,.05)}.corp-abort-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+    .corp-strategies{display:grid;gap:9px}.corp-strategy{width:100%;text-align:left;padding:13px 14px}.corp-strategy small{color:#91a5ba}.corp-plan-section{margin-top:15px}.corp-plan-section>small{display:block;margin-bottom:7px;color:#7f98ae;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}.corp-plan-options{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.corp-plan-option{min-width:0;padding:9px 7px;text-align:center;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);color:#b5c5d4}.corp-plan-option b{display:block;margin-top:4px;font-size:11px}.corp-plan-option.selected{border-color:#60aff5;background:rgba(63,145,217,.18);color:#fff;box-shadow:0 0 0 1px rgba(96,175,245,.12)}.corp-allocation{display:grid;gap:7px}.corp-allocation-row{display:grid;grid-template-columns:1fr 32px 42px 32px;gap:6px;align-items:center;padding:7px 9px;border-radius:11px;background:rgba(255,255,255,.03)}.corp-allocation-row span{font-size:12px}.corp-allocation-row button{height:30px;min-width:30px;padding:0}.corp-allocation-row b{text-align:center;color:#7fc1ff}.corp-plan-forecast{margin-top:14px;padding:12px;border-radius:13px;border:1px solid rgba(102,188,255,.22);background:rgba(43,111,168,.12)}.corp-plan-forecast-head{display:flex;justify-content:space-between;gap:10px}.corp-plan-forecast strong{font-size:13px}.corp-plan-forecast b{color:#70db95}.corp-plan-forecast p{margin:7px 0 0;color:#9db1c4;font-size:11px;line-height:1.45}.corp-campaign-planline{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.corp-campaign-planline span{padding:5px 7px;border-radius:8px;background:rgba(81,155,220,.1);border:1px solid rgba(81,155,220,.16);color:#a9c5db;font-size:10px}.corp-campaign-progress{height:10px;border-radius:10px;background:rgba(255,255,255,.08);overflow:hidden;margin:16px 0}.corp-campaign-progress i{display:block;height:100%;background:#61d08c;transition:width .2s linear}.corp-event{margin-top:14px;padding:13px;border:1px solid rgba(255,192,79,.25);border-radius:14px;background:rgba(255,192,79,.06)}.corp-event p{color:#b7c5d4;font-size:12px}.corp-checkpoints{display:flex;gap:7px;margin:10px 0 15px}.corp-checkpoint{flex:1;height:5px;border-radius:8px;background:rgba(255,255,255,.08)}.corp-checkpoint.done{background:#61d08c}.corp-checkpoint.active{background:#ffc45e;box-shadow:0 0 12px rgba(255,196,94,.35)}.corp-result{text-align:center}.corp-result .big{font-size:35px;font-weight:900;margin:12px 0}.corp-result .big.loss{color:#ff8585}.corp-result-log{text-align:left;margin:14px 0;padding:12px;border-radius:13px;background:rgba(255,255,255,.03)}.corp-result-log div{margin:6px 0;color:#a9bbcc;font-size:12px}.corp-abort{width:100%;margin-top:14px;background:rgba(255,111,111,.08);border:1px solid rgba(255,111,111,.26);color:#ff9b9b}.corp-abort:hover{background:rgba(255,111,111,.14)}.corp-abort-confirm{margin-top:16px;padding:14px;border-radius:14px;border:1px solid rgba(255,111,111,.22);background:rgba(255,111,111,.05)}.corp-abort-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
     .corp-intro{position:absolute;z-index:30;left:50%;top:48%;transform:translate(-50%,-50%);width:min(620px,calc(100% - 40px));padding:28px;text-align:center;border:1px solid rgba(102,163,224,.28);border-radius:22px;background:radial-gradient(circle at top,rgba(48,109,171,.28),rgba(5,17,29,.97) 63%);box-shadow:0 30px 80px rgba(0,0,0,.55)}.corp-intro .corp-globe{font-size:58px}.corp-intro h1{font-size:32px;margin:7px 0 10px}.corp-intro p{color:#a3b5c6;line-height:1.5}.corp-intro-bonus{margin:18px auto;padding:12px 16px;max-width:370px;border-radius:14px;background:rgba(92,211,137,.07);border:1px solid rgba(92,211,137,.2)}.corp-intro-bonus b{display:block;font-size:21px;color:#78dea0}.corp-intro-bonus small{color:#a5b9ca}.corp-locked-panel{text-align:center;padding-top:14px}.corp-locked-panel .lock{font-size:44px}.corp-locked-panel p{color:#91a6bb;line-height:1.5}
     @media(max-width:820px){.corp-side{right:10px;top:10px;bottom:10px}.corp-world-top{left:14px;top:14px;max-width:260px}.corp-world-top p{display:none}.corp-marker.home{left:64%;top:29%}.corp-marker.europe{left:43%;top:40%}.corp-marker-card{padding:8px 10px}.corp-marker-card small{display:none}.corp-lock small{display:none}}
   `;document.head.appendChild(style);
+  style.sheet?.insertRule('.corp-result-icon{font-size:48px}');
 
   function setNavigation(){const labels={office:['🌍','Мир'],work:['📍','Рынки'],growth:['🏆','Сделки'],team:['🏢','Активы']};document.querySelectorAll('.bottom-nav button').forEach(button=>{const x=labels[button.dataset.tab];if(!x)return;button.innerHTML=`${x[0]}<span>${x[1]}</span>`;button.classList.toggle('active',button.dataset.tab==='office');});}
   function enterCorporationView(){game?.classList.add('hidden');goalsButton?.classList.add('hidden');projectCard?.classList.add('hidden');idleBadge?.classList.add('hidden');panel.classList.add('hidden');screen.classList.remove('hidden');}
@@ -77,6 +92,7 @@ export function bindCorporationUI(state){
   }
 
   function side(){return screen.querySelector('#corp-side');}
+  function resetSideScroll(host){if(!host)return;host.scrollTop=0;requestAnimationFrame(()=>{host.scrollTop=0;});}
   function closeSide(){side()?.classList.add('hidden');panelMode=null;}
   function bindClose(){side()?.querySelector('.corp-close')?.addEventListener('click',closeSide);}
 
@@ -107,17 +123,58 @@ export function bindCorporationUI(state){
     host.querySelector('#corp-start-europe')?.addEventListener('click',showStrategies);bindClose();updateHud();notifyRegionOpened('europe');
   }
 
-  function showStrategies(){if(campaign||state.money<EUROPE_ENTRY_PRICE||Number(state.corporationEuropeShare||0)>=60)return;panelMode='strategy';const host=side();if(!host)return;host.classList.remove('hidden');host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">🇪🇺 Выход в Европу</div><h2>Выбери подход</h2><small>У кого будем забирать рынок?</small></div><button class="corp-close">✕</button></div><p class="corp-note">После старта кампания идёт 90 секунд. Три ситуации появятся в случайные моменты.</p><div class="corp-strategies"><button class="corp-strategy" data-corp-strategy="quality">📦 <b>Сильный товар</b><br><small>Главное давление на Nexora · высокая доходность.</small></button><button class="corp-strategy" data-corp-strategy="ads">📣 <b>Агрессивная реклама</b><br><small>Равномерно забирает аудиторию всего рынка.</small></button><button class="corp-strategy" data-corp-strategy="price">💰 <b>Низкие цены</b><br><small>Главное давление на Veltrix · доходность ниже.</small></button></div><p class="corp-note">Стоимость кампании: <b>${fmt(EUROPE_ENTRY_PRICE)} ₽</b></p>`;host.querySelectorAll('[data-corp-strategy]').forEach(b=>b.addEventListener('click',()=>startCampaign(b.dataset.corpStrategy)));bindClose();}
+  function showStrategies(){
+    if(campaign||state.money<EUROPE_ENTRY_PRICE||Number(state.corporationEuropeShare||0)>=60)return;
+    campaignPlan={strategyId:'quality',objectiveId:'expansion',allocation:{...DEFAULT_EUROPE_ALLOCATION}};
+    renderCampaignPlanning();
+  }
+
+  function adjustCampaignAllocation(key,delta){
+    const current=campaignPlan.allocation;
+    if(delta>0&&current[key]<8){
+      const donor=Object.keys(current).filter(id=>id!==key&&current[id]>1).sort((a,b)=>current[b]-current[a])[0];
+      if(donor){current[key]++;current[donor]--;}
+    }else if(delta<0&&current[key]>1){
+      const receiver=Object.keys(current).filter(id=>id!==key&&current[id]<8).sort((a,b)=>current[a]-current[b])[0];
+      if(receiver){current[key]--;current[receiver]++;}
+    }
+    renderCampaignPlanning(true);
+  }
+
+  function renderCampaign(){
+    panelMode='campaign';const host=side();if(!host||!campaign)return;host.classList.remove('hidden');setCampaignRegionLock();
+    const elapsed=performance.now()-campaign.start,remaining=Math.max(0,CAMPAIGN_DURATION-elapsed),progress=Math.min(1,elapsed/CAMPAIGN_DURATION),sec=Math.ceil(remaining/1000);
+    host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">🇪🇺 Активная кампания</div><h2>${campaign.objectiveConfig.icon} ${campaign.objectiveConfig.name}</h2><small>${campaign.name} · выйти нельзя</small></div></div><div class="corp-campaign-planline"><span>📦 ${campaign.allocation.product}</span><span>📣 ${campaign.allocation.promotion}</span><span>💰 ${campaign.allocation.pricing}</span><span>Риск: ${campaign.forecast.risk.toLowerCase()}</span></div><div class="corp-campaign-progress"><i id="corp-campaign-bar" style="width:${progress*100}%"></i></div><div class="corp-checkpoints">${campaign.checkpoints.map((_,i)=>`<i class="corp-checkpoint ${i<campaign.nextCheckpoint?'done':''} ${campaign.activeEvent&&i===campaign.nextCheckpoint-1?'active':''}"></i>`).join('')}</div><div class="corp-info-grid"><div class="corp-info"><small>До результата</small><b id="corp-campaign-time">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}</b></div><div class="corp-info"><small>Решения</small><b>${campaign.log.length}/${campaign.checkpoints.length}</b></div></div><div id="corp-campaign-event"></div>`;
+    if(campaign.activeEvent)showCampaignEvent();else{const e=host.querySelector('#corp-campaign-event');if(e)e.innerHTML='<p class="corp-note">Кампания продолжается. Следи за событиями и заданиями внутри Европы.</p>';}
+    resetSideScroll(host);
+  }
+
+  function renderCampaignPlanning(keepScroll=false){
+    panelMode='strategy';const host=side();if(!host)return;host.classList.remove('hidden');
+    const previousScroll=keepScroll?host.scrollTop:0;
+    const revealed=Number(state.corporationEuropeCampaignsWon||0)>0;
+    const forecast=getEuropeCampaignForecast({strategyId:campaignPlan.strategyId,objectiveId:campaignPlan.objectiveId,allocation:campaignPlan.allocation,marketFactor:campaignFactor(),development:state.corporationEuropeDevelopment,veltrixRevealed:revealed});
+    const allocationLabels={product:'📦 Продукт',promotion:'📣 Продвижение',pricing:'💰 Цена'};
+    host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">🇪🇺 План кампании</div><h2>Подготовка</h2><small>Решения до запуска определяют риск</small></div><button class="corp-close">✕</button></div><div class="corp-plan-section"><small>1 · Подход</small><div class="corp-plan-options">${Object.entries(EUROPE_CAMPAIGN_STRATEGIES).map(([id,item])=>`<button class="corp-plan-option ${campaignPlan.strategyId===id?'selected':''}" data-corp-plan-strategy="${id}">${item.icon}<b>${item.name}</b></button>`).join('')}</div></div><div class="corp-plan-section"><small>2 · Цель</small><div class="corp-plan-options">${Object.entries(EUROPE_CAMPAIGN_OBJECTIVES).map(([id,item])=>`<button class="corp-plan-option ${campaignPlan.objectiveId===id?'selected':''}" data-corp-plan-objective="${id}">${item.icon}<b>${item.name}</b></button>`).join('')}</div></div><div class="corp-plan-section"><small>3 · Ресурсы · 10 пунктов</small><div class="corp-allocation">${Object.entries(allocationLabels).map(([id,label])=>`<div class="corp-allocation-row"><span>${label}</span><button data-corp-alloc="${id}" data-delta="-1" ${campaignPlan.allocation[id]<=1?'disabled':''}>−</button><b>${campaignPlan.allocation[id]}</b><button data-corp-alloc="${id}" data-delta="1" ${campaignPlan.allocation[id]>=8?'disabled':''}>+</button></div>`).join('')}</div></div><div class="corp-plan-forecast"><div class="corp-plan-forecast-head"><strong>Риск: ${forecast.risk.toLowerCase()}</strong><b>${forecast.chanceMin}–${forecast.chanceMax}%</b></div><p>${EUROPE_CAMPAIGN_STRATEGIES[campaignPlan.strategyId].description}<br>Цель: ${EUROPE_CAMPAIGN_OBJECTIVES[campaignPlan.objectiveId].description}<br>Возможный рост до корректировки рынка: около +${forecast.potentialGain.toFixed(1)}%.</p></div><button class="corp-primary" id="corp-launch-europe">Запустить кампанию · ${fmt(EUROPE_ENTRY_PRICE)} ₽</button><p class="corp-note">Кампания длится 90 секунд, содержит четыре рыночных решения и задания на карте. После запуска покинуть её до результата нельзя.</p>`;
+    host.querySelectorAll('[data-corp-plan-strategy]').forEach(button=>button.addEventListener('click',()=>{campaignPlan.strategyId=button.dataset.corpPlanStrategy;renderCampaignPlanning(true);}));
+    host.querySelectorAll('[data-corp-plan-objective]').forEach(button=>button.addEventListener('click',()=>{campaignPlan.objectiveId=button.dataset.corpPlanObjective;renderCampaignPlanning(true);}));
+    host.querySelectorAll('[data-corp-alloc]').forEach(button=>button.addEventListener('click',()=>adjustCampaignAllocation(button.dataset.corpAlloc,Number(button.dataset.delta))));
+    host.querySelector('#corp-launch-europe')?.addEventListener('click',()=>startCampaign(campaignPlan));
+    bindClose();host.scrollTop=previousScroll;requestAnimationFrame(()=>{host.scrollTop=previousScroll;});
+  }
 
   function pickEvent(index){const used=new Set(campaign?.usedEventIds||[]),base=Number(state.corporationEuropeCampaignsWon||0)>0&&index===1?VELTRIX_EVENTS:(CAMPAIGN_EVENTS[index]||CAMPAIGN_EVENTS.flat());let pool=base.filter(e=>!used.has(e.id)&&e.id!==lastEventIds[index]);if(!pool.length)pool=base.filter(e=>!used.has(e.id));const event=pool[Math.floor(Math.random()*pool.length)]||base[0];lastEventIds[index]=event.id;campaign?.usedEventIds.push(event.id);return event;}
 
-  function startCampaign(strategy){const config={quality:{name:'📦 Сильный товар',base:9,income:1},ads:{name:'📣 Агрессивная реклама',base:8.5,income:1.05},price:{name:'💰 Низкие цены',base:10,income:.8}}[strategy];if(!config||campaign||Number(state.corporationEuropeShare||0)>=60||!state.spendMoney(EUROPE_ENTRY_PRICE))return;const development=state.corporationEuropeDevelopment||{},productMultiplier=1+Number(development.product||0)*.08,promotionMultiplier=1+Number(development.promotion||0)*.06,checkpoints=CHECKPOINT_WINDOWS.map(([from,to])=>Math.round(randomBetween(from,to)));campaign={strategy,...config,base:config.base*productMultiplier,promotionMultiplier,start:performance.now(),bonus:0,nextCheckpoint:0,activeEvent:null,log:[],checkpoints,usedEventIds:[]};setCampaignRegionLock();renderCampaign();timer=setInterval(tickCampaign,200);}
-
-  function renderCampaign(){panelMode='campaign';const host=side();if(!host||!campaign)return;host.classList.remove('hidden');setCampaignRegionLock();const elapsed=performance.now()-campaign.start,remaining=Math.max(0,CAMPAIGN_DURATION-elapsed),progress=Math.min(1,elapsed/CAMPAIGN_DURATION),sec=Math.ceil(remaining/1000);host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">🇪🇺 Выход на рынок</div><h2>${campaign.name}</h2><small>Кампания идёт</small></div></div><div class="corp-campaign-progress"><i id="corp-campaign-bar" style="width:${progress*100}%"></i></div><div class="corp-checkpoints">${campaign.checkpoints.map((_,i)=>`<i class="corp-checkpoint ${i<campaign.nextCheckpoint?'done':''} ${campaign.activeEvent&&i===campaign.nextCheckpoint-1?'active':''}"></i>`).join('')}</div><div class="corp-info-grid"><div class="corp-info"><small>До результата</small><b id="corp-campaign-time">${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}</b></div><div class="corp-info"><small>Решения</small><b>${campaign.log.length}/3</b></div></div><div id="corp-campaign-event"></div><button id="corp-abort-campaign" class="corp-abort">Прервать кампанию</button>`;host.querySelector('#corp-abort-campaign')?.addEventListener('click',showAbortConfirm);if(campaign.activeEvent)showCampaignEvent();else{const e=host.querySelector('#corp-campaign-event');if(e)e.innerHTML='<p class="corp-note">Кампания продолжается. Следи за ситуацией на рынке.</p>';}}
-
-  function showAbortConfirm(){if(!campaign)return;panelMode='campaign-abort';const host=side();if(!host)return;host.classList.remove('hidden');host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">🇪🇺 Активная кампания</div><h2>Прервать кампанию?</h2><small>Кампания продолжает идти, пока ты решаешь.</small></div></div><div class="corp-abort-confirm"><strong>Стоимость кампании не возвращается.</strong><p class="corp-note">Текущая попытка не даст долю рынка, доход или международную репутацию. Уже потраченные на события деньги тоже не возвращаются.</p><div class="corp-abort-actions"><button id="corp-abort-back">Продолжить</button><button id="corp-abort-confirm" class="corp-abort">Прервать</button></div></div>`;host.querySelector('#corp-abort-back')?.addEventListener('click',renderCampaign);host.querySelector('#corp-abort-confirm')?.addEventListener('click',abortCampaign);}
-
-  function abortCampaign(){if(!campaign)return;clearInterval(timer);timer=null;campaign=null;setCampaignRegionLock();state.emitChange();panelMode='result';const host=side();if(!host)return;host.classList.remove('hidden');host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Кампания завершена досрочно</div><h2>🇪🇺 Европа</h2></div></div><div class="corp-result"><div class="corp-result-icon">↩️</div><h3>Кампания прервана</h3><p>Вложения в эту попытку потеряны.</p><p class="corp-note">Доля рынка и доход Европы не изменились. Репутация за кампанию не начислена.</p><button id="corp-abort-ok">Вернуться в Европу</button></div>`;host.querySelector('#corp-abort-ok')?.addEventListener('click',()=>{openEurope();const europeSide=side();if(europeSide)europeSide.scrollTop=0;});}
+  function startCampaign(plan){
+    const strategy=EUROPE_CAMPAIGN_STRATEGIES[plan?.strategyId],objective=EUROPE_CAMPAIGN_OBJECTIVES[plan?.objectiveId];
+    if(!strategy||!objective||campaign||Number(state.corporationEuropeShare||0)>=60||!state.spendMoney(EUROPE_ENTRY_PRICE))return;
+    const allocation={...plan.allocation};
+    const forecast=getEuropeCampaignForecast({strategyId:plan.strategyId,objectiveId:plan.objectiveId,allocation,marketFactor:campaignFactor(),development:state.corporationEuropeDevelopment,veltrixRevealed:Number(state.corporationEuropeCampaignsWon||0)>0});
+    const development=state.corporationEuropeDevelopment||{},promotionMultiplier=1+Number(development.promotion||0)*.06;
+    const checkpoints=CHECKPOINT_WINDOWS.map(([from,to])=>Math.round(randomBetween(from,to)));
+    campaign={strategy:plan.strategyId,strategyConfig:strategy,objective:plan.objectiveId,objectiveConfig:objective,allocation,forecast,name:`${strategy.icon} ${strategy.name}`,base:forecast.potentialGain,income:forecast.incomeMultiplier,reputationBonus:forecast.reputationBonus,successChance:forecast.chance,promotionMultiplier,start:performance.now(),bonus:0,nextCheckpoint:0,activeEvent:null,log:[],checkpoints,usedEventIds:[]};
+    setCampaignRegionLock();renderCampaign();timer=setInterval(tickCampaign,200);
+  }
 
   function tickCampaign(){if(!campaign||state.stage!=='corporation'){clearInterval(timer);timer=null;return;}const elapsed=performance.now()-campaign.start,remaining=Math.max(0,CAMPAIGN_DURATION-elapsed),progress=Math.min(1,elapsed/CAMPAIGN_DURATION);const bar=screen.querySelector('#corp-campaign-bar');if(bar)bar.style.width=`${progress*100}%`;const clock=screen.querySelector('#corp-campaign-time');if(clock){const sec=Math.ceil(remaining/1000);clock.textContent=`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}if(!campaign.activeEvent&&campaign.nextCheckpoint<campaign.checkpoints.length&&elapsed>=campaign.checkpoints[campaign.nextCheckpoint]){const index=campaign.nextCheckpoint;campaign.activeEvent=pickEvent(index);campaign.nextCheckpoint++;showCampaignEvent();}if(remaining<=0)finishCampaign();}
 
@@ -125,7 +182,51 @@ export function bindCorporationUI(state){
 
   function resolveCampaignEvent(index){if(!campaign?.activeEvent)return;const event=campaign.activeEvent,choice=event.choices[index];if(!choice)return;if(choice.cost&&!state.spendMoney(choice.cost))return;const bonus=Number(choice.bonus||0);campaign.bonus+=bonus>0?bonus*campaign.promotionMultiplier:bonus;if(choice.income)campaign.income*=choice.income;campaign.log.push(`${event.icon} ${choice.note}`);campaign.activeEvent=null;const host=screen.querySelector('#corp-campaign-event');if(host)host.innerHTML='<p class="corp-note">✓ Решение принято. Кампания продолжается.</p>';}
 
-  function finishCampaign(){clearInterval(timer);timer=null;if(!campaign)return;const gain=Math.max(3,Math.min(18,campaign.base+campaign.bonus));state.corporationEuropeShare=Math.min(60,Math.round((state.corporationEuropeShare+gain)*10)/10);state.corporationEuropeIncomePerSecond=Math.round(state.corporationEuropeShare*1400*campaign.income);state.corporationInternationalReputation+=10;state.corporationEuropeLastCampaignStrategy=campaign.strategy;const resultGain=gain,resultLog=[...campaign.log];campaign=null;setCampaignRegionLock();state.emitChange();panelMode='result';const host=side();if(!host)return;host.classList.remove('hidden');host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Результат кампании</div><h2>Европа</h2></div></div><div class="corp-result"><div class="corp-result-icon">🇪🇺</div><h3>Code Empire укрепила позиции</h3><div class="big">+${resultGain.toFixed(1)}%</div><p>Доля рынка: <b>${state.corporationEuropeShare.toFixed(1)}%</b></p><p>Доход Европы: <b>+${fmt(state.corporationEuropeIncomePerSecond)} ₽/сек</b></p><p>Международная репутация: <b>+10 ⭐</b></p>${resultLog.length?`<div class="corp-result-log"><b>Решения кампании</b>${resultLog.map(x=>`<div>✓ ${x}</div>`).join('')}</div>`:''}<button id="corp-result-ok">Продолжить</button></div>`;host.querySelector('#corp-result-ok')?.addEventListener('click',()=>{openEurope();const europeSide=side();if(europeSide)europeSide.scrollTop=0;});}
+  function returnLostShareToMarket(loss,strategyId){
+    if(loss<=0)return;
+    const pressure=EUROPE_CAMPAIGN_STRATEGIES[strategyId]?.pressure||EUROPE_CAMPAIGN_STRATEGIES.ads.pressure;
+    state.corporationEuropeNexoraShare=Math.round((Number(state.corporationEuropeNexoraShare||0)+loss*pressure.nexora)*10)/10;
+    state.corporationEuropeVeltrixShare=Math.round((Number(state.corporationEuropeVeltrixShare||0)+loss*pressure.veltrix)*10)/10;
+    state.corporationEuropeOtherShare=Math.round((100-Number(state.corporationEuropeShare||0)-state.corporationEuropeNexoraShare-state.corporationEuropeVeltrixShare)*10)/10;
+  }
+
+  function finishCampaign(forcedOutcome=null){
+    clearInterval(timer);timer=null;if(!campaign)return;
+    if(campaign.activeEvent){campaign.bonus-=2;campaign.log.push(`${campaign.activeEvent.icon} Решение не принято вовремя — рынок воспользовался паузой.`);campaign.activeEvent=null;}
+    const activeCampaign=campaign;
+    const outcome=resolveEuropeCampaign({chance:activeCampaign.successChance,decisionBonus:activeCampaign.bonus,forcedType:forcedOutcome});
+    const beforeShare=Number(state.corporationEuropeShare||0),beforeInternationalReputation=Number(state.corporationInternationalReputation||0);
+    let reputationGain=0;
+    state.corporationEuropeLastCampaignStrategy=activeCampaign.strategy;
+    if(outcome.type==='failure'){
+      const loss=Math.min(beforeShare,Math.max(.5,Math.round(activeCampaign.base*.18*10)/10));
+      const incomePerShare=beforeShare>0?Number(state.corporationEuropeIncomePerSecond||0)/beforeShare:0;
+      state.corporationEuropeShare=Math.max(0,Math.round((beforeShare-loss)*10)/10);
+      state.corporationEuropeIncomePerSecond=Math.round(state.corporationEuropeShare*incomePerShare);
+      returnLostShareToMarket(loss,activeCampaign.strategy);
+      state.applyCorporationEuropeOutcome?.('failure');
+    }else{
+      const rawGain=Math.max(.5,Math.min(18,(activeCampaign.base+activeCampaign.bonus*activeCampaign.promotionMultiplier)*outcome.gainMultiplier));
+      state.corporationEuropePendingCampaignOutcome=outcome.type;
+      state.corporationEuropeShare=Math.min(60,Math.round((beforeShare+rawGain)*10)/10);
+      state.corporationEuropeIncomePerSecond=Math.round(state.corporationEuropeShare*1400*activeCampaign.income);
+      reputationGain=(outcome.type==='major'?12:outcome.type==='success'?10:4)+activeCampaign.reputationBonus;
+      state.corporationInternationalReputation+=reputationGain;
+      state.emitChange();
+    }
+    const resultGain=Math.round((Number(state.corporationEuropeShare||0)-beforeShare)*10)/10;
+    const resultLog=[...activeCampaign.log];
+    campaign=null;setCampaignRegionLock();panelMode='result';
+    const host=side();if(!host)return;host.classList.remove('hidden');
+    const gainText=`${resultGain>0?'+':''}${resultGain.toFixed(1)}%`;
+    const reputationDelta=Number(state.corporationInternationalReputation||0)-beforeInternationalReputation;
+    const reputationText=reputationDelta>0?`+${reputationDelta}`:reputationDelta<0?`${reputationDelta}`:'без изменений';
+    const summary=outcome.type==='failure'?(beforeShare>0?'Конкуренты вернули часть рынка. Следующая попытка будет сложнее.':'Первый выход на рынок не удался. Подготовь более надёжный план следующей кампании.'):outcome.type==='partial'?'План сработал не полностью, но компания сохранила часть результата.':outcome.type==='major'?'Подготовка и решения дали результат выше ожиданий.':'Кампания достигла поставленной цели.';
+    host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Результат кампании</div><h2>🇪🇺 Европа</h2></div></div><div class="corp-result"><div class="corp-result-icon">${outcome.icon}</div><h3>${outcome.title}</h3><div class="big ${resultGain<0?'loss':''}">${gainText}</div><p>${summary}</p><p>Доля рынка: <b>${state.corporationEuropeShare.toFixed(1)}%</b></p><p>Доход Европы: <b>+${fmt(state.corporationEuropeIncomePerSecond)} ₽/сек</b></p><p>Международная репутация: <b>${reputationText} ⭐</b></p>${resultLog.length?`<div class="corp-result-log"><b>Решения кампании</b>${resultLog.map(x=>`<div>• ${x}</div>`).join('')}</div>`:''}<button id="corp-result-ok">Продолжить</button></div>`;
+    resetSideScroll(host);
+    host.querySelector('#corp-result-ok')?.addEventListener('click',()=>{openEurope();const europeSide=side();if(europeSide)europeSide.scrollTop=0;});
+    window.dispatchEvent(new CustomEvent('corporation-campaign-state-changed'));
+  }
 
   function renderIntro(){enterCorporationView();screen.innerHTML=worldMarkup()+`<div class="corp-intro"><div class="corp-globe">🌍</div><div class="corp-kicker">Глава 5 · Corporation</div><h1>Code Empire стала корпорацией</h1><p>Теперь перед тобой не офис, а весь мировой рынок. Выбирай регионы на карте и шаг за шагом расширяй присутствие компании.</p><div class="corp-intro-bonus"><small>Стартовый капитал корпорации</small><b>+5 000 000 ₽</b><small>Для первого выхода на новый рынок.</small></div><button id="corp-enter-world">Открыть карту</button></div>`;screen.querySelector('#corp-side')?.classList.add('hidden');screen.querySelector('#corp-enter-world')?.addEventListener('click',()=>{introSeen=true;renderWorld(null);});}
 
@@ -139,7 +240,7 @@ export function bindCorporationUI(state){
   });
   window.addEventListener('corporation-dev-open-world',()=>{if(state.stage==='corporation'){introSeen=true;renderWorld(null);}});
   window.addEventListener('corporation-dev-campaign-event',()=>{if(!campaign||campaign.activeEvent||campaign.nextCheckpoint>=campaign.checkpoints.length)return;const index=campaign.nextCheckpoint;campaign.activeEvent=pickEvent(index);campaign.nextCheckpoint++;showCampaignEvent();});
-  window.addEventListener('corporation-dev-campaign-finish',()=>{if(!campaign)return;campaign.activeEvent=null;campaign.nextCheckpoint=campaign.checkpoints.length;finishCampaign();});
+  window.addEventListener('corporation-dev-campaign-finish',event=>{if(!campaign)return;campaign.activeEvent=null;campaign.nextCheckpoint=campaign.checkpoints.length;finishCampaign(event.detail);});
 
   document.addEventListener('click',event=>{if(state.stage!=='corporation')return;const nav=event.target.closest?.('.bottom-nav button');if(!nav)return;event.preventDefault();event.stopImmediatePropagation();document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b===nav));if(campaign){renderCampaign();return;}if(nav.dataset.tab==='office')renderWorld(null);else if(nav.dataset.tab==='work')renderWorld('europe');else if(nav.dataset.tab==='growth')renderLocked('Мегасделки','🏆');else renderLocked('Активы','🏢');},true);
 

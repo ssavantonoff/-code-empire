@@ -5,7 +5,6 @@ const STRATEGY_PRESSURE = {
 };
 
 export function bindCorporationEuropeMarket(state){
-  const fmt=value=>Math.round(Number(value)||0).toLocaleString('ru-RU');
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const round1=value=>Math.round(value*10)/10;
   let lastShare=Number(state.corporationEuropeShare||0);
@@ -81,13 +80,6 @@ export function bindCorporationEuropeMarket(state){
     return {rawGain,adjustedGain:actualGain,factor,losses,firstWin};
   }
 
-  function addAbortNote(){
-    const result=document.querySelector('#corporation-screen .corp-result');if(!result)return;
-    let note=result.querySelector('.corp-eu-outcome-note');
-    if(!note){const button=result.querySelector('button');if(button)button.insertAdjacentHTML('beforebegin','<div class="corp-eu-outcome-note"></div>');note=result.querySelector('.corp-eu-outcome-note');}
-    if(note)note.innerHTML=`<b>Рынок отреагировал на уход:</b> репутация Европы — ${fmt(state.corporationEuropeReputation)}/100, перспективы — ${fmt(state.corporationEuropeProspects)}/100, конкуренция — ${fmt(state.corporationEuropeCompetition)}/100. Эффективность следующей кампании: ${Math.round(campaignFactor()*100)}%.`;
-  }
-
   function patchSuccessResult(){
     const data=pendingSuccessResult;if(!data)return;
     const result=document.querySelector('#corporation-screen .corp-result');if(!result)return;
@@ -99,19 +91,15 @@ export function bindCorporationEuropeMarket(state){
     pendingSuccessResult=null;
   }
 
-  document.addEventListener('click',event=>{
-    if(state.stage!=='corporation')return;
-    const abort=event.target.closest?.('#corp-abort-confirm');
-    if(abort&&!abort.dataset.euMarketApplied){abort.dataset.euMarketApplied='1';applyOutcome('abort');queueMicrotask(addAbortNote);}
-  },true);
-
   state.addEventListener('change',()=>{
     ensureDefaults();
     const rawShare=Number(state.corporationEuropeShare||0);
     if(state.stage==='corporation'&&!applyingOutcome&&rawShare>lastShare+.01){
+      const campaignOutcome=['major','success','partial'].includes(state.corporationEuropePendingCampaignOutcome)?state.corporationEuropePendingCampaignOutcome:'success';
+      state.corporationEuropePendingCampaignOutcome=null;
       pendingSuccessResult=adjustSuccessfulCampaign(rawShare);
       lastShare=Number(state.corporationEuropeShare||0);
-      applyOutcome('success');
+      applyOutcome(campaignOutcome);
       queueMicrotask(patchSuccessResult);
     }else if(!applyingOutcome)lastShare=rawShare;
   });
