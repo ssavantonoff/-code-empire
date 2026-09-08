@@ -73,7 +73,7 @@ export function bindCorporationUI(state){
     enterCorporationView();screen.innerHTML=worldMarkup();
     screen.querySelectorAll('[data-corp-region]').forEach(button=>button.addEventListener('click',()=>openRegion(button.dataset.corpRegion)));
     panelMode=open;window.dispatchEvent(new CustomEvent('corporation-world-rendered'));
-    if(open)openRegion(open);updateHud();
+    if(open)requestAnimationFrame(()=>openRegion(open));updateHud();
   }
 
   function side(){return screen.querySelector('#corp-side');}
@@ -95,7 +95,7 @@ export function bindCorporationUI(state){
 
   function openNorthAmerica(){
     panelMode='north-america';const host=side();if(!host)return;host.classList.remove('hidden');
-    host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Следующий международный рынок</div><h2>🌎 Северная Америка</h2><small>Регион открыт</small></div><button class="corp-close">✕</button></div><div class="corp-region-hero"><strong>Code Empire готова к расширению</strong><p>Все требования Европы выполнены. Европа остаётся активной: к её кампаниям и улучшениям можно возвращаться параллельно с развитием нового региона.</p></div><div class="corp-info-grid"><div class="corp-info"><small>Доля Европы</small><b class="good">${Number(state.corporationEuropeShare||0).toFixed(1)}%</b></div><div class="corp-info"><small>Репутация Европы</small><b class="good">${fmt(state.corporationEuropeReputation)}/100</b></div><div class="corp-info"><small>Куплено улучшений</small><b class="good">${state.corporationEuropeDevelopmentTotal} из 9 уровней</b></div><div class="corp-info"><small>Статус</small><b>Доступна</b></div></div><p class="corp-note">Механика кампаний Северной Америки станет следующим этапом разработки. Сейчас открытие региона уже честно зависит от прогресса Европы.</p>`;
+    host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Следующий международный рынок</div><h2>🌎 Северная Америка</h2><small>Регион открыт</small></div><button class="corp-close">✕</button></div><div class="corp-region-hero"><strong>Code Empire готова к расширению</strong><p>Все требования Европы выполнены. Европа остаётся активной: к её кампаниям и улучшениям можно возвращаться параллельно с развитием нового региона.</p></div><div class="corp-info-grid"><div class="corp-info"><small>Доля Европы</small><b class="good">${Number(state.corporationEuropeShare||0).toFixed(1)}%</b></div><div class="corp-info"><small>Репутация Европы</small><b class="good">${fmt(state.corporationEuropeReputation)}/100</b></div><div class="corp-info"><small>Статус</small><b>Доступна</b></div></div><p class="corp-note">Механика кампаний Северной Америки станет следующим этапом разработки. Сейчас открытие региона уже честно зависит от прогресса Европы.</p>`;
     bindClose();notifyRegionOpened('north-america');
   }
 
@@ -133,7 +133,9 @@ export function bindCorporationUI(state){
 
   window.addEventListener('corporation-request-region',event=>{
     if(state.stage!=='corporation'||!['home','europe','north-america'].includes(event.detail)||event.detail==='north-america'&&!state.corporationNorthAmericaUnlocked)return;
-    if(screen.querySelector('.corp-world'))openRegion(event.detail);else renderWorld(event.detail);
+    if(screen.querySelector('.corp-world')){openRegion(event.detail);return;}
+    renderWorld(event.detail);
+    setTimeout(()=>{const host=side();if(!host||host.classList.contains('hidden')||!host.querySelector('.corp-side-head'))openRegion(event.detail);},300);
   });
   window.addEventListener('corporation-dev-open-world',()=>{if(state.stage==='corporation'){introSeen=true;renderWorld(null);}});
   window.addEventListener('corporation-dev-campaign-event',()=>{if(!campaign||campaign.activeEvent||campaign.nextCheckpoint>=campaign.checkpoints.length)return;const index=campaign.nextCheckpoint;campaign.activeEvent=pickEvent(index);campaign.nextCheckpoint++;showCampaignEvent();});
