@@ -192,7 +192,8 @@ export class GameState extends EventTarget {
   }
 
   upgradeCorporationEurope(branch, price) {
-    if (this.stage !== 'corporation' || this.corporationEuropeShare <= 0 || !this.corporationEuropeDevelopment || !(branch in this.corporationEuropeDevelopment) || this.corporationEuropeDevelopment[branch] >= 3 || !this.spendMoney(price)) return false;
+    if (this.stage !== 'corporation' || this.corporationEuropeShare <= 0 || !this.corporationEuropeDevelopment || !(branch in this.corporationEuropeDevelopment) || this.corporationEuropeDevelopment[branch] >= 3 || this.money < price) return false;
+    this.money -= price;
     this.corporationEuropeDevelopment[branch] += 1;
     this.emitChange();
     return true;
