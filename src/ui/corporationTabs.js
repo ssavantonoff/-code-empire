@@ -41,7 +41,7 @@ export function bindCorporationTabs(state){
       if(badge){badge.textContent=unlocked?'ДОСТУПЕН':'🔒 ЗАКРЫТО';badge.classList.toggle('locked',!unlocked);}
       const text=northAmericaCard.querySelector('p');if(text)text.textContent=unlocked?'Требования Европы выполнены. Кампании региона — следующий этап разработки.':`Нужно: доля Европы 30%, репутация 50 и три уровня развития (${state.corporationEuropeDevelopmentTotal}/3).`;
     }
-    host.querySelectorAll('[data-corp-market]').forEach(button=>button.addEventListener('click',()=>renderMarket(button.dataset.corpMarket)));
+    host.querySelectorAll('[data-corp-market]').forEach(button=>button.addEventListener('click',()=>{const region=button.dataset.corpMarket;if(region==='home')window.dispatchEvent(new CustomEvent('corporation-request-region',{detail:'home'}));else renderMarket(region);}));
   }
 
   function developmentRows(){
