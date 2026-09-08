@@ -61,6 +61,12 @@ window.addEventListener('stage-change', event => {
   gameState.corporationEuropeCompetition = 70;
   gameState.corporationEuropeSetback = 0;
   gameState.corporationEuropeLastOutcome = 'none';
+  gameState.corporationEuropeCampaignsWon = 0;
+  gameState.corporationEuropeLastCampaignStrategy = 'none';
+  gameState.corporationEuropeNexoraShare = 45;
+  gameState.corporationEuropeVeltrixShare = 30;
+  gameState.corporationEuropeOtherShare = 25;
+  gameState.corporationEuropeLastShareLosses = { nexora: 0, veltrix: 0, other: 0 };
   gameState.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
   gameState.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
 });

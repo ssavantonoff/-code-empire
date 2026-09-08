@@ -1,6 +1,6 @@
 const BRANCHES={
-  product:{icon:'📦',name:'Товар',desc:'Улучшает предложение Code Empire на европейском рынке.',effect:'+8% к подготовке кампаний за уровень',prices:[2_000_000,5_000_000,9_000_000]},
-  promotion:{icon:'📣',name:'Продвижение',desc:'Помогает быстрее привлекать покупателей и наращивать долю.',effect:'+6% к силе продвижения за уровень',prices:[1_800_000,4_500_000,8_000_000]},
+  product:{icon:'📦',name:'Товар',desc:'Улучшает предложение Code Empire на европейском рынке.',effect:'+8% к базовому результату кампании за уровень',prices:[2_000_000,5_000_000,9_000_000]},
+  promotion:{icon:'📣',name:'Продвижение',desc:'Помогает быстрее привлекать покупателей и наращивать долю.',effect:'+6% к положительным решениям за уровень',prices:[1_800_000,4_500_000,8_000_000]},
   presence:{icon:'🏪',name:'Присутствие',desc:'Расширяет продажи, партнёров и местную инфраструктуру.',effect:'+12% к доходу Европы за уровень',prices:[2_500_000,6_000_000,10_000_000]}
 };
 
@@ -37,7 +37,7 @@ export function bindCorporationEuropeDevelopment(state){
   }
 
   function getStartButton(){return document.getElementById('corp-start-europe');}
-  function updateMarker(){const card=document.querySelector('#corporation-screen .corp-marker.europe .corp-marker-card');if(!card)return;const title=card.querySelector('b');if(title)title.textContent=`Европа · ${Number(state.corporationEuropeShare||0).toFixed(1)}%`;}
+  function updateMarker(){const card=document.querySelector('#corporation-screen .corp-marker.europe .corp-marker-card');if(!card)return;const title=card.querySelector('b'),details=card.querySelector('small');if(title)title.textContent=`Европа · ${Number(state.corporationEuropeShare||0).toFixed(1)}%`;if(details)details.textContent=`${state.corporationEuropeStatus} · ${Math.round(Number(state.corporationEuropeReputation||0))}/100 ⭐`;}
 
   function render(){
     if(state.stage!=='corporation')return;

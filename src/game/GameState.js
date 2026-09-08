@@ -46,6 +46,12 @@ export class GameState extends EventTarget {
     this.corporationEuropeCompetition = 70;
     this.corporationEuropeSetback = 0;
     this.corporationEuropeLastOutcome = 'none';
+    this.corporationEuropeCampaignsWon = 0;
+    this.corporationEuropeLastCampaignStrategy = 'none';
+    this.corporationEuropeNexoraShare = 45;
+    this.corporationEuropeVeltrixShare = 30;
+    this.corporationEuropeOtherShare = 25;
+    this.corporationEuropeLastShareLosses = { nexora: 0, veltrix: 0, other: 0 };
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   }
@@ -163,6 +169,22 @@ export class GameState extends EventTarget {
     if (this.corporationEuropeCompetition >= 45) return 'Средняя';
     return 'Низкая';
   }
+  get corporationEuropeStatus() {
+    const share = Number(this.corporationEuropeShare || 0);
+    if (share >= 60) return 'Доминирующая компания';
+    if (share >= 50) return 'Лидер рынка';
+    if (share >= 30) return 'Крупный конкурент';
+    if (share >= 15) return 'Заметный игрок';
+    return 'Присутствие';
+  }
+  get corporationEuropeDevelopmentTotal() {
+    return Object.values(this.corporationEuropeDevelopment || {}).reduce((sum, level) => sum + Number(level || 0), 0);
+  }
+  get corporationNorthAmericaUnlocked() {
+    return Number(this.corporationEuropeShare || 0) >= 30
+      && Number(this.corporationEuropeReputation || 0) >= 50
+      && this.corporationEuropeDevelopmentTotal >= 3;
+  }
 
   applyCorporationEuropeOutcome(outcome) {
     if (outcome !== 'success' && outcome !== 'abort') return false;
@@ -249,6 +271,12 @@ export class GameState extends EventTarget {
     this.corporationEuropeCompetition = 70;
     this.corporationEuropeSetback = 0;
     this.corporationEuropeLastOutcome = 'none';
+    this.corporationEuropeCampaignsWon = 0;
+    this.corporationEuropeLastCampaignStrategy = 'none';
+    this.corporationEuropeNexoraShare = 45;
+    this.corporationEuropeVeltrixShare = 30;
+    this.corporationEuropeOtherShare = 25;
+    this.corporationEuropeLastShareLosses = { nexora: 0, veltrix: 0, other: 0 };
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   }
