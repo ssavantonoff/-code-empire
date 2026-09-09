@@ -23,6 +23,7 @@ import { bindCorporationEuropeMarket } from './ui/corporationEuropeMarket.js';
 import { bindCorporationMapActivities } from './ui/corporationMapActivities.js';
 import { bindCorporationMapZoom } from './ui/corporationMapZoom.js';
 import { bindCorporationActivityPolish } from './ui/corporationActivityPolish.js';
+import { bindCorporateProjectsUI } from './ui/corporateProjectsUI.js';
 
 const gameState = new GameState();
 bindUI(gameState);
@@ -46,6 +47,7 @@ bindCorporationEuropeDevelopment(gameState);
 bindCorporationMapActivities(gameState);
 bindCorporationMapZoom(gameState);
 bindCorporationActivityPolish(gameState);
+bindCorporateProjectsUI(gameState);
 
 window.addEventListener('stage-change', event => {
   if (event.detail !== 'freelancer') return;
@@ -67,6 +69,9 @@ window.addEventListener('stage-change', event => {
   gameState.corporationEuropeLastShareLosses = { nexora: 0, veltrix: 0, other: 0 };
   gameState.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
   gameState.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
+  gameState.corporateProject = null;
+  gameState.corporationProducts = {};
+  gameState.clearCorporationProgressSave();
 });
 
 const config = {

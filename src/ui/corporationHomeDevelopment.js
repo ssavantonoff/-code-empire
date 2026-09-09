@@ -52,6 +52,7 @@ export function bindCorporationHomeDevelopment(state){
       renderHome();
       updateMarker();
     }));
+    window.dispatchEvent(new CustomEvent('corporation-home-rendered'));
   }
 
   function refreshHomeAvailability(){

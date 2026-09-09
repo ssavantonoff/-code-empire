@@ -1,3 +1,21 @@
+import {
+  CORPORATE_PROJECT_CONFIG,
+  assignEmployeeToTask,
+  cancellationPenalty,
+  chooseProjectStrategy,
+  confirmPhaseAssignment,
+  createCodeCloudProject,
+  releaseCodeCloud,
+  releaseEmployeeFromTask,
+  resolveMajorEvent,
+  restoreCorporateProject,
+  serializeCorporateProject,
+  setEmployeeRole,
+  tickCorporateProject
+} from './corporateProjectRules.js';
+
+const CORPORATION_SAVE_KEY = 'code-empire-corporation-v1';
+
 export class GameState extends EventTarget {
   constructor() {
     super();
@@ -52,6 +70,9 @@ export class GameState extends EventTarget {
     this.corporationEuropeLastShareLosses = { nexora: 0, veltrix: 0, other: 0 };
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
+    this.corporateProject = null;
+    this.corporationProducts = {};
+    this.restoreCorporationProgress();
   }
 
   createEmptyCompanyBusinesses() {
@@ -231,7 +252,10 @@ export class GameState extends EventTarget {
   get corporationEuropeCurrentIncomePerSecond() {
     return Math.round(this.corporationEuropeIncomePerSecond * this.corporationEuropePresenceMultiplier * this.corporationForeignIncomeMultiplier);
   }
-  get corporationIncomePerSecond() { return this.corporationHomeIncomePerSecond + this.corporationEuropeCurrentIncomePerSecond; }
+  get corporationProductIncomePerSecond() {
+    return Object.values(this.corporationProducts || {}).reduce((sum, product) => sum + Number(product?.incomePerSecond || 0), 0);
+  }
+  get corporationIncomePerSecond() { return this.corporationHomeIncomePerSecond + this.corporationEuropeCurrentIncomePerSecond + this.corporationProductIncomePerSecond; }
   get corporationEuropeProspectsLabel() {
     if (this.corporationEuropeProspects >= 75) return 'Высокие';
     if (this.corporationEuropeProspects >= 50) return 'Средние';
@@ -309,6 +333,148 @@ export class GameState extends EventTarget {
     return true;
   }
 
+  startCorporateProject(rng = Math.random) {
+    if (this.stage !== 'corporation' || this.corporationProducts?.codeCloud || this.corporateProject && this.corporateProject.status !== 'cancelled' || this.money < CORPORATE_PROJECT_CONFIG.investment) return false;
+    this.money -= CORPORATE_PROJECT_CONFIG.investment;
+    this.corporateProject = createCodeCloudProject(rng);
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  chooseCorporateProjectStrategy(strategy) {
+    if (!chooseProjectStrategy(this.corporateProject, strategy)) return false;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  assignCorporateEmployeeRole(employeeId, role) {
+    if (!setEmployeeRole(this.corporateProject, employeeId, role)) return false;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  confirmCorporateProjectDistribution(rng = Math.random) {
+    if (!confirmPhaseAssignment(this.corporateProject, rng)) return false;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  assignCorporateEmployeeToTask(employeeId, kind, id) {
+    if (!assignEmployeeToTask(this.corporateProject, employeeId, kind, id)) return false;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  releaseCorporateEmployee(employeeId) {
+    if (!releaseEmployeeFromTask(this.corporateProject, employeeId)) return false;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  resolveCorporateMajorEvent(choiceId, rng = Math.random) {
+    if (!resolveMajorEvent(this.corporateProject, choiceId, rng)) return false;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  tickCorporateProject(seconds, rng = Math.random) {
+    return tickCorporateProject(this.corporateProject, seconds, rng);
+  }
+
+  releaseCorporateProject(rng = Math.random) {
+    if (this.corporationProducts?.codeCloud) return null;
+    const product = releaseCodeCloud(this.corporateProject, rng);
+    if (!product) return null;
+    this.corporationProducts.codeCloud = product;
+    this.changeReputation(product.reputationChange, false);
+    this.saveCorporationProgress();
+    this.emitChange();
+    return product;
+  }
+
+  cancelCorporateProject() {
+    const project = this.corporateProject;
+    if (!project || project.releaseApplied || project.status === 'released') return false;
+    this.changeReputation(cancellationPenalty(project.phase), false);
+    this.corporateProject = null;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  corporationSaveSnapshot() {
+    return {
+      version: 1,
+      stage: 'corporation',
+      money: this.money,
+      reputation: this.reputation,
+      companyCorporationCreated: this.companyCorporationCreated,
+      corporationBaseIncomePerSecond: this.corporationBaseIncomePerSecond,
+      corporationEuropeShare: this.corporationEuropeShare,
+      corporationEuropeIncomePerSecond: this.corporationEuropeIncomePerSecond,
+      corporationEuropeProspects: this.corporationEuropeProspects,
+      corporationEuropeCompetition: this.corporationEuropeCompetition,
+      corporationEuropeSetback: this.corporationEuropeSetback,
+      corporationEuropeLastOutcome: this.corporationEuropeLastOutcome,
+      corporationEuropeCampaignsWon: this.corporationEuropeCampaignsWon,
+      corporationEuropeLastCampaignStrategy: this.corporationEuropeLastCampaignStrategy,
+      corporationEuropeNexoraShare: this.corporationEuropeNexoraShare,
+      corporationEuropeVeltrixShare: this.corporationEuropeVeltrixShare,
+      corporationEuropeOtherShare: this.corporationEuropeOtherShare,
+      corporationEuropeLastShareLosses: this.corporationEuropeLastShareLosses,
+      corporationHomeDevelopment: this.corporationHomeDevelopment,
+      corporationEuropeDevelopment: this.corporationEuropeDevelopment,
+      corporateProject: serializeCorporateProject(this.corporateProject),
+      corporationProducts: this.corporationProducts,
+      savedAt: Date.now()
+    };
+  }
+
+  saveCorporationProgress() {
+    if (typeof localStorage === 'undefined') return false;
+    try {
+      if (!this.corporateProject && !Object.keys(this.corporationProducts || {}).length) localStorage.removeItem(CORPORATION_SAVE_KEY);
+      else localStorage.setItem(CORPORATION_SAVE_KEY, JSON.stringify(this.corporationSaveSnapshot()));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  restoreCorporationProgress() {
+    if (typeof localStorage === 'undefined') return false;
+    try {
+      const raw = JSON.parse(localStorage.getItem(CORPORATION_SAVE_KEY) || 'null');
+      if (!raw || raw.version !== 1 || !raw.corporateProject && !raw.corporationProducts?.codeCloud) return false;
+      const numeric = ['money', 'reputation', 'corporationBaseIncomePerSecond', 'corporationEuropeShare', 'corporationEuropeIncomePerSecond', 'corporationEuropeProspects', 'corporationEuropeCompetition', 'corporationEuropeSetback', 'corporationEuropeCampaignsWon', 'corporationEuropeNexoraShare', 'corporationEuropeVeltrixShare', 'corporationEuropeOtherShare'];
+      numeric.forEach(key => { if (Number.isFinite(Number(raw[key]))) this[key] = Number(raw[key]); });
+      this.stage = 'corporation';
+      this.companyCorporationCreated = true;
+      this.corporationEuropeLastOutcome = raw.corporationEuropeLastOutcome || this.corporationEuropeLastOutcome;
+      this.corporationEuropeLastCampaignStrategy = raw.corporationEuropeLastCampaignStrategy || this.corporationEuropeLastCampaignStrategy;
+      this.corporationEuropeLastShareLosses = { ...this.corporationEuropeLastShareLosses, ...(raw.corporationEuropeLastShareLosses || {}) };
+      this.corporationHomeDevelopment = { ...this.corporationHomeDevelopment, ...(raw.corporationHomeDevelopment || {}) };
+      this.corporationEuropeDevelopment = { ...this.corporationEuropeDevelopment, ...(raw.corporationEuropeDevelopment || {}) };
+      this.corporateProject = restoreCorporateProject(raw.corporateProject);
+      this.corporationProducts = raw.corporationProducts && typeof raw.corporationProducts === 'object' ? raw.corporationProducts : {};
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  clearCorporationProgressSave() {
+    if (typeof localStorage === 'undefined') return;
+    try { localStorage.removeItem(CORPORATION_SAVE_KEY); } catch { /* storage may be unavailable */ }
+  }
+
   activateCompanyTaskExpenseReduction(reduction, durationMs) {
     if (this.stage !== 'company') return;
     if (Date.now() >= this.companyTaskExpenseReductionUntil) this.companyTaskExpenseReduction = 0;
@@ -365,6 +531,9 @@ export class GameState extends EventTarget {
     this.corporationEuropeLastShareLosses = { nexora: 0, veltrix: 0, other: 0 };
     this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
+    this.corporateProject = null;
+    this.corporationProducts = {};
+    this.clearCorporationProgressSave();
   }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
@@ -375,5 +544,8 @@ export class GameState extends EventTarget {
     if (this.stage === 'studio') return this.totalStudioIncomePerSecond;
     return this.automation ? 50 : 0;
   }
-  emitChange() { this.dispatchEvent(new CustomEvent('change', { detail: this })); }
+  emitChange() {
+    if (this.stage === 'corporation' && (this.corporateProject || this.corporationProducts?.codeCloud)) this.saveCorporationProgress();
+    this.dispatchEvent(new CustomEvent('change', { detail: this }));
+  }
 }
