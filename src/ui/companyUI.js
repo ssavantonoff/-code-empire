@@ -20,10 +20,10 @@ const CLICK_UPGRADES = [
 ];
 
 const COMPANY_PROJECTS = [
-  { id: 'enterprise-platform', icon: '🏙️', name: 'Enterprise-платформа', duration: 120_000, reward: 750_000, rep: 120, requirements: { engineering: 1, sales: 1 } },
-  { id: 'digital-transformation', icon: '🔄', name: 'Цифровая трансформация бизнеса', duration: 150_000, reward: 1_100_000, rep: 170, requirements: { engineering: 2, sales: 2 } },
-  { id: 'critical-infrastructure', icon: '🛰️', name: 'Критическая облачная инфраструктура', duration: 180_000, reward: 1_500_000, rep: 220, requirements: { engineering: 3, operations: 3 } },
-  { id: 'national-rollout', icon: '🌐', name: 'Национальный запуск платформы', duration: 210_000, reward: 2_200_000, rep: 300, requirements: { engineering: 4, sales: 3, operations: 3 } }
+  { id: 'enterprise-platform', icon: '🏙️', name: 'Enterprise-платформа', duration: 120_000, reward: 750_000, rep: 2, requirements: { engineering: 1, sales: 1 } },
+  { id: 'digital-transformation', icon: '🔄', name: 'Цифровая трансформация бизнеса', duration: 150_000, reward: 1_100_000, rep: 3, requirements: { engineering: 2, sales: 2 } },
+  { id: 'critical-infrastructure', icon: '🛰️', name: 'Критическая облачная инфраструктура', duration: 180_000, reward: 1_500_000, rep: 4, requirements: { engineering: 3, operations: 3 } },
+  { id: 'national-rollout', icon: '🌐', name: 'Национальный запуск платформы', duration: 210_000, reward: 2_200_000, rep: 5, requirements: { engineering: 4, sales: 3, operations: 3 } }
 ];
 
 export function bindCompanyUI(state) {
@@ -88,7 +88,7 @@ export function bindCompanyUI(state) {
     ];
   }
 
-  const startupRequirementsReady = () => state.productLevel >= 4 && state.productUsers >= 3000 && state.productIncomePerSecond >= 2000 && state.serverCapacity >= 5000;
+  const startupRequirementsReady = () => state.canOpenCompany;
 
   function renderCompanyHud() {
     if (state.stage !== 'company') return;
@@ -104,7 +104,8 @@ export function bindCompanyUI(state) {
     const ready = startupRequirementsReady();
     const note = document.createElement('p');
     note.className = 'panel-note';
-    note.innerHTML = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : 'Для перехода нужны: CodeFlow v4 · 3 000 пользователей · 2 000 ₽/сек с продукта · серверы на 5 000 мест.';
+    note.id = 'company-transition-note';
+    note.innerHTML = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v4 · 3 000 пользователей · 2 000 ₽/сек с продукта · серверы на 5 000 мест · репутация ${state.reputation}% / 70%.`;
     const wrapper = document.createElement('div');
     wrapper.id = 'open-company-card';
     wrapper.innerHTML = card(`<div class="item-main"><div class="item-icon">🏙️</div><div><strong>Открыть IT-компанию</strong><small>Новый офис, отделы и полноценная экономика бизнеса.</small></div></div><div class="item-actions"><b>${fmt(COMPANY_PRICE)} ₽</b><button id="open-company" ${(!ready || state.money < COMPANY_PRICE) ? 'disabled' : ''}>Открыть</button></div>`);
@@ -115,8 +116,11 @@ export function bindCompanyUI(state) {
   function refreshCompanyTransitionButton() {
     if (state.stage !== 'startup') return;
     injectCompanyTransition();
+    const ready = startupRequirementsReady();
     const button = $('#open-company');
-    if (button) button.disabled = !startupRequirementsReady() || state.money < COMPANY_PRICE;
+    if (button) button.disabled = !ready || state.money < COMPANY_PRICE;
+    const note = $('#company-transition-note');
+    if (note) note.innerHTML = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v4 · 3 000 пользователей · 2 000 ₽/сек с продукта · серверы на 5 000 мест · репутация ${state.reputation}% / 70%.`;
   }
 
   function openCompany() {
@@ -179,7 +183,7 @@ export function bindCompanyUI(state) {
     }
     panelContent.innerHTML = `<div class="goal-hero"><span>💼</span><div><small>Основной активный заработок</small><h3>Крупные корпоративные проекты</h3></div></div><p class="panel-note">Новые контракты открываются конкретными уровнями отделов, поэтому развитие компании напрямую меняет доступную работу.</p><div class="card-list">${COMPANY_PROJECTS.map(project => {
       const unlocked = projectUnlocked(project), requirement = projectRequirement(project), reward = Math.round(project.reward * state.rewardMultiplier * state.companyContractRewardMultiplier);
-      return card(`<div class="item-main"><div class="item-icon">${project.icon}</div><div><strong>${project.name}</strong><small>${Math.round(project.duration / 1000 / state.companyContractSpeedMultiplier)} сек · +${project.rep} ⭐${requirement ? ` · нужно ${requirement}` : ''}</small></div></div><div class="item-actions"><b>${fmt(reward)} ₽</b><button data-company-project="${project.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? 'Взять' : '🔒'}</button></div>`);
+      return card(`<div class="item-main"><div class="item-icon">${project.icon}</div><div><strong>${project.name}</strong><small>${Math.round(project.duration / 1000 / state.companyContractSpeedMultiplier)} сек · +${project.rep}% репутации${requirement ? ` · нужно ${requirement}` : ''}</small></div></div><div class="item-actions"><b>${fmt(reward)} ₽</b><button data-company-project="${project.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? 'Взять' : '🔒'}</button></div>`);
     }).join('')}</div>`;
     panelContent.querySelectorAll('[data-company-project]').forEach(button => button.onclick = () => {
       const project = COMPANY_PROJECTS.find(item => item.id === button.dataset.companyProject);
@@ -216,7 +220,7 @@ export function bindCompanyUI(state) {
   function refreshActiveProjectMeta() {
     if (!companyRunning || !activeProject) return;
     const expectedReward = Math.round(activeProject.reward * state.rewardMultiplier * currentTaskRewardMultiplier());
-    projectMeta.textContent = `${fmt(expectedReward)} ₽ · +${activeProject.rep} ⭐ · корпоративный контракт${taskSalesBonus > 0 ? ` · бонус продаж +${Math.round(taskSalesBonus * 100)}%` : ''}`;
+    projectMeta.textContent = `${fmt(expectedReward)} ₽ · +${activeProject.rep}% репутации · корпоративный контракт${taskSalesBonus > 0 ? ` · бонус продаж +${Math.round(taskSalesBonus * 100)}%` : ''}`;
   }
 
   function beginCompanyProject(project) {
@@ -248,7 +252,7 @@ export function bindCompanyUI(state) {
       taskSalesBonus = 0;
       projectPercent.textContent = '100%';
       projectName.textContent = `✅ ${project.name}`;
-      projectMeta.textContent = `+${fmt(finalReward)} ₽ · +${project.rep} ⭐`;
+      projectMeta.textContent = `+${fmt(finalReward)} ₽ · +${project.rep}% репутации`;
       window.dispatchEvent(new CustomEvent('project-complete'));
       renderCompanyHud();
       setTimeout(() => projectCard.classList.add('hidden'), 1100);
@@ -273,7 +277,7 @@ export function bindCompanyUI(state) {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (action === 'money') state.addMoney(100_000);
-    else { state.reputation += 100; state.emitChange(); }
+    else state.changeReputation(10);
     if (!panel.classList.contains('hidden') && activeCompanyTab !== 'office') renderCompanyPanel(activeCompanyTab);
   }, true);
 

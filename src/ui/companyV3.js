@@ -46,7 +46,7 @@ export function bindCompanyV3(state) {
   document.addEventListener('click',event=>{
     if(state.stage!=='company')return;
     const devAction=event.target?.dataset?.dev;
-    if(eventWindowOpen()&&(devAction==='money'||devAction==='rep')){event.preventDefault();event.stopImmediatePropagation();if(devAction==='money')state.addMoney(100_000);else{state.reputation+=100;state.emitChange();}return;}
+    if(eventWindowOpen()&&(devAction==='money'||devAction==='rep')){event.preventDefault();event.stopImmediatePropagation();if(devAction==='money')state.addMoney(100_000);else state.changeReputation(10);return;}
     const taskAnswer=event.target.closest?.('[data-task-answer]');
     if(taskAnswer&&panel.dataset.companyTaskActive==='true'&&taskAnswer.dataset.companyCounted!=='true'){taskAnswer.dataset.companyCounted='true';state.companyCompletedTasks+=1;state.emitChange();}
     if(event.target.closest?.('#business-submit'))applySpecialScoringBoostForCurrentClick();

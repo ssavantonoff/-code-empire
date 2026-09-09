@@ -25,10 +25,11 @@ export function bindCompanyBusinessMilestone(state) {
     {ok:progress.stages>=12,text:`Центр развития 12/12 (${Math.min(progress.stages,12)}/12)`},
     {ok:state.companyNetIncomePerSecond>=FINAL_PROFIT_TARGET,text:`Чистая прибыль 20 000 ₽/сек (+${fmt(state.companyNetIncomePerSecond)})`},
     {ok:lv5===3&&special===3,text:`Компания полностью развита · отделы Lv.5 ${lv5}/3 · специализации ${special}/3`},
-    {ok:state.companyCompletedTasks>=FINAL_TASK_TARGET,text:`Выполнить 30 задач (${Math.min(state.companyCompletedTasks,FINAL_TASK_TARGET)}/${FINAL_TASK_TARGET})`}
+    {ok:state.companyCompletedTasks>=FINAL_TASK_TARGET,text:`Выполнить 30 задач (${Math.min(state.companyCompletedTasks,FINAL_TASK_TARGET)}/${FINAL_TASK_TARGET})`},
+    {ok:state.reputation>=75,text:`Репутация ${state.reputation}% / 75%`}
   ];};
   const activeGoals=()=>state.companyBusinessCenterUnlocked?afterUnlockGoals():beforeUnlockGoals();
-  const finalGoalsReady=()=>state.companyBusinessCenterUnlocked&&afterUnlockGoals().every(g=>g.ok);
+  const finalGoalsReady=()=>state.canCreateCorporation;
 
   function corporationMarkup(){
     if(!state.companyBusinessCenterUnlocked||!finalGoalsReady())return'';
@@ -36,13 +37,7 @@ export function bindCompanyBusinessMilestone(state) {
   }
   function bindCorporationButton(){content.querySelector('#create-corporation')?.addEventListener('click',()=>{
     if(!finalGoalsReady()||state.companyCorporationCreated||state.money<CORPORATION_PRICE)return;
-    const foundationIncome=state.companyNetIncomePerSecond;
-    if(!state.spendMoney(CORPORATION_PRICE))return;
-    state.companyCorporationCreated=true;
-    state.corporationBaseIncomePerSecond=foundationIncome;
-    state.money+=CORPORATION_STARTING_CAPITAL;
-    state.stage='corporation';
-    state.emitChange();
+    if(!state.createCorporation(CORPORATION_PRICE,CORPORATION_STARTING_CAPITAL))return;
     panel.classList.add('hidden');
     window.dispatchEvent(new CustomEvent('stage-change',{detail:'corporation'}));
   },{once:true});}

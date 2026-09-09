@@ -38,7 +38,6 @@ export const EUROPE_CAMPAIGN_OBJECTIVES = {
     description: 'Максимальный рост рынка, но повышенный риск.',
     shareMultiplier: 1.15,
     incomeMultiplier: .95,
-    reputationBonus: 0,
     chanceModifier: -8
   },
   profit: {
@@ -47,16 +46,14 @@ export const EUROPE_CAMPAIGN_OBJECTIVES = {
     description: 'Меньше новой доли, зато выше доход региона.',
     shareMultiplier: .72,
     incomeMultiplier: 1.2,
-    reputationBonus: 2,
     chanceModifier: 2
   },
   reputation: {
     icon: '⭐',
     name: 'Укрепление бренда',
-    description: 'Умеренный рост и дополнительная репутация.',
+    description: 'Умеренный рост и более надёжный результат.',
     shareMultiplier: .82,
     incomeMultiplier: 1,
-    reputationBonus: 8,
     chanceModifier: 6
   }
 };
@@ -99,8 +96,7 @@ export function getEuropeCampaignForecast({
     chanceMax: clamp(chance + 7, 5, 95),
     risk,
     potentialGain,
-    incomeMultiplier: strategy.incomeMultiplier * objective.incomeMultiplier,
-    reputationBonus: objective.reputationBonus
+    incomeMultiplier: strategy.incomeMultiplier * objective.incomeMultiplier
   };
 }
 

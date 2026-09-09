@@ -18,7 +18,6 @@ export function bindCorporationEuropeMarket(state){
   document.head.appendChild(style);
 
   function ensureDefaults(){
-    if(!Number.isFinite(state.corporationEuropeReputation))state.corporationEuropeReputation=20;
     if(!Number.isFinite(state.corporationEuropeProspects))state.corporationEuropeProspects=80;
     if(!Number.isFinite(state.corporationEuropeCompetition))state.corporationEuropeCompetition=70;
     if(!Number.isFinite(state.corporationEuropeSetback))state.corporationEuropeSetback=0;
@@ -111,7 +110,6 @@ export function bindCorporationEuropeMarket(state){
     state.corporationEuropeIncomePerSecond=9*1400;
     adjustSuccessfulCampaign(9);
     lastShare=Number(state.corporationEuropeShare||0);
-    state.corporationInternationalReputation=Number(state.corporationInternationalReputation||0)+10;
     applyOutcome('success');
     queueMicrotask(()=>window.dispatchEvent(new CustomEvent('corporation-request-region',{detail:'europe'})));
   });
@@ -124,7 +122,7 @@ export function bindCorporationEuropeMarket(state){
     state.corporationEuropeOtherShare=19;
     state.corporationEuropeIncomePerSecond=42_000;
     state.corporationEuropeCampaignsWon=Math.max(3,Number(state.corporationEuropeCampaignsWon||0));
-    state.corporationEuropeReputation=Math.max(50,Number(state.corporationEuropeReputation||0));
+    state.setReputation(Math.max(50,Number(state.reputation||0)),false);
     state.corporationEuropeProspects=Math.max(90,Number(state.corporationEuropeProspects||0));
     state.corporationEuropeCompetition=Math.min(60,Number(state.corporationEuropeCompetition||70));
     state.corporationEuropeDevelopment={product:Math.max(1,Number(state.corporationEuropeDevelopment?.product||0)),promotion:Math.max(1,Number(state.corporationEuropeDevelopment?.promotion||0)),presence:Math.max(1,Number(state.corporationEuropeDevelopment?.presence||0))};

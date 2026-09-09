@@ -20,10 +20,10 @@ export function bindCompanyDev(state){
   }
   function openCompanyFromDev(){
     if(state.stage==='company'||state.stage==='corporation')return;
-    if(state.stage==='freelancer')state.openStudio();
-    if(state.stage==='studio'){state.money+=STARTUP_PRICE;state.fundStartup(STARTUP_PRICE);}
+    if(state.stage==='freelancer')state.openStudio(0,true);
+    if(state.stage==='studio'){state.money+=STARTUP_PRICE;state.fundStartup(STARTUP_PRICE,true);}
     if(state.stage!=='startup')return;
-    state.productLevel=Math.max(state.productLevel,4);state.productUsers=Math.max(state.productUsers,3000);state.productIncomePerSecond=Math.max(state.productIncomePerSecond,2000);state.serverCapacity=Math.max(state.serverCapacity,5000);state.money+=COMPANY_PRICE;
+    state.productLevel=Math.max(state.productLevel,4);state.productUsers=Math.max(state.productUsers,3000);state.productIncomePerSecond=Math.max(state.productIncomePerSecond,2000);state.serverCapacity=Math.max(state.serverCapacity,5000);state.setReputation(Math.max(state.reputation,70),false);state.money+=COMPANY_PRICE;
     if(!state.openCompany(COMPANY_PRICE))return;
     document.querySelector('#panel')?.classList.add('hidden');document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='office'));
     window.dispatchEvent(new CustomEvent('stage-change',{detail:'company'}));window.dispatchEvent(new CustomEvent('team-change',{detail:0}));
@@ -37,6 +37,7 @@ export function bindCompanyDev(state){
     SPECIAL.forEach(id=>state.purchases.add(id));
     state.purchases.add('company-analytics');state.purchases.add('company-service-desk');state.purchases.add('company-key-accounts');
     state.companyCompletedTasks=30;
+    state.setReputation(Math.max(state.reputation,75),false);
     state.money=Math.max(state.money,CORPORATION_PRICE);
     state.emitChange();
     window.dispatchEvent(new CustomEvent('company-business-center-unlocked'));
@@ -46,11 +47,8 @@ export function bindCompanyDev(state){
     openCompanyFromDev();
     if(state.stage!=='company')return;
     completeCompanyGoals();
-    state.companyCorporationCreated=true;
-    state.corporationBaseIncomePerSecond=state.companyNetIncomePerSecond;
     state.money=Math.max(state.money,30_000_000);
-    state.stage='corporation';
-    state.emitChange();
+    if(!state.createCorporation(0,0))return;
     document.querySelector('#panel')?.classList.add('hidden');
     window.dispatchEvent(new CustomEvent('stage-change',{detail:'corporation'}));
     queueMicrotask(()=>window.dispatchEvent(new CustomEvent('corporation-dev-open-world')));
