@@ -274,7 +274,7 @@ export function bindCorporationUI(state){
       screen.classList.add('hidden');game?.classList.remove('hidden');goalsButton?.classList.remove('hidden');
       return;
     }
-    setNavigation();enterCorporationView();updateHud();setTimeout(()=>{setNavigation();introSeen?renderWorld(null):renderIntro();},0);
+    setNavigation();introSeen?renderWorld(null):renderIntro();updateHud();
   });
   state.addEventListener('change',updateHud);
   setInterval(()=>{const now=performance.now(),dt=(now-lastPassive)/1000;lastPassive=now;if(state.stage!=='corporation')return;passiveCarry+=state.corporationIncomePerSecond*dt;const whole=Math.floor(passiveCarry);if(whole>0){passiveCarry-=whole;state.money+=whole;state.emitChange();}},250);
