@@ -264,6 +264,25 @@ test('special tasks do not carry into the next phase', () => {
   assert.equal(project.specialTask, null);
 });
 
+test('fully staffed special task completes and returns its employees', () => {
+  const project = activeProject();
+  project.phase = 2;
+  project.phaseState = 'distribution';
+  project.readiness = 25;
+  project.assignments = Object.fromEntries(project.employees.map((employee, index) => [employee.id, ROLE_PLAN[index]]));
+  confirmPhaseAssignment(project, fixed(0.5));
+  project.problemPlan[2] = [];
+  assignRequirements(project, project.specialTask, 'special');
+  const audienceBefore = project.audience;
+  const coverageBefore = project.coverage;
+  for (let index = 0; index < 9; index += 1) tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.specialTask.completed, true);
+  assert.deepEqual(project.specialTask.assigned, []);
+  assert.ok(project.audience > audienceBefore);
+  assert.ok(project.coverage > coverageBefore);
+  assert.equal(Object.values(activeRoleCounts(project)).reduce((sum, count) => sum + count, 0), 8);
+});
+
 test('systems and promotion require staff, use phase modifiers, mass promotion is stronger and values clamp', () => {
   const none = activeProject('quality', Array(8).fill('development'));
   const technical = none.technicalReadiness;
