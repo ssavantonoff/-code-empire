@@ -472,8 +472,12 @@ function tickProblems(project, dt, testingEfficiency, events) {
 
 function tickOpportunities(project, dt, rng, events) {
   for (const opportunity of [...project.opportunities]) {
-    opportunity.lifetime -= dt;
-    if (taskHasFullStaffing(project, opportunity)) opportunity.progress += dt;
+    const working = taskHasFullStaffing(project, opportunity);
+    if (working) opportunity.progress += dt;
+    else {
+      opportunity.lifetime -= dt;
+      opportunity.progress = Math.max(0, opportunity.progress - dt * 0.5);
+    }
     if (opportunity.progress >= opportunity.duration) {
       completeTask(project, opportunity, OPPORTUNITY_DEFINITIONS[opportunity.definitionId].reward);
       project.opportunities = project.opportunities.filter(item => item !== opportunity);

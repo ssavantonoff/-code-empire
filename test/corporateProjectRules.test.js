@@ -222,31 +222,70 @@ test('phase transition keeps problem severity but clears temporary assignments',
   assert.equal(project.problems.length, 1);
 });
 
-test('opportunities expire harmlessly, preserve progress, pause and carry over phases', () => {
+test('opportunity lifetime pauses while fully staffed and resumes with 50% progress decay after removal', () => {
   const project = activeProject();
   const opportunity = spawnOpportunity(project, 'technical_solution', fixed(0.5));
-  opportunity.lifetime = 1;
+  opportunity.lifetime = 10;
+  assignRequirements(project, opportunity, 'opportunity');
+  const lifetimeWhileWorking = opportunity.lifetime;
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(opportunity.lifetime, lifetimeWhileWorking);
+  assert.equal(opportunity.progress, 2);
+  assert.ok(project.opportunities.includes(opportunity));
+  const removed = opportunity.assigned[0];
+  releaseEmployeeFromTask(project, removed);
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(opportunity.lifetime, 8);
+  assert.equal(opportunity.progress, 1);
+});
+
+test('opportunity cannot expire while a complete team is actively finishing it', () => {
+  const project = activeProject();
+  const opportunity = spawnOpportunity(project, 'technical_solution', fixed(0.5));
+  opportunity.lifetime = 0.1;
+  assignRequirements(project, opportunity, 'opportunity');
+  for (let index = 0; index < 5; index += 1) tickCorporateProject(project, 2, fixed(0.5));
+  assert.ok(project.opportunities.includes(opportunity));
+  assert.equal(opportunity.lifetime, 0.1);
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.opportunities.includes(opportunity), false);
+  assert.equal(project.stats.completedOpportunities, 1);
+  assert.equal(project.stats.expiredOpportunities, 0);
+});
+
+test('unclaimed opportunity expires harmlessly and partial progress cannot remain frozen', () => {
+  const project = activeProject();
+  const opportunity = spawnOpportunity(project, 'technical_solution', fixed(0.5));
+  opportunity.lifetime = 3;
+  opportunity.progress = 1;
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(opportunity.lifetime, 1);
+  assert.equal(opportunity.progress, 0);
   tickCorporateProject(project, 2, fixed(0.5));
   assert.equal(project.opportunities.length, 0);
   assert.equal(project.stats.expiredOpportunities, 1);
+});
 
+test('phase distribution freezes opportunity state and the next active phase resumes decay without staffing', () => {
+  const project = activeProject();
   const carried = spawnOpportunity(project, 'technical_solution', fixed(0.5));
+  carried.lifetime = 12;
+  carried.progress = 6;
   assignRequirements(project, carried, 'opportunity');
-  tickCorporateProject(project, 2, fixed(0.5));
-  const savedProgress = carried.progress;
-  carried.assigned = [];
-  tickCorporateProject(project, 2, fixed(0.5));
-  assert.equal(carried.progress, savedProgress);
   project.phaseState = 'distribution';
+  carried.assigned = [];
   const lifetime = carried.lifetime;
+  const progress = carried.progress;
   tickCorporateProject(project, 10, fixed(0.5));
   assert.equal(carried.lifetime, lifetime);
-  project.phaseState = 'active';
-  project.phase = 1;
-  project.readiness = 24.9;
-  addReadiness(project, 2);
-  assert.ok(project.opportunities.includes(carried));
-  assert.deepEqual(carried.assigned, []);
+  assert.equal(carried.progress, progress);
+  project.phase = 2;
+  project.assignments = Object.fromEntries(project.employees.map((employee, index) => [employee.id, ROLE_PLAN[index]]));
+  confirmPhaseAssignment(project, fixed(0.5));
+  project.problemPlan[2] = [];
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(carried.lifetime, lifetime - 2);
+  assert.equal(carried.progress, progress - 1);
 });
 
 test('completed temporary task returns its employees to their base roles', () => {
@@ -580,6 +619,22 @@ test('Nexora also starts after 60 active seconds and launch timing is counted fr
   assert.equal(project.nexora.elapsed, 0);
   tickCorporateProject(project, 2, fixed(0.5));
   assert.equal(project.nexora.elapsed, 2);
+});
+
+test('Nexora reveal and first announcement survive save/load exactly once', () => {
+  const project = activeProject();
+  assert.equal(project.nexora.started, false);
+  assert.equal(project.news.some(item => item.text.includes('Nexora')), false);
+  project.readiness = 24.99;
+  addReadiness(project, 1);
+  assert.equal(project.nexora.started, true);
+  assert.equal(project.news.filter(item => item.text.includes('анонсировала')).length, 1);
+  const restored = restoreCorporateProject(serializeCorporateProject(project));
+  assert.equal(restored.nexora.started, true);
+  restored.assignments = Object.fromEntries(restored.employees.map((employee, index) => [employee.id, ROLE_PLAN[index]]));
+  confirmPhaseAssignment(restored, fixed(0.5));
+  tickCorporateProject(restored, 2, fixed(0.5));
+  assert.equal(restored.news.filter(item => item.text.includes('анонсировала')).length, 1);
 });
 
 test('100% enters final redistribution and non-development work continues without a softlock', () => {
