@@ -2,21 +2,23 @@ export const CORPORATE_PROJECT_CONFIG = Object.freeze({
   id: 'code-cloud',
   name: 'Code Cloud',
   investment: 2_500_000,
-  employeeCount: 8,
-  developmentRate: 0.255,
+  employeeCount: 10,
+  developmentRate: 0.148,
   systemsRate: 0.15,
   promotionRate: 0.12,
   coverageRate: 0.18,
   opportunityInterval: [22, 34],
+  phaseQuietTime: [12, 15],
+  ordinaryEventCooldown: [12, 18],
   problemLimit: 3,
   opportunityLimit: 2,
-  nexoraLaunchTime: [115, 145],
+  nexoraLaunchTime: [150, 190],
   marketGrace: 15,
   marketDecayRate: 0.2,
   marketDecayCap: 20
 });
 
-export const EMPLOYEE_EFFICIENCY = Object.freeze([0, 1, 1.9, 2.65, 3.25, 3.7, 4.05, 4.3, 4.5]);
+export const EMPLOYEE_EFFICIENCY = Object.freeze([0, 1, 1.9, 2.65, 3.25, 3.7, 4.05, 4.3, 4.5, 4.65, 4.75]);
 
 export const PROJECT_ROLES = Object.freeze({
   development: { name: 'Разработка', icon: '💻' },
@@ -26,10 +28,10 @@ export const PROJECT_ROLES = Object.freeze({
 });
 
 export const PROJECT_PHASES = Object.freeze({
-  1: { name: 'Создание прототипа', start: 0, end: 25, systems: 0.6, promotion: 0.25, priority: 'Соберите основу продукта и найдите первые риски.' },
-  2: { name: 'Разработка продукта', start: 25, end: 60, systems: 0.8, promotion: 0.6, priority: 'Развивайте функции и уделите внимание закрытому тестированию.' },
-  3: { name: 'Подготовка к запуску', start: 60, end: 80, systems: 1.2, promotion: 1.2, priority: 'Подготовьте инфраструктуру и подтвердите устойчивость под нагрузкой.' },
-  4: { name: 'Финальная подготовка', start: 80, end: 100, systems: 1.4, promotion: 1.5, priority: 'Устраните критические риски и выберите момент релиза.' }
+  1: { name: 'Создание прототипа', start: 0, end: 25, systems: 0.6, promotion: 0.25, priority: 'В начале особенно важна разработка; остальные направления поддерживают основу продукта.', readinessWeights: { development: 0.7, systems: 0.2, testing: 0.05, promotion: 0.05 } },
+  2: { name: 'Разработка продукта', start: 25, end: 60, systems: 0.8, promotion: 0.6, priority: 'Разработка остаётся ведущей, а проверка и системы заметно влияют на темп.', readinessWeights: { development: 0.5, testing: 0.25, systems: 0.2, promotion: 0.05 } },
+  3: { name: 'Подготовка к запуску', start: 60, end: 80, systems: 1.2, promotion: 1.2, priority: 'Инфраструктура и подготовка рынка выходят на первый план; тестирование удерживает устойчивость.', readinessWeights: { systems: 0.4, promotion: 0.3, testing: 0.2, development: 0.1 } },
+  4: { name: 'Финальная подготовка', start: 80, end: 100, systems: 1.4, promotion: 1.5, priority: 'Финальная проверка важнее новых функций; системы и продвижение готовят сам запуск.', readinessWeights: { testing: 0.4, systems: 0.25, promotion: 0.25, development: 0.1 } }
 });
 
 export const PROJECT_STRATEGIES = Object.freeze({
@@ -121,18 +123,16 @@ export const LAUNCH_RESULTS = Object.freeze({
 
 const ESCALATION_RATES = Object.freeze({ slow: 0.45, normal: 0.6, dangerous: 0.8 });
 const REPAIR_RATES = Object.freeze({ easy: 3, normal: 2.5, hard: 2 });
-const EMPLOYEE_NAMES = Object.freeze(['Алекс', 'Мира', 'Лео', 'Ника', 'Тим', 'Саша', 'Рэй', 'Дана']);
-
 export const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, Number(value) || 0));
-export const employeeEfficiency = count => EMPLOYEE_EFFICIENCY[clamp(Math.round(Number(count) || 0), 0, 8)];
+export const employeeEfficiency = count => EMPLOYEE_EFFICIENCY[clamp(Math.round(Number(count) || 0), 0, CORPORATE_PROJECT_CONFIG.employeeCount)];
 const randomBetween = (range, rng) => range[0] + (range[1] - range[0]) * rng();
-const emptyAssignments = () => Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`employee-${index + 1}`, null]));
+const emptyAssignments = () => Object.fromEntries(Array.from({ length: CORPORATE_PROJECT_CONFIG.employeeCount }, (_, index) => [`employee-${index + 1}`, null]));
 const clone = value => JSON.parse(JSON.stringify(value));
 
 export function createCodeCloudProject(rng = Math.random, now = Date.now()) {
   const majorIds = Object.keys(MAJOR_EVENTS).sort(() => rng() - 0.5);
   return {
-    version: 1,
+    version: 2,
     id: CORPORATE_PROJECT_CONFIG.id,
     name: CORPORATE_PROJECT_CONFIG.name,
     status: 'strategy',
@@ -142,7 +142,7 @@ export function createCodeCloudProject(rng = Math.random, now = Date.now()) {
     phaseState: 'strategy',
     readiness: 0,
     releaseAvailable: false,
-    employees: EMPLOYEE_NAMES.map((name, index) => ({ id: `employee-${index + 1}`, name })),
+    employees: Array.from({ length: CORPORATE_PROJECT_CONFIG.employeeCount }, (_, index) => ({ id: `employee-${index + 1}` })),
     assignments: emptyAssignments(),
     coverage: 0,
     confidenceBonus: 0,
@@ -157,6 +157,8 @@ export function createCodeCloudProject(rng = Math.random, now = Date.now()) {
     problemPlan: {},
     phaseInitialized: {},
     nextOpportunityIn: randomBetween(CORPORATE_PROJECT_CONFIG.opportunityInterval, rng),
+    phaseActiveSeconds: 0,
+    ordinaryEventCooldown: randomBetween(CORPORATE_PROJECT_CONFIG.phaseQuietTime, rng),
     activeSeconds: 0,
     totalSeconds: 0,
     modifiers: { technicalRisk: 0, launch: 0, quality: 0, market: 0, overload: 1, phaseDevelopment: 1, phasePromotion: 1, loadTested: false },
@@ -166,6 +168,7 @@ export function createCodeCloudProject(rng = Math.random, now = Date.now()) {
     tutorial: { distribution: false, problem: false, opportunity: false, temporary: false, release: false },
     transitionCount: 0,
     releaseApplied: false,
+    developmentComplete: false,
     cancelled: false,
     createdAt: now,
     updatedAt: now,
@@ -212,6 +215,8 @@ function createPhaseProblemPlan(project, rng) {
 export function confirmPhaseAssignment(project, rng = Math.random) {
   if (!project || project.phaseState !== 'distribution' || !validatePhaseAssignment(project)) return false;
   project.phaseState = 'active';
+  project.phaseActiveSeconds = 0;
+  project.ordinaryEventCooldown = randomBetween(CORPORATE_PROJECT_CONFIG.phaseQuietTime, rng);
   project.modifiers.phaseDevelopment = 1;
   project.modifiers.phasePromotion = 1;
   if (!project.phaseInitialized[project.phase]) {
@@ -220,6 +225,14 @@ export function confirmPhaseAssignment(project, rng = Math.random) {
     const special = SPECIAL_TASKS[project.phase];
     project.specialTask = special ? { ...clone(special), kind: 'special', progress: 0, assigned: [], completed: false } : null;
   }
+  return true;
+}
+
+export function requestFinalRedistribution(project) {
+  if (!project || project.status !== 'active' || project.readiness < 100 || project.phaseState !== 'active' || project.majorEvent?.pending) return false;
+  clearTemporaryAssignments(project);
+  project.assignments = emptyAssignments();
+  project.phaseState = 'distribution';
   return true;
 }
 
@@ -354,12 +367,21 @@ function beginNextPhase(project) {
   if (!phase || phase.end >= 100) {
     project.readiness = 100;
     project.releaseAvailable = true;
-    return false;
+    project.developmentComplete = true;
+    project.phaseState = 'distribution';
+    project.assignments = emptyAssignments();
+    project.phaseActiveSeconds = 0;
+    project.ordinaryEventCooldown = 13.5;
+    project.transitionCount += 1;
+    clearTemporaryAssignments(project);
+    return true;
   }
   project.readiness = phase.end;
   project.phase += 1;
   project.phaseState = 'distribution';
   project.assignments = emptyAssignments();
+  project.phaseActiveSeconds = 0;
+  project.ordinaryEventCooldown = 13.5;
   project.transitionCount += 1;
   project.releaseAvailable = project.readiness >= 80;
   if (project.specialTask && !project.specialTask.completed) project.specialTask = null;
@@ -465,13 +487,14 @@ function tickOpportunities(project, dt, rng, events) {
     }
   }
   project.nextOpportunityIn -= dt;
-  if (project.nextOpportunityIn <= 0 && project.readiness < 100 && project.opportunities.length < CORPORATE_PROJECT_CONFIG.opportunityLimit) {
+  if (project.nextOpportunityIn <= 0 && project.ordinaryEventCooldown <= 0 && project.readiness < 100 && project.opportunities.length < CORPORATE_PROJECT_CONFIG.opportunityLimit) {
     const ids = Object.keys(OPPORTUNITY_DEFINITIONS);
     const available = ids.filter(id => !project.opportunities.some(item => item.definitionId === id));
     const id = available[Math.floor(rng() * available.length)] || ids[0];
     const opportunity = spawnOpportunity(project, id, rng);
     if (opportunity) events.push({ type: 'opportunity-spawned', opportunityId: opportunity.id });
     project.nextOpportunityIn = randomBetween(CORPORATE_PROJECT_CONFIG.opportunityInterval, rng);
+    project.ordinaryEventCooldown = randomBetween(CORPORATE_PROJECT_CONFIG.ordinaryEventCooldown, rng);
   }
 }
 
@@ -525,15 +548,38 @@ function tickNexora(project, dt, rng, events) {
 }
 
 function maybeSpawnProblems(project, rng, events) {
-  if (project.problems.length >= CORPORATE_PROJECT_CONFIG.problemLimit) return;
+  if (project.problems.length >= CORPORATE_PROJECT_CONFIG.problemLimit || project.ordinaryEventCooldown > 0) return;
   for (const plan of project.problemPlan[project.phase] || []) {
     if (!plan.spawned && project.readiness >= plan.at && project.problems.length < CORPORATE_PROJECT_CONFIG.problemLimit) {
       plan.spawned = true;
       const id = pickProblemDefinition(project, rng);
       const problem = spawnProblem(project, id, rng);
       if (problem) events.push({ type: problem.hidden ? 'problem-hidden-spawned' : 'problem-spawned', problemId: problem.id });
+      project.ordinaryEventCooldown = randomBetween(CORPORATE_PROJECT_CONFIG.ordinaryEventCooldown, rng);
+      break;
     }
   }
+}
+
+function startNexora(project, events) {
+  if (project.nexora.started || project.readiness < 25 && project.activeSeconds < 60) return;
+  project.nexora.started = true;
+  addNews(project, 'Nexora анонсировала конкурирующий облачный сервис.', 'nexora');
+  events.push({ type: 'nexora-started' });
+}
+
+export function phaseReadinessEfficiency(project, counts = activeRoleCounts(project)) {
+  const strategy = PROJECT_STRATEGIES[project.strategy];
+  const phase = PROJECT_PHASES[project.phase];
+  if (!strategy || !phase) return 0;
+  const testingDisruption = project.problems.some(problem => problem.definitionId === 'test_environment') ? PROBLEM_DEFINITIONS.test_environment.testingPenalty : 1;
+  const roleEfficiency = {
+    development: employeeEfficiency(counts.development) * strategy.development * project.modifiers.phaseDevelopment,
+    testing: employeeEfficiency(counts.testing) * strategy.testing * testingDisruption,
+    systems: employeeEfficiency(counts.systems),
+    promotion: employeeEfficiency(counts.promotion) * strategy.promotion * project.modifiers.phasePromotion
+  };
+  return Object.entries(phase.readinessWeights).reduce((total, [role, weight]) => total + roleEfficiency[role] * weight, 0);
 }
 
 function maybeStartMajorEvent(project, events) {
@@ -554,24 +600,26 @@ export function tickCorporateProject(project, dt, rng = Math.random) {
   if (project.phaseState !== 'active' || project.majorEvent?.pending) return events;
 
   project.activeSeconds += seconds;
+  project.phaseActiveSeconds += seconds;
+  project.ordinaryEventCooldown = Math.max(0, project.ordinaryEventCooldown - seconds);
   const counts = activeRoleCounts(project);
   const strategy = PROJECT_STRATEGIES[project.strategy];
   const phase = PROJECT_PHASES[project.phase];
   const testingDisruption = project.problems.some(problem => problem.definitionId === 'test_environment') ? PROBLEM_DEFINITIONS.test_environment.testingPenalty : 1;
-  const development = employeeEfficiency(counts.development) * strategy.development * project.modifiers.phaseDevelopment;
   const testing = employeeEfficiency(counts.testing) * testingDisruption;
   const systems = employeeEfficiency(counts.systems);
   const promotion = employeeEfficiency(counts.promotion);
 
-  const readinessResult = addReadiness(project, CORPORATE_PROJECT_CONFIG.developmentRate * development * seconds);
+  const readinessResult = addReadiness(project, CORPORATE_PROJECT_CONFIG.developmentRate * phaseReadinessEfficiency(project, counts) * seconds);
   project.coverage = clamp(project.coverage + CORPORATE_PROJECT_CONFIG.coverageRate * testing * strategy.testing * seconds);
   project.technicalReadiness = clamp(project.technicalReadiness + CORPORATE_PROJECT_CONFIG.systemsRate * systems * phase.systems * seconds);
   project.audience = clamp(project.audience + CORPORATE_PROJECT_CONFIG.promotionRate * promotion * phase.promotion * strategy.promotion * project.modifiers.phasePromotion * seconds);
   tickProblems(project, seconds, testing, events);
-  tickOpportunities(project, seconds, rng, events);
   tickSpecialTask(project, seconds, events);
   maybeSpawnProblems(project, rng, events);
+  tickOpportunities(project, seconds, rng, events);
   maybeStartMajorEvent(project, events);
+  startNexora(project, events);
   if (readinessResult.transition) events.push({ type: 'phase-transition', phase: project.phase });
   if (readinessResult.completed) events.push({ type: 'development-complete' });
   project.updatedAt = Date.now();
@@ -748,14 +796,22 @@ export function restoreCorporateProject(raw, now = Date.now()) {
   if (!raw || raw.id !== CORPORATE_PROJECT_CONFIG.id) return null;
   const base = createCodeCloudProject(() => 0.5, now);
   const restored = { ...base, ...clone(raw) };
-  const validEmployees = Array.isArray(raw.employees)
-    && raw.employees.length === CORPORATE_PROJECT_CONFIG.employeeCount
-    && new Set(raw.employees.map(employee => employee?.id)).size === CORPORATE_PROJECT_CONFIG.employeeCount;
-  restored.employees = validEmployees ? raw.employees : base.employees;
+  const savedEmployees = Array.isArray(raw.employees) ? raw.employees : [];
+  const savedIds = new Set(savedEmployees.map(employee => employee?.id).filter(Boolean));
+  const validEmployees = savedEmployees.length === CORPORATE_PROJECT_CONFIG.employeeCount && savedIds.size === CORPORATE_PROJECT_CONFIG.employeeCount;
+  restored.employees = validEmployees ? base.employees.map(employee => ({ id: employee.id })) : base.employees;
   restored.assignments = Object.fromEntries(restored.employees.map(employee => {
     const role = raw.assignments?.[employee.id];
     return [employee.id, Object.hasOwn(PROJECT_ROLES, role) ? role : null];
   }));
+  if (savedEmployees.length === 8 && restored.phaseState === 'active') {
+    const roleCounts = Object.fromEntries(Object.keys(PROJECT_ROLES).map(role => [role, Object.values(restored.assignments).filter(value => value === role).length]));
+    for (const employee of restored.employees.slice(8)) {
+      const role = Object.keys(PROJECT_ROLES).sort((left, right) => roleCounts[left] - roleCounts[right])[0];
+      restored.assignments[employee.id] = role;
+      roleCounts[role] += 1;
+    }
+  }
   restored.problems = Array.isArray(raw.problems) ? raw.problems : [];
   restored.opportunities = Array.isArray(raw.opportunities) ? raw.opportunities : [];
   restored.news = Array.isArray(raw.news) ? raw.news.slice(0, 20) : [];
@@ -763,6 +819,11 @@ export function restoreCorporateProject(raw, now = Date.now()) {
   restored.nexora = { ...base.nexora, ...(raw.nexora || {}), newsFlags: { ...base.nexora.newsFlags, ...(raw.nexora?.newsFlags || {}) } };
   restored.stats = { ...base.stats, ...(raw.stats || {}) };
   restored.tutorial = { ...base.tutorial, ...(raw.tutorial || {}) };
+  restored.version = 2;
+  restored.phaseActiveSeconds = Math.max(0, Number(restored.phaseActiveSeconds) || 0);
+  restored.ordinaryEventCooldown = Math.max(0, Number(restored.ordinaryEventCooldown) || 0);
+  restored.developmentComplete = Boolean(restored.developmentComplete || restored.readiness >= 100);
+  if (restored.developmentComplete && restored.phaseState === 'active') restored.releaseAvailable = true;
   const employeeIds = new Set(restored.employees.map(employee => employee.id));
   const temporarilyAssigned = new Set();
   const normalizeTask = task => {
@@ -784,16 +845,23 @@ export function restoreCorporateProject(raw, now = Date.now()) {
 }
 
 export function releaseSummaryText(product) {
-  const negativeWords = ['слаб', 'ограниченн', 'проблем', 'поздний'];
-  const positive = product.factors.filter(factor => !negativeWords.some(word => factor.includes(word)));
-  const negative = product.factors.filter(factor => !positive.includes(factor));
-  const benefitForm = {
-    'подготовленная инфраструктура': 'подготовленной инфраструктуре',
-    'сильный интерес аудитории': 'сильному интересу аудитории',
-    'надёжное качество продукта': 'надёжному качеству продукта',
-    'опережение Nexora': 'опережению Nexora'
+  const introductions = {
+    failed: 'Запуск Code Cloud провалился и не смог закрепить продукт на рынке.',
+    weak: 'Code Cloud вышел на рынок слабо и пока не убедил аудиторию.',
+    normal: 'Code Cloud получил сдержанный, но рабочий старт.',
+    successful: 'Code Cloud уверенно вышел на рынок и занял устойчивую позицию.',
+    excellent: 'Code Cloud добился отличного запуска и сразу стал заметным продуктом.'
   };
-  const start = positive.length ? `Code Cloud получил хороший старт благодаря ${positive.slice(0, 2).map(factor => benefitForm[factor] || factor).join(' и ')}.` : 'Запуск Code Cloud оказался сложным.';
-  const end = negative.length ? ` При этом помешали: ${negative.slice(0, 2).join(' и ')}.` : ' Команда уверенно подготовила продукт к рынку.';
-  return start + end;
+  const negativeWords = ['слаб', 'ограниченн', 'проблем', 'поздний'];
+  const factors = Array.isArray(product.factors) ? product.factors : [];
+  const positive = factors.filter(factor => !negativeWords.some(word => factor.includes(word)));
+  const negative = factors.filter(factor => !positive.includes(factor));
+  const intro = introductions[product.category] || introductions.normal;
+  if (product.category === 'failed' || product.category === 'weak') {
+    if (negative.length) return `${intro} Главные причины: ${negative.slice(0, 2).join(' и ')}.`;
+    return `${intro} Сильных факторов оказалось недостаточно для более заметного результата.`;
+  }
+  const benefit = positive.length ? ` Сильные факторы: ${positive.slice(0, 2).join(' и ')}.` : '';
+  const obstacle = negative.length ? ` Помешали ${negative.slice(0, 2).join(' и ')}.` : '';
+  return intro + benefit + obstacle;
 }

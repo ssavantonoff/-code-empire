@@ -26,8 +26,7 @@ function corporationState(money = 5_000_000, reputation = 50) {
 
 function releasableState(reputation = 50) {
   const state = corporationState(5_000_000, reputation);
-  assert.equal(state.startCorporateProject(fixed(0.5)), true);
-  assert.equal(state.chooseCorporateProjectStrategy('quality'), true);
+  assert.equal(state.startCorporateProject('quality', fixed(0.5)), true);
   state.corporateProject.readiness = 100;
   state.corporateProject.technicalReadiness = 100;
   state.corporateProject.audience = 100;
@@ -40,18 +39,32 @@ function releasableState(reputation = 50) {
 
 test('GameState charges one investment and guards duplicate project starts', () => {
   const state = corporationState();
-  assert.equal(state.startCorporateProject(fixed(0.5)), true);
+  assert.equal(state.startCorporateProject('quality', fixed(0.5)), true);
   assert.equal(state.money, 2_500_000);
-  assert.equal(state.startCorporateProject(fixed(0.5)), false);
+  assert.equal(state.startCorporateProject('quality', fixed(0.5)), false);
   assert.equal(state.money, 2_500_000);
+});
+
+test('strategy selection is part of one atomic start transaction', () => {
+  const state = corporationState();
+  const cash = state.money;
+  assert.equal(state.startCorporateProject(null, fixed(0.5)), false);
+  assert.equal(state.startCorporateProject('unknown', fixed(0.5)), false);
+  assert.equal(state.money, cash);
+  assert.equal(state.corporateProject, null);
+  assert.equal(state.startCorporateProject('speed', fixed(0.5)), true);
+  assert.equal(state.money, cash - 2_500_000);
+  assert.equal(state.corporateProject.strategy, 'speed');
+  assert.equal(state.corporateProject.status, 'active');
+  assert.equal(state.corporateProject.phaseState, 'distribution');
 });
 
 test('GameState blocks project start outside Corporation and with insufficient funds', () => {
   const state = corporationState(2_499_999);
-  assert.equal(state.startCorporateProject(fixed(0.5)), false);
+  assert.equal(state.startCorporateProject('quality', fixed(0.5)), false);
   state.money = 5_000_000;
   state.stage = 'company';
-  assert.equal(state.startCorporateProject(fixed(0.5)), false);
+  assert.equal(state.startCorporateProject('quality', fixed(0.5)), false);
 });
 
 test('release adds product value as an asset, not cash, and applies reputation once', () => {
@@ -80,8 +93,7 @@ test('product income joins the existing Corporation passive-income getter once',
 
 test('active project reload preserves progress without offline advancement', () => {
   const state = corporationState();
-  state.startCorporateProject(fixed(0.5));
-  state.chooseCorporateProjectStrategy('speed');
+  state.startCorporateProject('speed', fixed(0.5));
   state.corporateProject.readiness = 47.25;
   state.corporateProject.updatedAt = 1;
   state.saveCorporationProgress();
@@ -105,7 +117,7 @@ test('released product reload does not duplicate product, income, or reputation'
 
 test('cancellation removes the project, keeps the investment spent, and clamps reputation', () => {
   const state = corporationState(5_000_000, 1);
-  state.startCorporateProject(fixed(0.5));
+  state.startCorporateProject('quality', fixed(0.5));
   const cashAfterInvestment = state.money;
   state.corporateProject.phase = 4;
   assert.equal(state.cancelCorporateProject(), true);

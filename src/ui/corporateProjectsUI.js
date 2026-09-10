@@ -11,7 +11,6 @@ import {
   qualitative,
   qualityConfidence,
   releaseSummaryText,
-  setEmployeeRole,
   taskHasFullStaffing
 } from '../game/corporateProjectRules.js';
 
@@ -26,6 +25,11 @@ export function bindCorporateProjectsUI(state) {
   const notice = document.createElement('div');
   notice.className = 'corporate-project-notice hidden';
   shell.appendChild(notice);
+  const miniCard = document.createElement('button');
+  miniCard.className = 'corporate-project-mini hidden';
+  miniCard.type = 'button';
+  miniCard.dataset.cpOpen = '';
+  shell.appendChild(miniCard);
 
   const style = document.createElement('style');
   style.textContent = `
@@ -41,6 +45,18 @@ export function bindCorporateProjectsUI(state) {
     .corporate-project-notice{position:absolute;z-index:60;left:50%;top:18px;transform:translateX(-50%);width:min(520px,calc(100% - 30px));padding:11px 14px;border:1px solid rgba(105,194,255,.28);border-radius:13px;background:rgba(7,24,39,.97);color:#e9f6ff;box-shadow:0 16px 40px rgba(0,0,0,.45);font-size:12px;text-align:center}.corporate-project-notice.hidden{display:none}
     @media(max-width:900px){.corporate-project-screen{inset:4px}.cp-main-grid{grid-template-columns:1fr}.cp-team{grid-template-columns:repeat(2,1fr)}.cp-strategies{grid-template-columns:1fr}.cp-header{align-items:flex-start;flex-wrap:wrap}.cp-header-main{width:100%}.cp-body{padding:12px}.cp-stats{grid-template-columns:1fr 1fr}}
   `;
+  style.textContent += `
+    .game-shell.cp-overlay-open+.bottom-nav{pointer-events:none;filter:saturate(.55);opacity:.62}.cp-overlay-open .corporate-project-mini{display:none!important}
+    .corporate-project-mini{position:absolute;z-index:34;left:18px;bottom:18px;width:min(310px,calc(100% - 36px));padding:12px 14px;text-align:left;border:1px solid rgba(94,183,239,.25);border-radius:15px;background:rgba(7,25,41,.96);color:#eef8ff;box-shadow:0 16px 42px rgba(0,0,0,.42);cursor:pointer}.corporate-project-mini.hidden{display:none}.corporate-project-mini.attention{border-color:#f0b75f;background:rgba(45,32,15,.97)}.corporate-project-mini strong,.corporate-project-mini small{display:block}.corporate-project-mini small{margin-top:4px;color:#9db4c6}.corporate-project-mini .cp-mini-progress{height:5px;margin-top:9px;overflow:hidden;border-radius:5px;background:rgba(255,255,255,.09)}.corporate-project-mini i{display:block;height:100%;background:#62b8ef}
+    .cp-role.role-development{border-color:rgba(76,157,255,.3);background:rgba(42,116,207,.08)}.cp-role.role-testing{border-color:rgba(91,211,142,.28);background:rgba(50,164,99,.07)}.cp-role.role-systems{border-color:rgba(242,181,74,.3);background:rgba(199,130,31,.07)}.cp-role.role-promotion{border-color:rgba(179,113,255,.3);background:rgba(126,67,190,.08)}
+    .cp-role-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:7px;font-size:11px}.cp-role-badge.development{background:#225f9e}.cp-role-badge.testing{background:#247b4c}.cp-role-badge.systems{background:#8a5b20}.cp-role-badge.promotion{background:#663a91}.cp-employee{padding:6px 8px;font-size:10px}.cp-team{grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px}.cp-role{min-height:132px;padding:12px}
+    .cp-metric{padding:11px;border-radius:12px;background:rgba(255,255,255,.035)}.cp-metric-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:10px}.cp-metric-head span{color:#89a3b7}.cp-metric-bar{height:7px;overflow:hidden;border-radius:8px;background:rgba(255,255,255,.07)}.cp-metric-bar i{display:block;height:100%;background:linear-gradient(90deg,#397ec8,#69bff3)}
+    .cp-events-panel{height:clamp(260px,38vh,410px);display:flex;flex-direction:column}.cp-events-panel .cp-events{min-height:0;overflow:auto;padding-right:4px}.cp-news-panel{height:clamp(310px,52vh,510px);display:flex;flex-direction:column}.cp-news-panel .cp-news{min-height:0;overflow:auto;padding-right:4px}.cp-nexora-status{margin-bottom:10px;padding:13px;border:1px solid rgba(210,106,255,.2);border-radius:13px;background:linear-gradient(135deg,rgba(135,54,180,.13),rgba(255,255,255,.02))}.cp-nexora-status small,.cp-nexora-status strong{display:block}.cp-nexora-status small{color:#a98fc0;font-size:9px}.cp-nexora-status strong{margin-top:4px;font-size:13px}
+    .cp-event.problem.neutral{border-color:rgba(255,190,98,.2)}.cp-event.problem.serious{border-color:rgba(255,139,78,.38);background:rgba(169,71,32,.08)}.cp-event.problem.critical{border-color:rgba(255,76,91,.55);background:rgba(185,37,54,.11)}
+    .cp-strategy.selected{border-color:#6fc7ff;background:rgba(63,146,210,.16);box-shadow:inset 0 0 0 1px rgba(111,199,255,.18)}.cp-start-price{display:flex;justify-content:space-between;gap:12px;margin:12px 0;padding:12px;border-radius:12px;background:rgba(255,255,255,.035)}
+    @media(max-width:900px){.corporate-project-mini{left:8px;bottom:8px}.cp-team{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-events-panel,.cp-news-panel{height:auto;max-height:390px}.cp-events-panel .cp-events,.cp-news-panel .cp-news{max-height:310px}}
+    @media(max-width:520px){.cp-team{grid-template-columns:1fr}.cp-role{min-height:88px}.cp-actions{flex-direction:column}.cp-result-grid{grid-template-columns:1fr 1fr}}
+  `;
   document.head.appendChild(style);
 
   let mode = 'project';
@@ -52,6 +68,7 @@ export function bindCorporateProjectsUI(state) {
   let lastTick = performance.now();
   let lastRender = 0;
   let lastSave = 0;
+  let selectedStartStrategy = null;
 
   const project = () => state.corporateProject;
   const product = () => state.corporationProducts?.codeCloud;
@@ -66,7 +83,7 @@ export function bindCorporateProjectsUI(state) {
 
   function tutorialText(current) {
     const hints = [
-      ['distribution', current.phaseState === 'distribution', 'Распределите всех 8 универсальных сотрудников между четырьмя направлениями. Перед каждым новым этапом роли можно назначить заново.'],
+      ['distribution', current.phaseState === 'distribution', 'Распределите всех 10 универсальных сотрудников между четырьмя направлениями. Перед каждым новым этапом роли можно назначить заново.'],
       ['problem', current.problems.some(item => !item.hidden), 'Проверка помогает находить скрытые проблемы раньше. Видимую проблему можно остановить только полным требуемым составом.'],
       ['opportunity', current.opportunities.length > 0, 'Возможности временные, но отказ от них не даёт прямого штрафа. Назначенный сотрудник временно прекращает основную работу.'],
       ['temporary', current.problems.some(item => item.assigned.length) || current.opportunities.some(item => item.assigned.length) || Boolean(current.specialTask?.assigned.length), 'Сотрудники на временной задаче не участвуют в основном направлении. Их можно вернуть вручную в любой момент.'],
@@ -89,7 +106,10 @@ export function bindCorporateProjectsUI(state) {
   function employeeChip(employee, current, distribution = false) {
     const temporary = employeeTemporaryTask(current, employee.id);
     const selected = selectedEmployee === employee.id ? ' selected' : '';
-    return `<button class="cp-employee${selected}${temporary ? ' busy' : ''}" draggable="true" data-cp-employee="${employee.id}" title="${temporary ? 'Временно занят' : 'Выбрать сотрудника'}">👤 ${employee.name}${temporary ? ' · занят' : ''}</button>`;
+    const role = current.assignments[employee.id];
+    const roleInfo = PROJECT_ROLES[role];
+    const number = employee.id.split('-').pop();
+    return `<button class="cp-employee${selected}${temporary ? ' busy' : ''}" draggable="true" data-cp-employee="${employee.id}" title="${temporary ? 'Временно занят' : 'Универсальный сотрудник'}"><span class="cp-role-badge ${role || ''}">${roleInfo?.icon || '👤'}</span>#${number}${temporary ? ' · занят' : ''}</button>`;
   }
 
   function requirementText(requires) {
@@ -100,7 +120,8 @@ export function bindCorporateProjectsUI(state) {
     if (!task.assigned.length) return '<div class="cp-assigned"><small>Никто не назначен</small></div>';
     return `<div class="cp-assigned">${task.assigned.map(id => {
       const employee = current.employees.find(item => item.id === id);
-      return `<button class="cp-return" data-cp-return="${id}">↩ ${employee?.name || id}</button>`;
+      const role = current.assignments[id];
+      return `<button class="cp-return" data-cp-return="${id}">↩ ${PROJECT_ROLES[role]?.icon || '👤'} #${employee?.id.split('-').pop() || id}</button>`;
     }).join('')}</div>`;
   }
 
@@ -108,7 +129,8 @@ export function bindCorporateProjectsUI(state) {
     const definition = PROBLEM_DEFINITIONS[problem.definitionId];
     const stateLabel = problem.severity >= 100 ? 'Последствие произошло' : problem.severity >= 67 ? 'Критическая проблема' : problem.severity >= 34 ? 'Серьёзная проблема' : 'Проблема';
     const staffing = taskHasFullStaffing(current, problem);
-    return `<article class="cp-event problem cp-task-target" data-task-target="problem:${problem.id}">
+    const severityClass = problem.severity >= 67 ? 'critical' : problem.severity >= 34 ? 'serious' : 'neutral';
+    return `<article class="cp-event problem ${severityClass} cp-task-target" data-task-target="problem:${problem.id}">
       <div class="cp-event-top"><b class="cp-event-title">${definition.icon} ${definition.name}</b><span>${stateLabel}</span></div>
       <div class="cp-event-meta">${requirementText(problem.requires)} · ${staffing ? 'исправление идёт' : problem.assigned.length ? 'нужен полный состав' : 'ухудшается'}</div>
       <div class="cp-meter"><i style="width:${problem.severity}%"></i></div>${assignedMarkup(current, problem)}
@@ -147,16 +169,17 @@ export function bindCorporateProjectsUI(state) {
     const pool = current.employees.filter(employee => !current.assignments[employee.id]);
     const knownProblems = current.problems.filter(item => !item.hidden);
     const tutorial = tutorialText(current);
-    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Этап ${current.phase} из 4</div><h1>${phase.name}</h1><p>${phase.priority}</p>
+    const finalDistribution = current.readiness >= 100;
+    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">${finalDistribution ? 'Разработка завершена' : `Этап ${current.phase} из 4`}</div><h1>${finalDistribution ? 'Финальная подготовка к релизу' : phase.name}</h1><p>${finalDistribution ? 'Готовность зафиксирована на 100%. Перераспределите команду для проверки, систем, продвижения и решения оставшихся проблем.' : phase.priority}</p>
       ${tutorial ? `<div class="cp-tutorial">💡 ${tutorial}</div>` : ''}
       ${knownProblems.length ? `<div class="cp-phase-problems"><b>Активные проблемы сохранятся:</b> ${knownProblems.map(item => item.name).join(', ')}. Временные назначения нужно сделать заново после старта этапа.</div>` : ''}
       <div class="cp-pool" data-role-target=""><small>Свободная команда · ${pool.length}</small><div class="cp-employees">${pool.map(employee => employeeChip(employee, current, true)).join('')}</div></div>
       <div class="cp-team">${Object.entries(PROJECT_ROLES).map(([role, data]) => {
         const employees = current.employees.filter(employee => current.assignments[employee.id] === role);
-        return `<div class="cp-role${selectedEmployee ? ' selected' : ''}" data-role-target="${role}"><div class="cp-role-head"><b>${data.icon} ${data.name}</b><span>${employees.length}</span></div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current, true)).join('')}</div></div>`;
+        return `<div class="cp-role role-${role}${selectedEmployee ? ' selected' : ''}" data-role-target="${role}"><div class="cp-role-head"><b>${data.icon} ${data.name}</b><span>${employees.length}</span></div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current, true)).join('')}</div></div>`;
       }).join('')}</div>
-      <div class="cp-distribution-summary">Распределено ${assigned}/8. Нулевое назначение разрешено, но работа направления остановится.</div>
-      <div class="cp-actions"><button data-cp-balanced>Рекомендованное распределение</button><button class="cp-primary" data-cp-confirm-distribution ${assigned === 8 ? '' : 'disabled'}>Начать этап</button></div>
+      <div class="cp-distribution-summary">Распределено ${assigned}/10. Нулевое назначение разрешено: на поздних этапах готовность может расти за счёт других направлений.</div>
+      <div class="cp-actions"><button class="cp-primary" data-cp-confirm-distribution ${assigned === 10 ? '' : 'disabled'}>${finalDistribution ? 'Продолжить подготовку' : 'Начать этап'}</button></div>
       ${current.readiness >= 80 ? '<button class="cp-primary cp-release" data-cp-release style="width:100%;margin-top:8px">Выпустить продукт сейчас</button>' : ''}
       <button class="cp-danger" data-cp-cancel style="width:100%;margin-top:8px;padding:9px">Отменить проект</button>
     </div></div>`;
@@ -172,19 +195,21 @@ export function bindCorporateProjectsUI(state) {
       ...current.opportunities.map(item => opportunityCard(current, item)),
       specialCard(current)
     ].filter(Boolean).join('');
-    return `<div class="cp-shell"><header class="cp-header"><div class="cp-header-main"><div class="cp-kicker">${PROJECT_STRATEGIES[current.strategy].icon} ${PROJECT_STRATEGIES[current.strategy].name} · этап ${current.phase}/4</div><h1>☁️ Code Cloud</h1></div><div class="cp-header-meta"><span class="cp-pill">${phase.name}</span><span class="cp-pill"><b>${current.readiness.toFixed(1)}%</b> готово</span></div>${current.readiness >= 80 ? '<button class="cp-primary cp-release" data-cp-release>Выпустить продукт</button>' : ''}<button class="cp-danger" data-cp-cancel>Отменить</button><button class="cp-close" data-cp-close>✕</button></header>
-      <div class="cp-body"><div class="cp-readiness"><i style="width:${current.readiness}%"></i></div>
+    const nexoraStatus = !current.nexora.started ? 'Конкурент ещё не объявил продукт' : current.nexora.released ? current.nexora.marketPenalty > 0 ? 'Nexora укрепляет позиции после релиза' : 'Конкурирующий продукт уже вышел' : current.nexora.newsFlags.prelaunch ? 'Nexora близка к запуску' : current.nexora.newsFlags.preregistration ? 'Идёт предварительная регистрация' : current.nexora.newsFlags.testing ? 'Идёт закрытое тестирование' : 'Nexora начала разработку';
+    const completeLabel = current.readiness >= 100 ? 'Разработка завершена' : phase.name;
+    return `<div class="cp-shell"><header class="cp-header"><div class="cp-header-main"><div class="cp-kicker">${PROJECT_STRATEGIES[current.strategy].icon} ${PROJECT_STRATEGIES[current.strategy].name} · этап ${current.phase}/4</div><h1>☁️ Code Cloud</h1></div><div class="cp-header-meta"><span class="cp-pill">${completeLabel}</span><span class="cp-pill"><b>${current.readiness.toFixed(1)}%</b> готово</span></div>${current.readiness >= 100 ? '<button class="cp-primary" data-cp-redistribute>Перераспределить команду</button>' : ''}${current.readiness >= 80 ? '<button class="cp-primary cp-release" data-cp-release>Выпустить продукт</button>' : ''}<button class="cp-danger" data-cp-cancel>Отменить</button><button class="cp-close" data-cp-close>✕</button></header>
+      <div class="cp-body"><div class="cp-readiness"><i style="width:${current.readiness}%"></i></div>${current.phase >= 3 && current.readiness < 100 ? `<div class="cp-tutorial" style="margin-top:10px"><b>${current.phase === 3 ? 'Фокус этапа: готовность к запуску' : 'Фокус этапа: финальная проверка'}</b><br>${phase.priority}</div>` : ''}
       ${reportLines.length ? `<div class="cp-report"><b>Пока вас не было</b>${reportLines.map(line => `<div>• ${line}</div>`).join('')}</div>` : ''}
       ${tutorial ? `<div class="cp-tutorial">💡 ${tutorial}</div>` : ''}
-      <div class="cp-stats"><div class="cp-stat"><small>Уверенность в качестве</small><b>${qualitative(qualityConfidence(current))}</b></div><div class="cp-stat"><small>Техническая готовность</small><b>${qualitative(current.technicalReadiness)}</b></div><div class="cp-stat"><small>Интерес аудитории</small><b>${qualitative(current.audience)}</b></div></div>
-      <div class="cp-main-grid"><div><section class="cp-card"><div class="cp-card-head"><div><h2>Команда</h2><small>8 универсальных сотрудников · базовые роли зафиксированы до конца этапа</small></div></div><div class="cp-team">${Object.entries(PROJECT_ROLES).map(([role, data]) => {
+      <div class="cp-stats"><div class="cp-stat"><small>Уверенность в качестве</small><b>${qualitative(qualityConfidence(current))}</b></div><div class="cp-metric" title="Показывает готовность инфраструктуры выдержать запуск и нагрузку аудитории."><div class="cp-metric-head"><span>Техническая готовность ⓘ</span><b>${qualitative(current.technicalReadiness)}</b></div><div class="cp-metric-bar"><i style="width:${current.technicalReadiness}%"></i></div></div><div class="cp-metric" title="Показывает текущий интерес рынка к Code Cloud и влияет на результат запуска."><div class="cp-metric-head"><span>Интерес аудитории ⓘ</span><b>${qualitative(current.audience)}</b></div><div class="cp-metric-bar"><i style="width:${current.audience}%"></i></div></div></div>
+      <div class="cp-main-grid"><div><section class="cp-card"><div class="cp-card-head"><div><h2>Команда</h2><small>10 универсальных сотрудников · роли фиксируются до конца этапа</small></div></div><div class="cp-team">${Object.entries(PROJECT_ROLES).map(([role, data]) => {
         const employees = current.employees.filter(employee => current.assignments[employee.id] === role);
         const active = counts[role];
         const status = employees.length === 0 ? `${data.name} остановлена` : active < employees.length ? `Работают ${active} из ${employees.length}` : active >= 4 ? 'Высокая эффективность' : active >= 2 ? 'Умеренная эффективность' : 'Низкая эффективность';
-        return `<div class="cp-role"><div class="cp-role-head"><b>${data.icon} ${data.name}</b><span>${active}/${employees.length}</span></div><div class="cp-role-status">${status}</div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current)).join('')}</div></div>`;
+        return `<div class="cp-role role-${role}"><div class="cp-role-head"><b>${data.icon} ${data.name}</b><span>${active}/${employees.length}</span></div><div class="cp-role-status">${status}</div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current)).join('')}</div></div>`;
       }).join('')}</div></section>
-      <section class="cp-card" style="margin-top:12px"><div class="cp-card-head"><div><h2>События проекта</h2><small>Выберите сотрудника, затем карточку задачи — или перетащите его</small></div></div><div class="cp-events">${eventCards || '<div class="cp-empty">Сейчас команда работает по плану. Новых событий нет.</div>'}</div></section></div>
-      <aside><section class="cp-card"><div class="cp-card-head"><div><h3>Новости рынка</h3><small>Точный прогресс Nexora скрыт</small></div></div><div class="cp-news">${current.news.length ? current.news.slice(0, 8).map(item => `<div class="cp-news-item">${item.text}</div>`).join('') : '<div class="cp-empty">Конкуренты пока не проявили себя.</div>'}</div></section></aside></div></div></div>`;
+      <section class="cp-card cp-events-panel" style="margin-top:12px"><div class="cp-card-head"><div><h2>События проекта</h2><small>Выберите сотрудника, затем карточку задачи — или перетащите его</small></div></div><div class="cp-events">${eventCards || '<div class="cp-empty">Сейчас команда работает по плану. Новых событий нет.</div>'}</div></section></div>
+      <aside><section class="cp-card cp-news-panel"><div class="cp-card-head"><div><h3>Новости рынка</h3><small>Точный прогресс Nexora скрыт</small></div></div><div class="cp-nexora-status"><small>ТЕКУЩИЙ СТАТУС NEXORA</small><strong>${nexoraStatus}</strong></div><div class="cp-news">${current.news.length ? current.news.slice(0, 8).map(item => `<div class="cp-news-item">${item.text}</div>`).join('') : '<div class="cp-empty">Конкуренты пока не проявили себя.</div>'}</div></section></aside></div></div></div>`;
   }
 
   function majorDecisionScreen(current) {
@@ -193,7 +218,7 @@ export function bindCorporateProjectsUI(state) {
   }
 
   function startConfirmScreen() {
-    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Новый продукт</div><h1>Создать Code Cloud?</h1><p>Запуск проекта стоит <b>2 500 000 ₽</b>. Одновременно можно вести только один Corporate Project.</p><div class="cp-actions"><button data-cp-close>Назад</button><button class="cp-primary" data-cp-start ${state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Создать продукт · 2 500 000 ₽</button></div></div></div>`;
+    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Новый продукт</div><h1>Создать Code Cloud?</h1><div class="cp-start-price"><span>Инвестиция при запуске</span><b>2 500 000 ₽</b></div><p>Сначала выберите подход. До нажатия кнопки запуска деньги не списываются, а проект не создаётся.</p><div class="cp-strategies">${Object.entries(PROJECT_STRATEGIES).map(([id, strategy]) => `<button class="cp-strategy ${selectedStartStrategy === id ? 'selected' : ''}" data-cp-start-strategy="${id}"><span>${strategy.icon}</span><strong>${strategy.name}</strong><small>${strategy.description}</small></button>`).join('')}</div><div class="cp-actions"><button data-cp-close>Отмена</button><button class="cp-primary" data-cp-start ${!selectedStartStrategy || state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Начать разработку — 2.5m</button></div></div></div>`;
   }
 
   function cancelConfirmScreen(current) {
@@ -204,8 +229,8 @@ export function bindCorporateProjectsUI(state) {
   function releaseConfirmScreen(current) {
     const known = current.problems.filter(item => !item.hidden);
     const critical = known.some(item => item.severity >= 67);
-    const news = current.news.find(item => item.kind === 'nexora')?.text || 'Nexora пока не сообщала о запуске.';
-    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Подтверждение релиза</div><h1>Выпустить Code Cloud?</h1><div class="cp-result-grid"><div><small>Готовность</small><b>${current.readiness.toFixed(1)}%</b></div><div><small>Уверенность в качестве</small><b>${qualitative(qualityConfidence(current))}</b></div><div><small>Известные проблемы</small><b>${known.length}${critical ? ' · есть критическая' : ''}</b></div><div><small>Техническая готовность</small><b>${qualitative(current.technicalReadiness)}</b></div><div><small>Интерес аудитории</small><b>${qualitative(current.audience)}</b></div><div><small>Рынок</small><b>${news}</b></div></div><p>Точный итог зависит от реального технического состояния продукта и рыночного момента.</p><div class="cp-actions"><button data-cp-release-back>Вернуться к разработке</button><button class="cp-release" data-cp-release-confirm>Выпустить Code Cloud</button></div></div></div>`;
+    const market = !current.nexora.started ? 'У Code Empire пока нет объявленного конкурента' : current.nexora.released ? current.nexora.marketPenalty > 0 ? 'Nexora уже укрепляет позиции' : 'Nexora уже вышла на рынок' : current.nexora.newsFlags.prelaunch ? 'Nexora близка к запуску' : 'Nexora ещё готовит продукт';
+    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Подтверждение релиза</div><h1>Выпустить Code Cloud?</h1><div class="cp-result-grid"><div><small>Готовность</small><b>${current.readiness.toFixed(1)}%</b></div><div><small>Уверенность в качестве</small><b>${qualitative(qualityConfidence(current))}</b></div><div><small>Известные проблемы</small><b>${known.length}${critical ? ' · есть критическая' : ''}</b></div><div><small>Техническая готовность</small><b>${qualitative(current.technicalReadiness)}</b></div><div><small>Интерес аудитории</small><b>${qualitative(current.audience)}</b></div><div><small>Положение Nexora</small><b>${market}</b></div></div><p>Точный итог зависит от реального технического состояния продукта и рыночного момента.</p><div class="cp-actions"><button data-cp-release-back>Вернуться к разработке</button><button class="cp-release" data-cp-release-confirm>Выпустить Code Cloud</button></div></div></div>`;
   }
 
   function resultScreen(current, releasedProduct) {
@@ -219,12 +244,13 @@ export function bindCorporateProjectsUI(state) {
 
   function renderOverlay() {
     if (!isOpen()) return;
+    shell.classList.add('cp-overlay-open');
     const body = overlay.querySelector('.cp-body');
     const scroll = body?.scrollTop || 0;
     const current = project();
     if (mode === 'start-confirm') overlay.innerHTML = startConfirmScreen();
     else if (mode === 'product') overlay.innerHTML = productDetailsScreen(product());
-    else if (!current) { overlay.classList.add('hidden'); return; }
+    else if (!current) { overlay.classList.add('hidden'); shell.classList.remove('cp-overlay-open'); return; }
     else if (mode === 'cancel') overlay.innerHTML = cancelConfirmScreen(current);
     else if (mode === 'release') overlay.innerHTML = releaseConfirmScreen(current);
     else if (mode === 'result' && product()) overlay.innerHTML = resultScreen(current, product());
@@ -258,6 +284,7 @@ export function bindCorporateProjectsUI(state) {
     current.awaySnapshot = null;
     mode = current.status === 'released' && product() ? 'product' : 'project';
     overlay.classList.remove('hidden');
+    shell.classList.add('cp-overlay-open');
     renderOverlay();
   }
 
@@ -267,14 +294,28 @@ export function bindCorporateProjectsUI(state) {
     reportLines = [];
     selectedEmployee = null;
     overlay.classList.add('hidden');
+    shell.classList.remove('cp-overlay-open');
     state.saveCorporationProgress();
     renderHomeIntegration();
+    renderMiniCard();
+  }
+
+  function renderMiniCard() {
+    const current = project();
+    if (state.stage !== 'corporation' || !current || current.status !== 'active' || isOpen()) {
+      miniCard.classList.add('hidden');
+      return;
+    }
+    const attention = current.phaseState === 'distribution' || Boolean(current.majorEvent?.pending);
+    const status = current.majorEvent?.pending ? 'Требуется управленческое решение' : current.phaseState === 'distribution' ? current.readiness >= 100 ? 'Нужно финальное распределение команды' : 'Нужно распределить команду на новый этап' : current.readiness >= 100 ? 'Разработка завершена · можно выпускать' : `${PROJECT_PHASES[current.phase]?.name || 'Разработка'} · ${current.readiness.toFixed(1)}%`;
+    miniCard.innerHTML = `<strong>☁️ Code Cloud${attention ? ' · требуется внимание' : ''}</strong><small>${status}</small><div class="cp-mini-progress"><i style="width:${current.readiness}%"></i></div>`;
+    miniCard.classList.toggle('attention', attention);
+    miniCard.classList.remove('hidden');
   }
 
   function renderHomeIntegration() {
-    const host = document.querySelector('#corporation-screen #corp-side');
-    const heading = host?.querySelector('.corp-side-head h2')?.textContent || '';
-    if (!host || host.classList.contains('hidden') || !heading.includes('Code Empire')) return;
+    const host = document.querySelector('#corporation-screen #corp-code-empire-products');
+    if (!host) return;
     const current = project();
     const releasedProduct = product();
     const modeKey = releasedProduct ? 'product' : current ? 'project' : 'create';
@@ -308,15 +349,6 @@ export function bindCorporateProjectsUI(state) {
     return moved;
   }
 
-  function applyBalancedDistribution() {
-    const current = project();
-    const roles = ['development', 'development', 'development', 'testing', 'testing', 'systems', 'systems', 'promotion'];
-    current.employees.forEach((employee, index) => setEmployeeRole(current, employee.id, roles[index]));
-    selectedEmployee = null;
-    state.saveCorporationProgress();
-    state.emitChange();
-  }
-
   overlay.addEventListener('click', event => {
     const employee = event.target.closest('[data-cp-employee]');
     if (employee) { selectedEmployee = selectedEmployee === employee.dataset.cpEmployee ? null : employee.dataset.cpEmployee; renderOverlay(); return; }
@@ -332,14 +364,16 @@ export function bindCorporateProjectsUI(state) {
     const task = event.target.closest('[data-task-target]');
     if (task && selectedEmployee) { moveEmployeeToTask(selectedEmployee, task.dataset.taskTarget); renderOverlay(); return; }
     if (event.target.closest('[data-cp-close]')) { closeProject(); return; }
+    const startStrategy = event.target.closest('[data-cp-start-strategy]');
+    if (startStrategy) { selectedStartStrategy = startStrategy.dataset.cpStartStrategy; renderOverlay(); return; }
     if (event.target.closest('[data-cp-start]')) {
-      if (state.startCorporateProject()) { mode = 'project'; renderOverlay(); renderHomeIntegration(); }
+      if (state.startCorporateProject(selectedStartStrategy)) { selectedStartStrategy = null; mode = 'project'; renderOverlay(); renderHomeIntegration(); }
       return;
     }
     const strategy = event.target.closest('[data-cp-strategy]');
     if (strategy) { state.chooseCorporateProjectStrategy(strategy.dataset.cpStrategy); renderOverlay(); return; }
-    if (event.target.closest('[data-cp-balanced]')) { applyBalancedDistribution(); renderOverlay(); return; }
     if (event.target.closest('[data-cp-confirm-distribution]')) { state.confirmCorporateProjectDistribution(); renderOverlay(); return; }
+    if (event.target.closest('[data-cp-redistribute]')) { state.redistributeCorporateProjectTeam(); renderOverlay(); return; }
     if (event.target.closest('[data-cp-cancel]')) { mode = 'cancel'; renderOverlay(); return; }
     if (event.target.closest('[data-cp-cancel-back]')) { mode = 'project'; renderOverlay(); return; }
     if (event.target.closest('[data-cp-cancel-confirm]')) {
@@ -385,7 +419,7 @@ export function bindCorporateProjectsUI(state) {
 
   document.addEventListener('click', event => {
     if (state.stage !== 'corporation') return;
-    if (event.target.closest('[data-cp-create]')) { mode = 'start-confirm'; overlay.classList.remove('hidden'); renderOverlay(); return; }
+    if (event.target.closest('[data-cp-create]')) { selectedStartStrategy = null; mode = 'start-confirm'; overlay.classList.remove('hidden'); shell.classList.add('cp-overlay-open'); renderOverlay(); return; }
     if (event.target.closest('[data-cp-open]')) { openProject(); return; }
     if (event.target.closest('[data-cp-product-details]')) { mode = 'product'; overlay.classList.remove('hidden'); renderOverlay(); }
   });
@@ -400,6 +434,7 @@ export function bindCorporateProjectsUI(state) {
       if (events.some(item => item.type === 'phase-transition')) showNotice('Code Cloud завершил этап. Требуется распределить команду.');
       else if (events.some(item => item.type === 'major-event')) showNotice('Code Cloud требует вашего решения.');
     }
+    renderMiniCard();
     if (events.some(item => item.type === 'problem-detected') && isOpen()) showNotice('Проверка обнаружила новую проблему Code Cloud.');
   }
 
@@ -413,17 +448,18 @@ export function bindCorporateProjectsUI(state) {
     processTickEvents(events);
     if (now - lastSave >= 1000) { lastSave = now; state.saveCorporationProgress(); state.emitChange(); }
     if (isOpen() && mode === 'project' && current.phaseState === 'active' && !current.majorEvent?.pending && !draggingEmployee && now - lastRender >= 1000) { lastRender = now; renderOverlay(); }
-    else if (!isOpen()) renderHomeIntegration();
+    else if (!isOpen()) { renderHomeIntegration(); renderMiniCard(); }
   }, 250);
 
   state.addEventListener('change', () => {
     renderHomeIntegration();
+    renderMiniCard();
   });
-  window.addEventListener('corporation-home-rendered', renderHomeIntegration);
-  window.addEventListener('corporation-region-opened', event => { if (event.detail === 'home') setTimeout(renderHomeIntegration, 0); });
+  window.addEventListener('corporation-market-rendered', event => { if (event.detail === 'home') setTimeout(renderHomeIntegration, 0); });
   window.addEventListener('stage-change', event => {
     lastTick = performance.now();
-    if (event.detail !== 'corporation') overlay.classList.add('hidden');
-    else setTimeout(renderHomeIntegration, 0);
+    if (event.detail !== 'corporation') { overlay.classList.add('hidden'); shell.classList.remove('cp-overlay-open'); }
+    else setTimeout(() => { renderHomeIntegration(); renderMiniCard(); }, 0);
   });
+  renderMiniCard();
 }

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CORPORATE_PROJECT_CONFIG,
   LAUNCH_RESULTS,
+  PROJECT_PHASES,
   PROJECT_ROLES,
   activeRoleCounts,
   addReadiness,
@@ -16,9 +18,11 @@ import {
   launchCategory,
   nexoraMarketScore,
   overloadPenalty,
+  phaseReadinessEfficiency,
   releaseCodeCloud,
   releaseSummaryText,
   releaseEmployeeFromTask,
+  requestFinalRedistribution,
   restoreCorporateProject,
   rollLaunchIncident,
   serializeCorporateProject,
@@ -31,7 +35,7 @@ import {
 } from '../src/game/corporateProjectRules.js';
 
 const fixed = value => () => value;
-const ROLE_PLAN = ['development', 'development', 'development', 'testing', 'testing', 'systems', 'systems', 'promotion'];
+const ROLE_PLAN = ['development', 'development', 'development', 'development', 'testing', 'testing', 'systems', 'systems', 'promotion', 'promotion'];
 
 function activeProject(strategy = 'quality', roles = ROLE_PLAN) {
   const project = createCodeCloudProject(fixed(0.5), 1000);
@@ -50,19 +54,23 @@ function assignRequirements(project, task, kind) {
   }
 }
 
-test('employee efficiency follows the 0-8 diminishing-return curve', () => {
+test('employee efficiency follows the 0-10 diminishing-return curve', () => {
   assert.equal(employeeEfficiency(0), 0);
   assert.equal(employeeEfficiency(1), 1);
   assert.equal(employeeEfficiency(4), 3.25);
   assert.equal(employeeEfficiency(8), 4.5);
+  assert.equal(employeeEfficiency(9), 4.65);
+  assert.equal(employeeEfficiency(10), 4.75);
   assert.equal(employeeEfficiency(-10), 0);
-  assert.equal(employeeEfficiency(20), 4.5);
+  assert.equal(employeeEfficiency(20), 4.75);
 });
 
-test('development stops at zero employees and strategy speed modifiers work', () => {
-  const noDevelopment = activeProject('quality', ['testing', 'testing', 'testing', 'systems', 'systems', 'promotion', 'promotion', 'promotion']);
+test('weighted readiness can progress without developers and strategy modifiers work', () => {
+  const noDevelopment = activeProject('quality', ['testing', 'testing', 'testing', 'testing', 'systems', 'systems', 'systems', 'promotion', 'promotion', 'promotion']);
+  noDevelopment.phase = 3;
+  noDevelopment.readiness = 60;
   tickCorporateProject(noDevelopment, 10, fixed(0.5));
-  assert.equal(noDevelopment.readiness, 0);
+  assert.ok(noDevelopment.readiness > 60);
 
   const quality = activeProject('quality');
   const speed = activeProject('speed');
@@ -107,14 +115,14 @@ test('phase boundaries 25, 60, 80 and 100 require normal progression', () => {
   assert.equal(project.releaseAvailable, true);
 });
 
-test('all eight unique employees must have one phase role', () => {
+test('all ten unique employees must have one phase role', () => {
   const project = createCodeCloudProject(fixed(0.5));
   chooseProjectStrategy(project, 'quality');
   assert.equal(validatePhaseAssignment(project), false);
   project.employees.forEach((employee, index) => setEmployeeRole(project, employee.id, ROLE_PLAN[index]));
   assert.equal(validatePhaseAssignment(project), true);
-  assert.equal(new Set(project.employees.map(employee => employee.id)).size, 8);
-  assert.equal(Object.keys(project.assignments).length, 8);
+  assert.equal(new Set(project.employees.map(employee => employee.id)).size, 10);
+  assert.equal(Object.keys(project.assignments).length, 10);
 });
 
 test('temporary tasks remove employees from base work and return them once', () => {
@@ -130,7 +138,7 @@ test('temporary tasks remove employees from base work and return them once', () 
 });
 
 test('hidden problems escalate without testing and testing detection respects strategies', () => {
-  const zeroTesting = activeProject('quality', Array(8).fill('development'));
+  const zeroTesting = activeProject('quality', Array(10).fill('development'));
   const hidden = spawnProblem(zeroTesting, 'key_function', fixed(0.5), true);
   const severity = hidden.severity;
   tickCorporateProject(zeroTesting, 10, fixed(0.5));
@@ -280,11 +288,11 @@ test('fully staffed special task completes and returns its employees', () => {
   assert.deepEqual(project.specialTask.assigned, []);
   assert.ok(project.audience > audienceBefore);
   assert.ok(project.coverage > coverageBefore);
-  assert.equal(Object.values(activeRoleCounts(project)).reduce((sum, count) => sum + count, 0), 8);
+  assert.equal(Object.values(activeRoleCounts(project)).reduce((sum, count) => sum + count, 0), 10);
 });
 
 test('systems and promotion require staff, use phase modifiers, mass promotion is stronger and values clamp', () => {
-  const none = activeProject('quality', Array(8).fill('development'));
+  const none = activeProject('quality', Array(10).fill('development'));
   const technical = none.technicalReadiness;
   const audience = none.audience;
   tickCorporateProject(none, 10, fixed(0.5));
@@ -539,9 +547,134 @@ test('balance sanity: waiting long after Nexora release lowers the result', () =
 });
 
 test('release summary treats limited audience as a negative factor', () => {
-  const text = releaseSummaryText({ factors: ['опережение Nexora', 'слабая техническая готовность', 'ограниченный интерес аудитории'] });
-  assert.match(text, /благодаря опережению Nexora/);
-  assert.match(text, /помешали: слабая техническая готовность и ограниченный интерес аудитории/);
+  const text = releaseSummaryText({ category: 'normal', factors: ['опережение Nexora', 'слабая техническая готовность', 'ограниченный интерес аудитории'] });
+  assert.match(text, /рабочий старт/);
+  assert.match(text, /Помешали слабая техническая готовность и ограниченный интерес аудитории/);
+});
+
+test('all four phases use the agreed weighted readiness model', () => {
+  assert.deepEqual(PROJECT_PHASES[1].readinessWeights, { development: 0.7, systems: 0.2, testing: 0.05, promotion: 0.05 });
+  assert.deepEqual(PROJECT_PHASES[2].readinessWeights, { development: 0.5, testing: 0.25, systems: 0.2, promotion: 0.05 });
+  assert.deepEqual(PROJECT_PHASES[3].readinessWeights, { systems: 0.4, promotion: 0.3, testing: 0.2, development: 0.1 });
+  assert.deepEqual(PROJECT_PHASES[4].readinessWeights, { testing: 0.4, systems: 0.25, promotion: 0.25, development: 0.1 });
+  const project = activeProject('quality');
+  const counts = activeRoleCounts(project);
+  const expected = employeeEfficiency(counts.development) * 0.9 * 0.7
+    + employeeEfficiency(counts.testing) * 1.25 * 0.05
+    + employeeEfficiency(counts.systems) * 0.2
+    + employeeEfficiency(counts.promotion) * 0.05;
+  assert.ok(Math.abs(phaseReadinessEfficiency(project, counts) - expected) < 1e-9);
+});
+
+test('Nexora also starts after 60 active seconds and launch timing is counted from that moment', () => {
+  const project = activeProject('quality', Array(10).fill('development'));
+  assert.ok(project.nexora.launchAt >= 150 && project.nexora.launchAt <= 190);
+  for (let index = 0; index < 29; index += 1) {
+    tickCorporateProject(project, 2, fixed(0.5));
+    project.readiness = 0;
+  }
+  assert.equal(project.nexora.started, false);
+  tickCorporateProject(project, 2, fixed(0.5));
+  project.readiness = 0;
+  assert.equal(project.nexora.started, true);
+  assert.equal(project.nexora.elapsed, 0);
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.nexora.elapsed, 2);
+});
+
+test('100% enters final redistribution and non-development work continues without a softlock', () => {
+  const project = activeProject('quality');
+  project.phase = 4;
+  project.readiness = 99.99;
+  project.majorPlan = [];
+  addReadiness(project, 1);
+  assert.equal(project.readiness, 100);
+  assert.equal(project.phaseState, 'distribution');
+  assert.equal(project.developmentComplete, true);
+  const finalRoles = ['testing', 'testing', 'testing', 'testing', 'systems', 'systems', 'systems', 'promotion', 'promotion', 'promotion'];
+  project.employees.forEach((employee, index) => setEmployeeRole(project, employee.id, finalRoles[index]));
+  assert.equal(confirmPhaseAssignment(project, fixed(0.5)), true);
+  const before = { coverage: project.coverage, technical: project.technicalReadiness, audience: project.audience };
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.readiness, 100);
+  assert.ok(project.coverage > before.coverage);
+  assert.ok(project.technicalReadiness > before.technical);
+  assert.ok(project.audience > before.audience);
+  assert.equal(requestFinalRedistribution(project), true);
+  assert.equal(project.phaseState, 'distribution');
+  project.employees.forEach((employee, index) => setEmployeeRole(project, employee.id, finalRoles[index]));
+  assert.equal(confirmPhaseAssignment(project, fixed(0.5)), true);
+  assert.equal(requestFinalRedistribution(project), true);
+});
+
+test('ordinary events respect the phase quiet time and shared cooldown', () => {
+  const project = activeProject();
+  project.readiness = 10;
+  project.problemPlan[1] = [
+    { id: 'quiet-first', at: 0, spawned: false },
+    { id: 'quiet-second', at: 0, spawned: false }
+  ];
+  for (let index = 0; index < 6; index += 1) tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.problems.length, 0);
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.problems.length, 1);
+  for (let index = 0; index < 7; index += 1) tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.problems.length, 1);
+  tickCorporateProject(project, 2, fixed(0.5));
+  assert.equal(project.problems.length, 2);
+});
+
+test('legacy eight-person saves migrate to ten employees without losing active roles', () => {
+  const project = activeProject();
+  const raw = serializeCorporateProject(project);
+  raw.version = 1;
+  raw.employees = raw.employees.slice(0, 8);
+  raw.assignments = Object.fromEntries(Object.entries(raw.assignments).slice(0, 8));
+  const restored = restoreCorporateProject(raw);
+  assert.equal(restored.employees.length, 10);
+  assert.equal(validatePhaseAssignment(restored), true);
+  assert.deepEqual(restored.employees.slice(0, 8).map(employee => restored.assignments[employee.id]), raw.employees.map(employee => raw.assignments[employee.id]));
+});
+
+test('release summary tone matches every category and weak results make no confident claim', () => {
+  const categories = ['failed', 'weak', 'normal', 'successful', 'excellent'];
+  const texts = categories.map(category => releaseSummaryText({ category, factors: [] }));
+  assert.match(texts[0], /провалился/);
+  assert.match(texts[1], /слабо/);
+  assert.doesNotMatch(texts[1], /хорош|уверенн/i);
+  assert.match(texts[2], /рабочий/);
+  assert.match(texts[3], /уверенно/);
+  assert.match(texts[4], /отличного/);
+});
+
+test('balance simulation keeps normal no-distraction completion in the target windows', () => {
+  const phasePlans = {
+    1: ['development', 'development', 'development', 'development', 'development', 'testing', 'testing', 'systems', 'systems', 'promotion'],
+    2: ['development', 'development', 'development', 'development', 'testing', 'testing', 'testing', 'systems', 'systems', 'promotion'],
+    3: ['development', 'testing', 'testing', 'systems', 'systems', 'systems', 'systems', 'promotion', 'promotion', 'promotion'],
+    4: ['development', 'testing', 'testing', 'testing', 'testing', 'systems', 'systems', 'systems', 'promotion', 'promotion']
+  };
+  for (const strategy of ['quality', 'speed', 'mass']) {
+    const project = createCodeCloudProject(fixed(0.5));
+    chooseProjectStrategy(project, strategy);
+    project.majorPlan = [];
+    project.nextOpportunityIn = 10_000;
+    let seconds = 0;
+    let toEighty = null;
+    while (project.readiness < 100 && seconds < 360) {
+      if (project.phaseState === 'distribution') {
+        project.employees.forEach((employee, index) => setEmployeeRole(project, employee.id, phasePlans[project.phase][index]));
+        confirmPhaseAssignment(project, fixed(0.5));
+        project.problemPlan[project.phase] = [];
+      }
+      tickCorporateProject(project, 0.5, fixed(0.5));
+      seconds += 0.5;
+      if (toEighty === null && project.readiness >= 80) toEighty = seconds;
+    }
+    assert.ok(toEighty >= 180 && toEighty <= 210, `${strategy} reached 80% in ${toEighty}s`);
+    assert.ok(seconds >= 225 && seconds <= 255, `${strategy} reached 100% in ${seconds}s`);
+    if (strategy === 'speed') assert.ok(seconds <= 240, `speed completed in ${seconds}s`);
+  }
 });
 
 test('all configured roles are valid assignment targets', () => {

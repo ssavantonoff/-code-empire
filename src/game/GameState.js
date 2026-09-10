@@ -7,6 +7,7 @@ import {
   createCodeCloudProject,
   releaseCodeCloud,
   releaseEmployeeFromTask,
+  requestFinalRedistribution,
   resolveMajorEvent,
   restoreCorporateProject,
   serializeCorporateProject,
@@ -333,10 +334,12 @@ export class GameState extends EventTarget {
     return true;
   }
 
-  startCorporateProject(rng = Math.random) {
-    if (this.stage !== 'corporation' || this.corporationProducts?.codeCloud || this.corporateProject && this.corporateProject.status !== 'cancelled' || this.money < CORPORATE_PROJECT_CONFIG.investment) return false;
+  startCorporateProject(strategy, rng = Math.random) {
+    if (this.stage !== 'corporation' || !strategy || this.corporationProducts?.codeCloud || this.corporateProject && this.corporateProject.status !== 'cancelled' || this.money < CORPORATE_PROJECT_CONFIG.investment) return false;
+    const project = createCodeCloudProject(rng);
+    if (!chooseProjectStrategy(project, strategy)) return false;
     this.money -= CORPORATE_PROJECT_CONFIG.investment;
-    this.corporateProject = createCodeCloudProject(rng);
+    this.corporateProject = project;
     this.saveCorporationProgress();
     this.emitChange();
     return true;
@@ -358,6 +361,13 @@ export class GameState extends EventTarget {
 
   confirmCorporateProjectDistribution(rng = Math.random) {
     if (!confirmPhaseAssignment(this.corporateProject, rng)) return false;
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  redistributeCorporateProjectTeam() {
+    if (!requestFinalRedistribution(this.corporateProject)) return false;
     this.saveCorporationProgress();
     this.emitChange();
     return true;
