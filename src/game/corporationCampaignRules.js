@@ -60,6 +60,18 @@ export const EUROPE_CAMPAIGN_OBJECTIVES = {
 
 export const DEFAULT_EUROPE_ALLOCATION = { product: 4, promotion: 3, pricing: 3 };
 
+const EUROPE_CAMPAIGN_INCOME_TOTALS = [0, 12_000, 21_000, 27_000, 31_000];
+
+export function getEuropeCampaignIncomePerSecond(successfulCampaigns) {
+  const value = Number(successfulCampaigns);
+  const count = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  return count <= 4 ? EUROPE_CAMPAIGN_INCOME_TOTALS[count] : 31_000 + (count - 4) * 3_000;
+}
+
+export function getEuropeCampaignReputationReward(outcome) {
+  return { partial: 3, success: 4, major: 5 }[outcome] ?? 0;
+}
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function getEuropeCampaignForecast({

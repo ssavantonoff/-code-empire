@@ -89,7 +89,7 @@ export function bindCorporationMapZoom(state){
     const lockClass=currentRegion==='north-america'?'na':currentRegion==='asia'?'asia':currentRegion==='south'?'south':null;
     if(lockClass)currentWorld.querySelector(`.corp-lock.${lockClass}`)?.classList.add('is-selected-lock');
     const card=makeLockedCard(currentWorld);card.classList.toggle('visible',locked);
-    const northAmericaGoal=currentRegion==='north-america'?`<small>${Number(state.corporationEuropeShare||0)>=30?'✅':'⬜'} Доля Европы 30%<br>${Number(state.reputation||0)>=50?'✅':'⬜'} Репутация Code Empire 50%<br>${Number(state.corporationEuropeDevelopmentTotal||0)>=3?'✅':'⬜'} Три уровня развития</small>`:'<small>Регион пока закрыт.<br>Сначала развивай доступные рынки.</small>';
+    const northAmericaGoal=currentRegion==='north-america'?`<small>${Number(state.reputation||0)>=40?'✅':'⬜'} Репутация Code Empire 40%<br>${Number(state.corporationEuropeCampaignsWon||0)>=1?'✅':'⬜'} Одна успешная кампания в Европе</small>`:'<small>Регион пока закрыт.<br>Сначала развивай доступные рынки.</small>';
     card.innerHTML=locked?`<b>🔒</b><strong>${REGION_LABELS[currentRegion]}</strong>${northAmericaGoal}`:'';
   }
 

@@ -1,3 +1,5 @@
+import { getEuropeCampaignIncomePerSecond } from '../game/corporationCampaignRules.js';
+
 const STRATEGY_PRESSURE = {
   quality: { nexora: .60, veltrix: .15, other: .25 },
   ads: { nexora: .35, veltrix: .35, other: .30 },
@@ -68,14 +70,13 @@ export function bindCorporationEuropeMarket(state){
     const previous=lastShare,rawGain=Math.max(0,rawShare-previous);
     if(rawGain<=.01)return null;
     const factor=campaignFactor(),adjustedGain=Math.max(1.5,round1(rawGain*factor)),adjustedShare=Math.min(60,round1(previous+adjustedGain));
-    const incomePerShare=rawShare>0?Number(state.corporationEuropeIncomePerSecond||0)/rawShare:0;
     state.corporationEuropeShare=adjustedShare;
-    state.corporationEuropeIncomePerSecond=Math.round(adjustedShare*incomePerShare);
     const actualGain=round1(adjustedShare-previous);
     const firstWin=Number(state.corporationEuropeCampaignsWon||0)===0;
     const strategy=state.corporationEuropeLastCampaignStrategy||'ads';
     const losses=takeShareFromRivals(actualGain,strategy);
     state.corporationEuropeCampaignsWon=Number(state.corporationEuropeCampaignsWon||0)+1;
+    state.corporationEuropeIncomePerSecond=getEuropeCampaignIncomePerSecond(state.corporationEuropeCampaignsWon);
     return {rawGain,adjustedGain:actualGain,factor,losses,firstWin};
   }
 
@@ -107,7 +108,7 @@ export function bindCorporationEuropeMarket(state){
     if(state.stage!=='corporation'||Number(state.corporationEuropeCampaignsWon||0)>0)return;
     state.corporationEuropeLastCampaignStrategy='quality';
     state.corporationEuropeShare=9;
-    state.corporationEuropeIncomePerSecond=9*1400;
+    state.corporationEuropeIncomePerSecond=0;
     adjustSuccessfulCampaign(9);
     lastShare=Number(state.corporationEuropeShare||0);
     applyOutcome('success');
@@ -120,9 +121,9 @@ export function bindCorporationEuropeMarket(state){
     state.corporationEuropeNexoraShare=28;
     state.corporationEuropeVeltrixShare=23;
     state.corporationEuropeOtherShare=19;
-    state.corporationEuropeIncomePerSecond=42_000;
     state.corporationEuropeCampaignsWon=Math.max(3,Number(state.corporationEuropeCampaignsWon||0));
-    state.setReputation(Math.max(50,Number(state.reputation||0)),false);
+    state.corporationEuropeIncomePerSecond=getEuropeCampaignIncomePerSecond(state.corporationEuropeCampaignsWon);
+    state.setReputation(Math.max(40,Number(state.reputation||0)),false);
     state.corporationEuropeProspects=Math.max(90,Number(state.corporationEuropeProspects||0));
     state.corporationEuropeCompetition=Math.min(60,Number(state.corporationEuropeCompetition||70));
     state.corporationEuropeDevelopment={product:Math.max(1,Number(state.corporationEuropeDevelopment?.product||0)),promotion:Math.max(1,Number(state.corporationEuropeDevelopment?.promotion||0)),presence:Math.max(1,Number(state.corporationEuropeDevelopment?.presence||0))};

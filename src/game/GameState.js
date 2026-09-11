@@ -14,6 +14,10 @@ import {
   setEmployeeRole,
   tickCorporateProject
 } from './corporateProjectRules.js';
+import {
+  getEuropeCampaignIncomePerSecond,
+  getEuropeCampaignReputationReward
+} from './corporationCampaignRules.js';
 
 const CORPORATION_SAVE_KEY = 'code-empire-corporation-v1';
 
@@ -281,26 +285,25 @@ export class GameState extends EventTarget {
     return Object.values(this.corporationEuropeDevelopment || {}).reduce((sum, level) => sum + Number(level || 0), 0);
   }
   get corporationNorthAmericaUnlocked() {
-    return Number(this.corporationEuropeShare || 0) >= 30
-      && Number(this.reputation || 0) >= 50
-      && this.corporationEuropeDevelopmentTotal >= 3;
+    return Number(this.reputation || 0) >= 40
+      && Number(this.corporationEuropeCampaignsWon || 0) >= 1;
   }
 
   applyCorporationEuropeOutcome(outcome) {
     if (!['major', 'success', 'partial', 'failure', 'abort'].includes(outcome)) return false;
     const clamp = value => Math.max(0, Math.min(100, Math.round(value)));
     if (outcome === 'major') {
-      this.changeReputation(6, false);
+      this.changeReputation(getEuropeCampaignReputationReward(outcome), false);
       this.corporationEuropeProspects = clamp(this.corporationEuropeProspects + 8);
       this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition - 6);
       this.corporationEuropeSetback = Math.max(0, this.corporationEuropeSetback - 1);
     } else if (outcome === 'success') {
-      this.changeReputation(6, false);
+      this.changeReputation(getEuropeCampaignReputationReward(outcome), false);
       this.corporationEuropeProspects = clamp(this.corporationEuropeProspects + 6);
       this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition - 5);
       this.corporationEuropeSetback = Math.max(0, this.corporationEuropeSetback - 1);
     } else if (outcome === 'partial') {
-      this.changeReputation(6, false);
+      this.changeReputation(getEuropeCampaignReputationReward(outcome), false);
       this.corporationEuropeProspects = clamp(this.corporationEuropeProspects + 1);
       this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 2);
     } else if (outcome === 'failure') {
@@ -429,6 +432,7 @@ export class GameState extends EventTarget {
       corporationBaseIncomePerSecond: this.corporationBaseIncomePerSecond,
       corporationEuropeShare: this.corporationEuropeShare,
       corporationEuropeIncomePerSecond: this.corporationEuropeIncomePerSecond,
+      corporationEuropeIncomeCurveVersion: 1,
       corporationEuropeProspects: this.corporationEuropeProspects,
       corporationEuropeCompetition: this.corporationEuropeCompetition,
       corporationEuropeSetback: this.corporationEuropeSetback,
@@ -465,6 +469,12 @@ export class GameState extends EventTarget {
       if (!raw || raw.version !== 1 || !raw.corporateProject && !raw.corporationProducts?.codeCloud) return false;
       const numeric = ['money', 'reputation', 'corporationBaseIncomePerSecond', 'corporationEuropeShare', 'corporationEuropeIncomePerSecond', 'corporationEuropeProspects', 'corporationEuropeCompetition', 'corporationEuropeSetback', 'corporationEuropeCampaignsWon', 'corporationEuropeNexoraShare', 'corporationEuropeVeltrixShare', 'corporationEuropeOtherShare'];
       numeric.forEach(key => { if (Number.isFinite(Number(raw[key]))) this[key] = Number(raw[key]); });
+      if (!Number.isFinite(Number(raw.corporationEuropeCampaignsWon)) && Number(raw.corporationEuropeShare || 0) > 0) {
+        this.corporationEuropeCampaignsWon = 1;
+      }
+      if (raw.corporationEuropeIncomeCurveVersion !== 1) {
+        this.corporationEuropeIncomePerSecond = getEuropeCampaignIncomePerSecond(this.corporationEuropeCampaignsWon);
+      }
       this.stage = 'corporation';
       this.companyCorporationCreated = true;
       this.corporationEuropeLastOutcome = raw.corporationEuropeLastOutcome || this.corporationEuropeLastOutcome;
