@@ -52,7 +52,7 @@ export function bindCorporationUI(state){
   const competitionLabel=()=>state.corporationEuropeCompetitionLabel||(state.corporationEuropeCompetition>=85?'Очень высокая':state.corporationEuropeCompetition>=65?'Высокая':state.corporationEuropeCompetition>=45?'Средняя':'Низкая');
   const europeStatus=()=>state.corporationEuropeStatus||'Первые позиции';
   const campaignFactor=()=>Math.max(.35,Math.min(1.15,1+(Number(state.corporationEuropeProspects||80)-80)*.015-(Number(state.corporationEuropeCompetition||70)-70)*.015-Math.max(0,Number(state.corporationEuropeSetback||0))*.15));
-  let campaign=null,timer=null,passiveCarry=0,lastPassive=performance.now(),introSeen=false,panelMode='europe';
+  let campaign=null,timer=null,passiveCarry=0,lastPassive=performance.now(),panelMode='europe';
   let campaignPlan={strategyId:'quality',objectiveId:'expansion',allocation:{...DEFAULT_EUROPE_ALLOCATION}};
   const lastEventIds=[null,null,null,null];
 
@@ -253,8 +253,6 @@ export function bindCorporationUI(state){
     window.dispatchEvent(new CustomEvent('corporation-campaign-state-changed'));
   }
 
-  function renderIntro(){enterCorporationView();screen.innerHTML=worldMarkup()+`<div class="corp-intro"><div class="corp-globe">🌍</div><div class="corp-kicker">Глава 5 · Corporation</div><h1>Code Empire стала корпорацией</h1><p>Теперь перед тобой не офис, а весь мировой рынок. Выбирай регионы на карте и шаг за шагом расширяй присутствие компании.</p><div class="corp-intro-bonus"><small>Стартовый капитал корпорации</small><b>+5 000 000 ₽</b><small>Для первого выхода на новый рынок.</small></div><button id="corp-enter-world">Открыть карту</button></div>`;screen.querySelector('#corp-side')?.classList.add('hidden');screen.querySelector('#corp-enter-world')?.addEventListener('click',()=>{introSeen=true;renderWorld(null);});}
-
   function renderLocked(titleText,icon){renderWorld(null);const host=side();if(!host)return;host.classList.remove('hidden');host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Corporation</div><h2>${icon} ${titleText}</h2></div><button class="corp-close">✕</button></div><div class="corp-locked-panel"><div class="lock">🔒</div><p>Этот раздел откроется позже. Сейчас проверяем основу Corporation — карту мира и выход в Европу.</p></div>`;bindClose();}
 
   window.addEventListener('corporation-request-region',event=>{
@@ -262,7 +260,6 @@ export function bindCorporationUI(state){
     if(screen.querySelector('.corp-world')){openRegion(event.detail);return;}
     renderWorld(event.detail);
   });
-  window.addEventListener('corporation-dev-open-world',()=>{if(state.stage==='corporation'){introSeen=true;renderWorld(null);}});
   window.addEventListener('corporation-dev-campaign-event',()=>{if(!campaign||campaign.activeEvent||campaign.nextCheckpoint>=campaign.checkpoints.length)return;const index=campaign.nextCheckpoint;campaign.activeEvent=pickEvent(index);campaign.nextCheckpoint++;showCampaignEvent();});
   window.addEventListener('corporation-dev-campaign-finish',event=>{if(!campaign)return;campaign.activeEvent=null;campaign.nextCheckpoint=campaign.checkpoints.length;finishCampaign(event.detail);});
 
@@ -274,9 +271,9 @@ export function bindCorporationUI(state){
       screen.classList.add('hidden');game?.classList.remove('hidden');goalsButton?.classList.remove('hidden');
       return;
     }
-    setNavigation();introSeen?renderWorld(null):renderIntro();updateHud();
+    setNavigation();renderWorld(null);updateHud();
   });
   state.addEventListener('change',updateHud);
   setInterval(()=>{const now=performance.now(),dt=(now-lastPassive)/1000;lastPassive=now;if(state.stage!=='corporation')return;passiveCarry+=state.corporationIncomePerSecond*dt;const whole=Math.floor(passiveCarry);if(whole>0){passiveCarry-=whole;state.money+=whole;state.emitChange();}},250);
-  if(state.stage==='corporation'){setNavigation();enterCorporationView();introSeen=true;renderWorld(null);updateHud();}
+  if(state.stage==='corporation'){setNavigation();enterCorporationView();renderWorld(null);updateHud();}
 }

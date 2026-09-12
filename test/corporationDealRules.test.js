@@ -25,6 +25,8 @@ function context(overrides = {}) {
     activated: true,
     hasCodeCloud: false,
     europeCampaignsWon: 0,
+    codeCloudGrace: 0,
+    europeAllianceGrace: 0,
     northAmericaUnlocked: false,
     activeEffectTypes: new Set(),
     acquisitionCooldown: 0,
@@ -48,11 +50,11 @@ function generatorState(overrides = {}) {
   };
 }
 
-test('first and regular Deal intervals cover exactly 0:30–0:45 and 0:55–1:15', () => {
+test('first and regular Deal intervals cover exactly 0:30–0:45 and 1:30–2:00', () => {
   assert.equal(randomDealInterval(DEAL_FIRST_INTERVAL, fixed(0)), 30);
   assert.equal(randomDealInterval(DEAL_FIRST_INTERVAL, fixed(1)), 45);
-  assert.equal(randomDealInterval(DEAL_REGULAR_INTERVAL, fixed(0)), 55);
-  assert.equal(randomDealInterval(DEAL_REGULAR_INTERVAL, fixed(1)), 75);
+  assert.equal(randomDealInterval(DEAL_REGULAR_INTERVAL, fixed(0)), 90);
+  assert.equal(randomDealInterval(DEAL_REGULAR_INTERVAL, fixed(1)), 120);
 });
 
 test('first Deal is selected only from the onboarding pool', () => {
@@ -106,6 +108,16 @@ test('Code Cloud templates require a released product', () => {
     assert.equal(canSpawnDealTemplate(id, context()), false);
     assert.equal(canSpawnDealTemplate(id, context({ hasCodeCloud: true })), true);
   }
+});
+
+test('newly unlocked Deal templates stay gated for their 45-second grace', () => {
+  for (const id of ['code_cloud_license', 'code_cloud_integration', 'white_label']) {
+    assert.equal(canSpawnDealTemplate(id, context({ hasCodeCloud: true, codeCloudGrace: 45 })), false);
+    assert.equal(canSpawnDealTemplate(id, context({ hasCodeCloud: true, codeCloudGrace: 1 })), false);
+    assert.equal(canSpawnDealTemplate(id, context({ hasCodeCloud: true, codeCloudGrace: 0 })), true);
+  }
+  assert.equal(canSpawnDealTemplate('europe_alliance', context({ europeCampaignsWon: 1, europeAllianceGrace: 45 })), false);
+  assert.equal(canSpawnDealTemplate('europe_alliance', context({ europeCampaignsWon: 1, europeAllianceGrace: 0 })), true);
 });
 
 test('active exclusive, Integration, Alliance and White-label effects gate their templates', () => {
@@ -176,8 +188,10 @@ test('all eight templates keep the specified weights and offer/execution duratio
   }
   assert.equal(DEAL_TEMPLATES.startup_investment.options[0].successChance, .75);
   assert.equal(DEAL_TEMPLATES.startup_investment.options[1].successChance, .55);
-  assert.equal(DEAL_TEMPLATES.code_cloud_integration.options[0].reputation, 1);
-  assert.equal(DEAL_TEMPLATES.europe_alliance.options[0].reputation, 1);
+  assert.equal(DEAL_TEMPLATES.code_cloud_integration.options[0].reputation, undefined);
+  assert.equal(DEAL_TEMPLATES.europe_alliance.options[0].reputation, undefined);
+  assert.equal(DEAL_TEMPLATES.strategic_partnership.options[1].reputation, 1);
+  assert.equal(DEAL_TEMPLATES.white_label.options[1].reputation, 1);
 });
 
 test('Tier II scales cash and flat income but not fixed exceptions or non-economic fields', () => {

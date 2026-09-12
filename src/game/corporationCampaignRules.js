@@ -69,7 +69,7 @@ export function getEuropeCampaignIncomePerSecond(successfulCampaigns) {
 }
 
 export function getEuropeCampaignReputationReward(outcome) {
-  return { partial: 3, success: 4, major: 5 }[outcome] ?? 0;
+  return { partial: 2, success: 3, major: 4 }[outcome] ?? 0;
 }
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));

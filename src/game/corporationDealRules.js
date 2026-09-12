@@ -69,7 +69,7 @@ export const DEAL_TEMPLATES = {
     counterpartPool: 'technology', offerDuration: 90, executionDuration: 50, prerequisite: 'code_cloud',
     description: 'Крупная платформа предлагает встроить Code Cloud в свою экосистему.',
     options: [
-      { id: 'integration', label: 'Провести интеграцию', cost: 1_500_000, modifier: .5, effectDuration: 300, effectType: DEAL_EFFECT_TYPES.integration, target: 'codeCloud', reputation: 1 }
+      { id: 'integration', label: 'Провести интеграцию', cost: 1_500_000, modifier: .5, effectDuration: 300, effectType: DEAL_EFFECT_TYPES.integration, target: 'codeCloud' }
     ]
   },
   europe_alliance: {
@@ -77,7 +77,7 @@ export const DEAL_TEMPLATES = {
     counterpartPool: 'europe', offerDuration: 105, executionDuration: 45, prerequisite: 'europe',
     description: 'Европейский партнёр предлагает совместное продвижение и инфраструктурное сотрудничество.',
     options: [
-      { id: 'alliance', label: 'Заключить альянс', cost: 1_000_000, modifier: .3, effectDuration: 300, effectType: DEAL_EFFECT_TYPES.europeAlliance, target: 'europe', reputation: 1 }
+      { id: 'alliance', label: 'Заключить альянс', cost: 1_000_000, modifier: .3, effectDuration: 300, effectType: DEAL_EFFECT_TYPES.europeAlliance, target: 'europe' }
     ]
   },
   white_label: {
@@ -98,7 +98,8 @@ export const DEAL_TEMPLATES = {
 
 export const FIRST_DEAL_TEMPLATE_IDS = ['corporate_client', 'startup_investment', 'strategic_partnership'];
 export const DEAL_FIRST_INTERVAL = [30, 45];
-export const DEAL_REGULAR_INTERVAL = [55, 75];
+export const DEAL_REGULAR_INTERVAL = [90, 120];
+export const DEAL_MILESTONE_GRACE = 45;
 export const ACQUISITION_COOLDOWN = 480;
 export const MAX_PENDING_DEALS = 3;
 export const MAX_DEAL_HISTORY = 20;
@@ -135,7 +136,8 @@ export function createDefaultCorporationDealsState() {
     recentTemplateIds: [],
     history: [],
     nextDealId: 1,
-    acquisitionCooldown: 0
+    acquisitionCooldown: 0,
+    eligibilityGrace: { codeCloud: 0, europeAlliance: 0 }
   };
 }
 
@@ -154,7 +156,11 @@ export function normalizeCorporationDealsState(raw) {
     recentTemplateIds: Array.isArray(raw.recentTemplateIds) ? raw.recentTemplateIds.filter(id => DEAL_TEMPLATES[id]).slice(-2) : [],
     history: Array.isArray(raw.history) ? clone(raw.history).slice(-MAX_DEAL_HISTORY) : [],
     nextDealId: Math.max(1, Math.floor(finite(raw.nextDealId, 1))),
-    acquisitionCooldown: finite(raw.acquisitionCooldown)
+    acquisitionCooldown: finite(raw.acquisitionCooldown),
+    eligibilityGrace: {
+      codeCloud: finite(raw.eligibilityGrace?.codeCloud),
+      europeAlliance: finite(raw.eligibilityGrace?.europeAlliance)
+    }
   };
 }
 
@@ -175,6 +181,8 @@ export function dealGenerationContext(state) {
     activated: Boolean(state?.corporationDeals?.activated),
     hasCodeCloud: Boolean(state?.corporationProducts?.codeCloud),
     europeCampaignsWon: Number(state?.corporationEuropeCampaignsWon || 0),
+    codeCloudGrace: Number(state?.corporationDeals?.eligibilityGrace?.codeCloud || 0),
+    europeAllianceGrace: Number(state?.corporationDeals?.eligibilityGrace?.europeAlliance || 0),
     northAmericaUnlocked: Boolean(state?.corporationNorthAmericaUnlocked),
     activeEffectTypes: new Set(effects.filter(effect => Number(effect.remainingDuration || 0) > 0).map(effect => effect.type)),
     acquisitionCooldown: Number(state?.corporationDeals?.acquisitionCooldown || 0),
@@ -193,6 +201,8 @@ export function canSpawnDealTemplate(templateOrId, context) {
   if (!template || !context?.activated) return false;
   if (template.prerequisite === 'code_cloud' && !context.hasCodeCloud) return false;
   if (template.prerequisite === 'europe' && context.europeCampaignsWon < 1) return false;
+  if (template.prerequisite === 'code_cloud' && context.codeCloudGrace > 0) return false;
+  if (template.id === 'europe_alliance' && context.europeAllianceGrace > 0) return false;
   if (template.id === 'code_cloud_license' && context.activeEffectTypes?.has(DEAL_EFFECT_TYPES.exclusiveLicense)) return false;
   if (template.id === 'code_cloud_integration' && context.activeEffectTypes?.has(DEAL_EFFECT_TYPES.integration)) return false;
   if (template.id === 'europe_alliance' && context.activeEffectTypes?.has(DEAL_EFFECT_TYPES.europeAlliance)) return false;

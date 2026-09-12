@@ -7,6 +7,7 @@ export function bindCompanyDev(state){
     const add=(selector,dataset,text)=>{if(panel.querySelector(selector))return;const b=document.createElement('button');b.type='button';Object.assign(b.dataset,dataset);b.textContent=text;if(reset?.parentElement)reset.parentElement.insertBefore(b,reset);else panel.appendChild(b);};
     add('[data-company-dev="company"]',{companyDev:'company'},'Открыть IT-компанию');
     add('[data-company-dev="corporation"]',{companyDev:'corporation'},'🌍 Открыть Corporation');
+    add('[data-company-dev="corporation-transition"]',{companyDev:'corporation-transition'},'🎬 Повторить переход Corporation');
     add('[data-dev="company-goals"]',{dev:'company-goals'},'✓ Все цели Company');
     add('[data-company-dev="corp-money"]',{companyDev:'corp-money'},'+10 000 000 ₽ · Corporation');
     add('[data-company-dev="europe-first-win"]',{companyDev:'europe-first-win'},'🇪🇺 После 1-й кампании');
@@ -48,15 +49,15 @@ export function bindCompanyDev(state){
     if(state.stage!=='company')return;
     completeCompanyGoals();
     state.money=Math.max(state.money,30_000_000);
-    if(!state.createCorporation(0,0))return;
+    if(!state.createCorporation(0,5_000_000))return;
     document.querySelector('#panel')?.classList.add('hidden');
-    window.dispatchEvent(new CustomEvent('stage-change',{detail:'corporation'}));
-    queueMicrotask(()=>window.dispatchEvent(new CustomEvent('corporation-dev-open-world')));
+    window.dispatchEvent(new CustomEvent('corporation-transition-start'));
   }
   window.addEventListener('keydown',event=>{if(event.key.toLowerCase()!=='d'||event.repeat)return;const target=event.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement)return;queueMicrotask(ensureCompanyButton);});
   document.addEventListener('click',event=>{
     const company=event.target.closest?.('[data-company-dev="company"]');if(company){event.preventDefault();event.stopImmediatePropagation();openCompanyFromDev();return;}
     const corporation=event.target.closest?.('[data-company-dev="corporation"]');if(corporation){event.preventDefault();event.stopImmediatePropagation();openCorporationFromDev();return;}
+    const transition=event.target.closest?.('[data-company-dev="corporation-transition"]');if(transition){event.preventDefault();event.stopImmediatePropagation();if(state.stage==='corporation')window.dispatchEvent(new CustomEvent('corporation-transition-replay'));return;}
     const corporationMoney=event.target.closest?.('[data-company-dev="corp-money"]');if(corporationMoney){event.preventDefault();event.stopImmediatePropagation();if(state.stage==='corporation')state.addMoney(10_000_000);return;}
     const europeFirstWin=event.target.closest?.('[data-company-dev="europe-first-win"]');if(europeFirstWin){event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent('corporation-dev-first-win'));return;}
     const northAmericaReady=event.target.closest?.('[data-company-dev="north-america-ready"]');if(northAmericaReady){event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent('corporation-dev-north-america-ready'));return;}

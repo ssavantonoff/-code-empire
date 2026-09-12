@@ -76,6 +76,7 @@ test('release adds product value as an asset, not cash, and applies reputation o
   assert.equal(state.reputation, 100);
   assert.equal(state.corporationProducts.codeCloud.productValue, product.productValue);
   assert.equal(state.corporationProductIncomePerSecond, product.incomePerSecond);
+  assert.equal(state.corporationDeals.eligibilityGrace.codeCloud, 45);
   const reputationAfter = state.reputation;
   assert.equal(state.releaseCorporateProject(fixed(0)), null);
   assert.equal(state.reputation, reputationAfter);

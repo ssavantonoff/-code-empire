@@ -51,10 +51,11 @@ test('Europe success income follows the diminishing-returns curve', () => {
   assert.equal(getEuropeCampaignIncomePerSecond(4), 31_000);
   assert.equal(getEuropeCampaignIncomePerSecond(5), 34_000);
   assert.equal(getEuropeCampaignIncomePerSecond(6), 37_000);
+  assert.equal(getEuropeCampaignIncomePerSecond(2) - getEuropeCampaignIncomePerSecond(1), 9_000);
 });
 
-test('Europe campaign result quality awards 3, 4, or 5 Reputation', () => {
-  for (const [outcome, expected] of [['partial', 3], ['success', 4], ['major', 5]]) {
+test('Europe campaign result quality awards 2, 3, or 4 Reputation', () => {
+  for (const [outcome, expected] of [['partial', 2], ['success', 3], ['major', 4]]) {
     const state = corporationState(20, 0);
     assert.equal(state.applyCorporationEuropeOutcome(outcome), true);
     assert.equal(state.reputation, 20 + expected);

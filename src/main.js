@@ -17,6 +17,7 @@ import { bindCompanyBusinessAvailability } from './ui/companyBusinessAvailabilit
 import { bindCorporationNavigationGuard } from './ui/corporationNavigationGuard.js';
 import { bindCorporationTabs } from './ui/corporationTabs.js';
 import { bindCorporationUI } from './ui/corporationUI.js';
+import { bindCorporationTransitionUI } from './ui/corporationTransitionUI.js';
 import { bindCorporationHomeDevelopment } from './ui/corporationHomeDevelopment.js';
 import { bindCorporationEuropeDevelopment } from './ui/corporationEuropeDevelopment.js';
 import { bindCorporationEuropeMarket } from './ui/corporationEuropeMarket.js';
@@ -43,6 +44,7 @@ bindCorporationNavigationGuard(gameState);
 bindCorporationTabs(gameState);
 bindCorporationEuropeMarket(gameState);
 bindCorporationUI(gameState);
+bindCorporationTransitionUI(gameState);
 bindCorporationHomeDevelopment(gameState);
 bindCorporationEuropeDevelopment(gameState);
 bindCorporationMapActivities(gameState);
@@ -56,6 +58,7 @@ window.addEventListener('stage-change', event => {
   gameState.companyCompletedTasks = 0;
   gameState.companyBusinessTutorialSeen = false;
   gameState.companyCorporationCreated = false;
+  gameState.corporationOnboardingShown = false;
   gameState.corporationBaseIncomePerSecond = 0;
   gameState.corporationEuropeShare = 0;
   gameState.corporationEuropeIncomePerSecond = 0;

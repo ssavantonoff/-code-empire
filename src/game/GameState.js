@@ -22,6 +22,7 @@ import {
   ACQUISITION_COOLDOWN,
   DEAL_EFFECT_TYPES,
   DEAL_FIRST_INTERVAL,
+  DEAL_MILESTONE_GRACE,
   DEAL_REGULAR_INTERVAL,
   DEAL_TEMPLATES,
   MAX_DEAL_HISTORY,
@@ -79,6 +80,7 @@ export class GameState extends EventTarget {
     this.companyBusinesses = this.createEmptyCompanyBusinesses();
 
     this.companyCorporationCreated = false;
+    this.corporationOnboardingShown = false;
     this.corporationBaseIncomePerSecond = 0;
     this.corporationEuropeShare = 0;
     this.corporationEuropeIncomePerSecond = 0;
@@ -226,9 +228,19 @@ export class GameState extends EventTarget {
     if (price > 0 && !this.spendMoney(price)) return false;
     this.setReputation(this.nextStageReputation('company'), false);
     this.companyCorporationCreated = true;
+    this.corporationOnboardingShown = false;
     this.corporationBaseIncomePerSecond = foundationIncome;
     this.money += Math.max(0, Math.round(startingCapital));
     this.stage = 'corporation';
+    this.saveCorporationProgress();
+    this.emitChange();
+    return true;
+  }
+
+  markCorporationOnboardingShown() {
+    if (this.corporationOnboardingShown) return false;
+    this.corporationOnboardingShown = true;
+    this.saveCorporationProgress();
     this.emitChange();
     return true;
   }
@@ -295,12 +307,53 @@ export class GameState extends EventTarget {
     return (this.corporationAssets || []).reduce((sum, asset) => sum + Number(asset?.passiveIncome || 0), 0);
   }
   get corporationDealFlatIncomePerSecond() { return dealFlatIncome(this.corporationDeals); }
+  get corporationIncomeBreakdown() {
+    const homeBase = Number(this.corporationBaseIncomePerSecond || 0);
+    const homeTotal = this.corporationHomeIncomePerSecond;
+    const europeBase = Number(this.corporationEuropeIncomePerSecond || 0);
+    const europeAfterPermanentUpgrades = this.corporationEuropeBaseCurrentIncomePerSecond;
+    const europeTotal = this.corporationEuropeCurrentIncomePerSecond;
+    const codeCloudBase = this.corporationCodeCloudBaseIncomePerSecond;
+    const codeCloudTotal = Math.max(0, Math.round(codeCloudBase + codeCloudBase * dealSourceModifier(this.corporationDeals, 'codeCloud')));
+    const otherProducts = Object.entries(this.corporationProducts || {}).reduce((sum, [id, product]) => id === 'codeCloud' ? sum : sum + Number(product?.incomePerSecond || 0), 0);
+    const saasAssets = this.corporationAssetIncomePerSecond;
+    const flatDeals = this.corporationDealFlatIncomePerSecond;
+    return {
+      homeBase,
+      homePermanentUpgrades: homeTotal - homeBase,
+      homeTotal,
+      europeBase,
+      europePermanentUpgrades: europeAfterPermanentUpgrades - europeBase,
+      europePercentageDeals: europeTotal - europeAfterPermanentUpgrades,
+      europeTotal,
+      codeCloudBase,
+      codeCloudPercentageDeals: codeCloudTotal - codeCloudBase,
+      codeCloudTotal,
+      otherProducts,
+      saasAssets,
+      flatDeals,
+      total: homeTotal + europeTotal + codeCloudTotal + otherProducts + saasAssets + flatDeals
+    };
+  }
   get corporationIncomePerSecond() {
-    return this.corporationHomeIncomePerSecond
-      + this.corporationEuropeCurrentIncomePerSecond
-      + this.corporationProductIncomePerSecond
-      + this.corporationAssetIncomePerSecond
-      + this.corporationDealFlatIncomePerSecond;
+    return this.corporationIncomeBreakdown.total;
+  }
+  get corporationAssetRepresentations() {
+    const product = this.corporationProducts?.codeCloud;
+    const codeCloud = product ? [{
+      id: product.id || 'code-cloud',
+      kind: 'product',
+      displayName: product.name || 'Code Cloud',
+      category: 'Корпоративный продукт',
+      description: 'Собственный продукт Code Empire.',
+      assetValue: Number(product.productValue || 0),
+      passiveIncome: Number(product.incomePerSecond || 0),
+      launchCategory: product.categoryName || product.category || '—',
+      strategy: product.strategy || null,
+      status: product.status || 'active'
+    }] : [];
+    const saas = (this.corporationAssets || []).map(asset => ({ ...asset, id: asset.assetId, kind: 'saas' }));
+    return [...codeCloud, ...saas];
   }
   get corporationEuropeProspectsLabel() {
     if (this.corporationEuropeProspects >= 75) return 'Высокие';
@@ -358,6 +411,9 @@ export class GameState extends EventTarget {
       this.corporationEuropeProspects = clamp(this.corporationEuropeProspects - 12);
       this.corporationEuropeCompetition = clamp(this.corporationEuropeCompetition + 10);
       this.corporationEuropeSetback = Math.min(3, this.corporationEuropeSetback + 1);
+    }
+    if (['major', 'success', 'partial'].includes(outcome) && Number(this.corporationEuropeCampaignsWon || 0) === 1) {
+      this.startCorporationDealEligibilityGrace('europeAlliance');
     }
     this.corporationEuropeLastOutcome = outcome;
     this.emitChange();
@@ -451,6 +507,7 @@ export class GameState extends EventTarget {
     const product = releaseCodeCloud(this.corporateProject, rng);
     if (!product) return null;
     this.corporationProducts.codeCloud = product;
+    this.startCorporationDealEligibilityGrace('codeCloud');
     this.changeReputation(product.reputationChange, false);
     this.saveCorporationProgress();
     this.emitChange();
@@ -474,6 +531,13 @@ export class GameState extends EventTarget {
   resetCorporationDealsState() {
     this.corporationDeals = createDefaultCorporationDealsState();
     this.corporationAssets = [];
+  }
+
+  startCorporationDealEligibilityGrace(milestone) {
+    if (!['codeCloud', 'europeAlliance'].includes(milestone)) return false;
+    const grace = this.corporationDeals.eligibilityGrace || (this.corporationDeals.eligibilityGrace = { codeCloud: 0, europeAlliance: 0 });
+    grace[milestone] = DEAL_MILESTONE_GRACE;
+    return true;
   }
 
   activateCorporationDeals(rng = Math.random, emit = true) {
@@ -653,6 +717,9 @@ export class GameState extends EventTarget {
     const startedFull = deals.pendingOffers.length >= MAX_PENDING_DEALS;
 
     deals.acquisitionCooldown = Math.max(0, Number(deals.acquisitionCooldown || 0) - delta);
+    const grace = deals.eligibilityGrace || (deals.eligibilityGrace = { codeCloud: 0, europeAlliance: 0 });
+    grace.codeCloud = Math.max(0, Number(grace.codeCloud || 0) - delta);
+    grace.europeAlliance = Math.max(0, Number(grace.europeAlliance || 0) - delta);
     for (const effect of deals.temporaryEffects) effect.remainingDuration = Math.max(0, Number(effect.remainingDuration || 0) - delta);
     const expiredEffects = deals.temporaryEffects.filter(effect => effect.remainingDuration <= 0);
     if (expiredEffects.length) {
@@ -716,6 +783,7 @@ export class GameState extends EventTarget {
       money: this.money,
       reputation: this.reputation,
       companyCorporationCreated: this.companyCorporationCreated,
+      corporationOnboardingShown: this.corporationOnboardingShown,
       corporationBaseIncomePerSecond: this.corporationBaseIncomePerSecond,
       corporationEuropeShare: this.corporationEuropeShare,
       corporationEuropeIncomePerSecond: this.corporationEuropeIncomePerSecond,
@@ -743,7 +811,8 @@ export class GameState extends EventTarget {
   saveCorporationProgress() {
     if (typeof localStorage === 'undefined') return false;
     try {
-      if (!this.corporateProject
+      if (!this.companyCorporationCreated
+        && !this.corporateProject
         && !Object.keys(this.corporationProducts || {}).length
         && !this.hasMeaningfulCorporationProgress()
         && !this.corporationDeals.activated) localStorage.removeItem(CORPORATION_SAVE_KEY);
@@ -769,6 +838,9 @@ export class GameState extends EventTarget {
       }
       this.stage = 'corporation';
       this.companyCorporationCreated = true;
+      this.corporationOnboardingShown = Object.prototype.hasOwnProperty.call(raw, 'corporationOnboardingShown')
+        ? Boolean(raw.corporationOnboardingShown)
+        : true;
       this.corporationEuropeLastOutcome = raw.corporationEuropeLastOutcome || this.corporationEuropeLastOutcome;
       this.corporationEuropeLastCampaignStrategy = raw.corporationEuropeLastCampaignStrategy || this.corporationEuropeLastCampaignStrategy;
       this.corporationEuropeLastShareLosses = { ...this.corporationEuropeLastShareLosses, ...(raw.corporationEuropeLastShareLosses || {}) };
@@ -834,6 +906,7 @@ export class GameState extends EventTarget {
     this.companyBusinessCenterUnlocked = false;
     this.companyBusinesses = this.createEmptyCompanyBusinesses();
     this.companyCorporationCreated = false;
+    this.corporationOnboardingShown = false;
     this.corporationBaseIncomePerSecond = 0;
     this.corporationEuropeShare = 0;
     this.corporationEuropeIncomePerSecond = 0;

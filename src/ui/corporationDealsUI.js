@@ -1,4 +1,5 @@
 import { DEAL_CATEGORIES, DEAL_EFFECT_TYPES } from '../game/corporationDealRules.js';
+import { PROJECT_STRATEGIES } from '../game/corporateProjectRules.js';
 
 export function bindCorporationDealsUI(state) {
   const shell = document.querySelector('.game-shell');
@@ -135,15 +136,25 @@ export function bindCorporationDealsUI(state) {
 
   function renderAssets() {
     const host = screen(); if (!host) return;
-    const assets = state.corporationAssets || [];
-    host.innerHTML = `<section class="corp-section" data-corporation-view="assets"><div class="corp-section-shell"><div class="corp-section-kicker">Corporation · собственность</div><h1>🏢 Активы</h1><p class="corp-section-lead">Приобретённые SaaS-компании и их постоянный вклад в Code Empire.</p><div class="corp-summary"><div class="corp-summary-card"><small>SaaS-компаний</small><b>${assets.length}</b></div><div class="corp-summary-card"><small>Стоимость активов</small><b>${fmt(assets.reduce((sum, asset) => sum + asset.assetValue, 0))} ₽</b></div><div class="corp-summary-card"><small>Доход активов</small><b>+${fmt(state.corporationAssetIncomePerSecond)} ₽/сек</b></div></div>${assets.length ? `<div class="corp-assets-grid">${assets.map(asset => `<article class="corp-asset-card"><h3>🏢 ${asset.displayName}</h3><small>${asset.category}</small><p>${asset.description}</p><div class="corp-asset-stats"><div><small>Стоимость</small><b>${fmt(asset.assetValue)} ₽</b></div><div><small>Доход</small><b>+${fmt(asset.passiveIncome)} ₽/сек</b></div></div><div class="corp-asset-active">● Активен</div></article>`).join('')}</div>` : '<div class="corp-deals-empty"><b>SaaS-активов пока нет</b>Редкое предложение о покупке компании может появиться во вкладке «Сделки».</div>'}</div></section>`;
+    const assets = state.corporationAssetRepresentations;
+    const products = assets.filter(asset => asset.kind === 'product');
+    const saas = assets.filter(asset => asset.kind === 'saas');
+    const cards = assets.map(asset => {
+      const strategy = asset.kind === 'product' ? PROJECT_STRATEGIES[asset.strategy]?.name : null;
+      const details = asset.kind === 'product'
+        ? `<div class="corp-asset-stats"><div><small>Стоимость</small><b>${fmt(asset.assetValue)} ₽</b></div><div><small>Базовый доход</small><b>+${fmt(asset.passiveIncome)} ₽/сек</b></div><div><small>Запуск</small><b>${asset.launchCategory}</b></div><div><small>Стратегия</small><b>${strategy || '—'}</b></div></div>`
+        : `<div class="corp-asset-stats"><div><small>Стоимость</small><b>${fmt(asset.assetValue)} ₽</b></div><div><small>Доход</small><b>+${fmt(asset.passiveIncome)} ₽/сек</b></div></div>`;
+      return `<article class="corp-asset-card ${asset.kind === 'product' ? 'corp-product-asset' : ''}"><h3>${asset.kind === 'product' ? '☁️' : '🏢'} ${asset.displayName}</h3><small>${asset.category}</small><p>${asset.description}</p>${details}<div class="corp-asset-active">● ${asset.status === 'active' || asset.acquired ? 'Активен' : asset.status}</div></article>`;
+    }).join('');
+    host.innerHTML = `<section class="corp-section" data-corporation-view="assets"><div class="corp-section-shell"><div class="corp-section-kicker">Corporation · собственность</div><h1>🏢 Активы</h1><p class="corp-section-lead">Собственные корпоративные продукты и приобретённые SaaS-компании.</p><div class="corp-summary"><div class="corp-summary-card"><small>Корпоративных продуктов</small><b>${products.length}</b></div><div class="corp-summary-card"><small>SaaS-компаний</small><b>${saas.length}</b></div><div class="corp-summary-card"><small>Стоимость портфеля</small><b>${fmt(assets.reduce((sum, asset) => sum + asset.assetValue, 0))} ₽</b></div><div class="corp-summary-card"><small>Доход SaaS-активов</small><b>+${fmt(state.corporationAssetIncomePerSecond)} ₽/сек</b></div></div>${cards ? `<div class="corp-assets-grid">${cards}</div>` : '<div class="corp-deals-empty"><b>Активов пока нет</b>После выпуска Code Cloud или приобретения SaaS-компании актив появится здесь.</div>'}</div></section>`;
     updateBadge();
     lastSignature = signature();
   }
 
   function signature() {
     const deals = state.corporationDeals;
-    return JSON.stringify({ pending: deals.pendingOffers.map(item => item.id), running: deals.runningDeals.map(item => item.id), effects: deals.temporaryEffects.map(item => item.id), history: deals.history.map(item => `${item.dealId}:${item.status}`), assets: state.corporationAssets.map(item => item.assetId), activated: deals.activated });
+    const codeCloud = state.corporationProducts?.codeCloud;
+    return JSON.stringify({ pending: deals.pendingOffers.map(item => item.id), running: deals.runningDeals.map(item => item.id), effects: deals.temporaryEffects.map(item => item.id), history: deals.history.map(item => `${item.dealId}:${item.status}`), assets: state.corporationAssets.map(item => item.assetId), codeCloud: codeCloud ? [codeCloud.id, codeCloud.productValue, codeCloud.incomePerSecond, codeCloud.categoryName, codeCloud.strategy, codeCloud.status] : null, activated: deals.activated });
   }
 
   function updateDynamic() {

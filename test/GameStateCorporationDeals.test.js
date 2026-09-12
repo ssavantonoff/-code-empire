@@ -115,7 +115,7 @@ test('scheduler spawns exactly one offer even after a large delta', () => {
   const events = state.tickCorporationDeals(300, fixed(0));
   assert.equal(events.filter(event => event.type === 'offer-spawned').length, 1);
   assert.equal(state.corporationDeals.pendingOffers.length, 1);
-  assert.ok(state.corporationDeals.nextOfferTimer >= 55 && state.corporationDeals.nextOfferTimer <= 75);
+  assert.ok(state.corporationDeals.nextOfferTimer >= 90 && state.corporationDeals.nextOfferTimer <= 120);
 });
 
 test('scheduler stops at three pending offers and creates no hidden queue', () => {
@@ -129,8 +129,8 @@ test('scheduler stops at three pending offers and creates no hidden queue', () =
   assert.equal(state.corporationDeals.nextOfferTimer, null);
 
   assert.equal(state.rejectCorporationDeal(state.corporationDeals.pendingOffers[2].id, fixed(0)), true);
-  assert.equal(state.corporationDeals.nextOfferTimer, 55);
-  state.tickCorporationDeals(54, fixed(0));
+  assert.equal(state.corporationDeals.nextOfferTimer, 90);
+  state.tickCorporationDeals(89, fixed(0));
   assert.equal(state.corporationDeals.pendingOffers.length, 2);
   state.tickCorporationDeals(1, fixed(0));
   assert.equal(state.corporationDeals.pendingOffers.length, 3);
@@ -179,7 +179,7 @@ test('Timed percentage and flat effects start only after completion', () => {
   assert.equal(integrationState.corporationProductIncomePerSecond, 14_000);
   integrationState.tickCorporationDeals(1, fixed(0));
   assert.equal(integrationState.corporationProductIncomePerSecond, 21_000);
-  assert.equal(integrationState.reputation, 13);
+  assert.equal(integrationState.reputation, 12);
 
   const clientState = corporationState();
   const client = addOffer(clientState, 'corporate_client');
@@ -191,12 +191,11 @@ test('Timed percentage and flat effects start only after completion', () => {
 
 test('Partnership, Alliance and White-label apply only their specified rewards', () => {
   const partnership = corporationState();
-  partnership.reputation = 100;
   const publicOffer = addOffer(partnership, 'strategic_partnership');
   partnership.acceptCorporationDeal(publicOffer.id, 'public', fixed(0));
   partnership.tickCorporationDeals(45, fixed(0));
   assert.equal(partnership.money, 20_000_000);
-  assert.equal(partnership.reputation, 100);
+  assert.equal(partnership.reputation, 13);
 
   const alliance = corporationState();
   alliance.corporationEuropeCampaignsWon = 1;
@@ -205,7 +204,7 @@ test('Partnership, Alliance and White-label apply only their specified rewards',
   alliance.acceptCorporationDeal(allianceOffer.id, 'alliance', fixed(0));
   alliance.tickCorporationDeals(45, fixed(0));
   assert.equal(alliance.corporationEuropeCurrentIncomePerSecond, 15_600);
-  assert.equal(alliance.reputation, 13);
+  assert.equal(alliance.reputation, 12);
 
   const whiteLabel = corporationState();
   whiteLabel.corporationProducts.codeCloud = { incomePerSecond: 14_000 };
