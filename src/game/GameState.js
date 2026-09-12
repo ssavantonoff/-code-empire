@@ -18,6 +18,25 @@ import {
   getEuropeCampaignIncomePerSecond,
   getEuropeCampaignReputationReward
 } from './corporationCampaignRules.js';
+import {
+  ACQUISITION_COOLDOWN,
+  DEAL_EFFECT_TYPES,
+  DEAL_FIRST_INTERVAL,
+  DEAL_REGULAR_INTERVAL,
+  DEAL_TEMPLATES,
+  MAX_DEAL_HISTORY,
+  MAX_PENDING_DEALS,
+  canSpawnDealTemplate,
+  createCorporationDealOffer,
+  createDefaultCorporationDealsState,
+  dealFlatIncome,
+  dealGenerationContext,
+  dealSourceModifier,
+  hasMeaningfulCorporationProgress,
+  isDealEffectActive,
+  normalizeCorporationDealsState,
+  randomDealInterval
+} from './corporationDealRules.js';
 
 const CORPORATION_SAVE_KEY = 'code-empire-corporation-v1';
 
@@ -77,6 +96,8 @@ export class GameState extends EventTarget {
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
     this.corporateProject = null;
     this.corporationProducts = {};
+    this.corporationDeals = createDefaultCorporationDealsState();
+    this.corporationAssets = [];
     this.restoreCorporationProgress();
   }
 
@@ -254,13 +275,33 @@ export class GameState extends EventTarget {
     const levels = this.corporationEuropeDevelopment || { presence: 0 };
     return 1 + levels.presence * 0.12;
   }
-  get corporationEuropeCurrentIncomePerSecond() {
+  get corporationEuropeBaseCurrentIncomePerSecond() {
     return Math.round(this.corporationEuropeIncomePerSecond * this.corporationEuropePresenceMultiplier * this.corporationForeignIncomeMultiplier);
   }
-  get corporationProductIncomePerSecond() {
-    return Object.values(this.corporationProducts || {}).reduce((sum, product) => sum + Number(product?.incomePerSecond || 0), 0);
+  get corporationEuropeCurrentIncomePerSecond() {
+    const base = this.corporationEuropeBaseCurrentIncomePerSecond;
+    return Math.max(0, Math.round(base + base * dealSourceModifier(this.corporationDeals, 'europe')));
   }
-  get corporationIncomePerSecond() { return this.corporationHomeIncomePerSecond + this.corporationEuropeCurrentIncomePerSecond + this.corporationProductIncomePerSecond; }
+  get corporationCodeCloudBaseIncomePerSecond() {
+    return Number(this.corporationProducts?.codeCloud?.incomePerSecond || 0);
+  }
+  get corporationProductIncomePerSecond() {
+    const codeCloudBase = this.corporationCodeCloudBaseIncomePerSecond;
+    const codeCloudEffective = Math.max(0, Math.round(codeCloudBase + codeCloudBase * dealSourceModifier(this.corporationDeals, 'codeCloud')));
+    const otherProducts = Object.entries(this.corporationProducts || {}).reduce((sum, [id, product]) => id === 'codeCloud' ? sum : sum + Number(product?.incomePerSecond || 0), 0);
+    return codeCloudEffective + otherProducts;
+  }
+  get corporationAssetIncomePerSecond() {
+    return (this.corporationAssets || []).reduce((sum, asset) => sum + Number(asset?.passiveIncome || 0), 0);
+  }
+  get corporationDealFlatIncomePerSecond() { return dealFlatIncome(this.corporationDeals); }
+  get corporationIncomePerSecond() {
+    return this.corporationHomeIncomePerSecond
+      + this.corporationEuropeCurrentIncomePerSecond
+      + this.corporationProductIncomePerSecond
+      + this.corporationAssetIncomePerSecond
+      + this.corporationDealFlatIncomePerSecond;
+  }
   get corporationEuropeProspectsLabel() {
     if (this.corporationEuropeProspects >= 75) return 'Высокие';
     if (this.corporationEuropeProspects >= 50) return 'Средние';
@@ -284,9 +325,10 @@ export class GameState extends EventTarget {
   get corporationEuropeDevelopmentTotal() {
     return Object.values(this.corporationEuropeDevelopment || {}).reduce((sum, level) => sum + Number(level || 0), 0);
   }
+  get corporationNorthAmericaReputationReady() { return Number(this.reputation || 0) >= 40; }
+  get corporationNorthAmericaEuropeReady() { return Number(this.corporationEuropeCampaignsWon || 0) >= 2; }
   get corporationNorthAmericaUnlocked() {
-    return Number(this.reputation || 0) >= 40
-      && Number(this.corporationEuropeCampaignsWon || 0) >= 1;
+    return this.corporationNorthAmericaReputationReady && this.corporationNorthAmericaEuropeReady;
   }
 
   applyCorporationEuropeOutcome(outcome) {
@@ -325,6 +367,7 @@ export class GameState extends EventTarget {
   upgradeCorporationHome(branch, price) {
     if (this.stage !== 'corporation' || !this.corporationHomeDevelopment || !(branch in this.corporationHomeDevelopment) || this.corporationHomeDevelopment[branch] >= 3 || !this.spendMoney(price)) return false;
     this.corporationHomeDevelopment[branch] += 1;
+    this.activateCorporationDeals(Math.random, false);
     this.emitChange();
     return true;
   }
@@ -333,6 +376,7 @@ export class GameState extends EventTarget {
     if (this.stage !== 'corporation' || this.corporationEuropeShare <= 0 || !this.corporationEuropeDevelopment || !(branch in this.corporationEuropeDevelopment) || this.corporationEuropeDevelopment[branch] >= 3 || this.money < price) return false;
     this.money -= price;
     this.corporationEuropeDevelopment[branch] += 1;
+    this.activateCorporationDeals(Math.random, false);
     this.emitChange();
     return true;
   }
@@ -343,6 +387,7 @@ export class GameState extends EventTarget {
     if (!chooseProjectStrategy(project, strategy)) return false;
     this.money -= CORPORATE_PROJECT_CONFIG.investment;
     this.corporateProject = project;
+    this.activateCorporationDeals(rng, false);
     this.saveCorporationProgress();
     this.emitChange();
     return true;
@@ -422,6 +467,248 @@ export class GameState extends EventTarget {
     return true;
   }
 
+  hasMeaningfulCorporationProgress() {
+    return hasMeaningfulCorporationProgress(this);
+  }
+
+  resetCorporationDealsState() {
+    this.corporationDeals = createDefaultCorporationDealsState();
+    this.corporationAssets = [];
+  }
+
+  activateCorporationDeals(rng = Math.random, emit = true) {
+    if (this.stage !== 'corporation' || this.corporationDeals.activated) return false;
+    this.corporationDeals.activated = true;
+    this.corporationDeals.nextOfferTimer = randomDealInterval(DEAL_FIRST_INTERVAL, rng);
+    if (emit) this.emitChange();
+    return true;
+  }
+
+  markCorporationMeaningfulAction(rng = Math.random) {
+    return this.activateCorporationDeals(rng);
+  }
+
+  markCorporationDealsOnboardingShown() {
+    if (this.corporationDeals.onboardingShown) return false;
+    this.corporationDeals.onboardingShown = true;
+    this.emitChange();
+    return true;
+  }
+
+  scheduleNextCorporationDeal(rng = Math.random) {
+    if (!this.corporationDeals.activated || this.corporationDeals.pendingOffers.length >= MAX_PENDING_DEALS) {
+      this.corporationDeals.nextOfferTimer = null;
+      return null;
+    }
+    this.corporationDeals.nextOfferTimer = randomDealInterval(
+      this.corporationDeals.firstOfferSpawned ? DEAL_REGULAR_INTERVAL : DEAL_FIRST_INTERVAL,
+      rng
+    );
+    return this.corporationDeals.nextOfferTimer;
+  }
+
+  spawnCorporationDeal(rng = Math.random) {
+    if (!this.corporationDeals.activated || this.corporationDeals.pendingOffers.length >= MAX_PENDING_DEALS) return null;
+    const offer = createCorporationDealOffer(this, rng);
+    if (!offer) {
+      this.scheduleNextCorporationDeal(rng);
+      return null;
+    }
+    this.corporationDeals.pendingOffers.push(offer);
+    this.corporationDeals.firstOfferSpawned = true;
+    this.corporationDeals.recentTemplateIds = [...this.corporationDeals.recentTemplateIds, offer.templateId].slice(-2);
+    if (this.corporationDeals.pendingOffers.length >= MAX_PENDING_DEALS) this.corporationDeals.nextOfferTimer = null;
+    else this.corporationDeals.nextOfferTimer = randomDealInterval(DEAL_REGULAR_INTERVAL, rng);
+    return offer;
+  }
+
+  _scheduleAfterCorporationDealRemoval(wasFull, rng = Math.random) {
+    if (wasFull && this.corporationDeals.pendingOffers.length < MAX_PENDING_DEALS) {
+      this.corporationDeals.nextOfferTimer = randomDealInterval(DEAL_REGULAR_INTERVAL, rng);
+    }
+  }
+
+  _addCorporationDealHistory(deal, status, reward = {}) {
+    if (this.corporationDeals.history.some(record => record.dealId === deal.id && record.status === status)) return false;
+    const option = deal.options?.find(item => item.id === deal.selectedOptionId);
+    this.corporationDeals.history.push({
+      dealId: deal.id,
+      templateId: deal.templateId,
+      company: deal.counterpart,
+      title: deal.title,
+      category: deal.category,
+      selectedOption: option?.label || null,
+      cost: Number(deal.cost || option?.cost || 0),
+      actualResult: deal.outcome || status.toLowerCase(),
+      reward,
+      status
+    });
+    this.corporationDeals.history = this.corporationDeals.history.slice(-MAX_DEAL_HISTORY);
+    return true;
+  }
+
+  _startCorporationDealEffect(deal, option) {
+    if (!option.effectType || isDealEffectActive(this.corporationDeals, option.effectType)) return false;
+    this.corporationDeals.temporaryEffects.push({
+      id: `${deal.id}-effect`,
+      sourceDealId: deal.id,
+      type: option.effectType,
+      target: option.target || 'deals',
+      modifier: Number(option.modifier || 0),
+      flatIncome: Number(option.flatIncome || 0),
+      duration: Number(option.effectDuration || 0),
+      remainingDuration: Number(option.effectDuration || 0)
+    });
+    return true;
+  }
+
+  _completeCorporationDeal(deal) {
+    if (!deal || deal.rewardApplied) return null;
+    deal.rewardApplied = true;
+    deal.status = 'completed';
+    const option = deal.options?.find(item => item.id === deal.selectedOptionId);
+    if (!option) return null;
+    const failed = deal.templateId === 'startup_investment' && deal.outcome === 'failure';
+    const cash = failed ? 0 : Number(option.payout || 0);
+    const reputation = failed ? 0 : Number(option.reputation || 0);
+    if (cash > 0) this.money += cash;
+    if (reputation > 0) this.changeReputation(reputation, false);
+    if (!failed) this._startCorporationDealEffect(deal, option);
+    let asset = null;
+    if (!failed && deal.templateId === 'saas_acquisition' && option.asset) {
+      const company = option.asset;
+      asset = this.corporationAssets.find(item => item.companyId === company.id) || {
+        assetId: `saas-${company.id}`,
+        companyId: company.id,
+        displayName: company.name,
+        type: 'SaaS',
+        description: company.description,
+        category: 'SaaS-сервис',
+        assetValue: company.assetValue,
+        passiveIncome: company.passiveIncome,
+        acquired: true,
+        acquisitionDealId: deal.id
+      };
+      if (!this.corporationAssets.some(item => item.companyId === company.id)) this.corporationAssets.push(asset);
+      this.corporationDeals.acquisitionCooldown = ACQUISITION_COOLDOWN;
+    }
+    const status = failed ? 'Failed' : 'Completed';
+    const reward = { cash, reputation, flatIncome: failed ? 0 : Number(option.flatIncome || 0), modifier: failed ? 0 : Number(option.modifier || 0), assetId: asset?.assetId || null };
+    this._addCorporationDealHistory(deal, status, reward);
+    return { type: 'deal-completed', deal, status, reward, asset };
+  }
+
+  acceptCorporationDeal(offerId, optionId, rng = Math.random) {
+    const index = this.corporationDeals.pendingOffers.findIndex(offer => offer.id === offerId);
+    const offer = this.corporationDeals.pendingOffers[index];
+    if (!offer || offer.status !== 'pending' || Number(offer.remainingLifetime || 0) <= 0) return { ok: false, error: 'expired' };
+    const option = offer.options?.find(item => item.id === optionId);
+    if (!option) return { ok: false, error: 'invalid-option' };
+    const context = dealGenerationContext(this);
+    const prerequisiteContext = offer.templateId === 'saas_acquisition' ? { ...context, money: Number.POSITIVE_INFINITY } : context;
+    if (!canSpawnDealTemplate(DEAL_TEMPLATES[offer.templateId], prerequisiteContext)) return { ok: false, error: 'prerequisite' };
+    if (option.effectType && isDealEffectActive(this.corporationDeals, option.effectType)) return { ok: false, error: 'effect-active' };
+    if (offer.templateId === 'saas_acquisition' && this.corporationAssets.some(asset => asset.companyId === option.asset?.id)) return { ok: false, error: 'prerequisite' };
+    const cost = Number(option.cost || 0);
+    if (this.money < cost) return { ok: false, error: 'money' };
+    const wasFull = this.corporationDeals.pendingOffers.length >= MAX_PENDING_DEALS;
+    this.money -= cost;
+    this.corporationDeals.pendingOffers.splice(index, 1);
+    offer.selectedOptionId = option.id;
+    offer.cost = cost;
+    offer.status = offer.instant ? 'completed' : 'running';
+    if (offer.templateId === 'startup_investment') offer.outcome = Number(rng()) < Number(option.successChance || 0) ? 'success' : 'failure';
+    else offer.outcome = 'success';
+    this._scheduleAfterCorporationDealRemoval(wasFull, rng);
+    let completion = null;
+    if (offer.instant) completion = this._completeCorporationDeal(offer);
+    else {
+      offer.remainingExecution = Number(offer.executionDuration || 0);
+      offer.rewardApplied = false;
+      this.corporationDeals.runningDeals.push(offer);
+    }
+    this.emitChange();
+    return { ok: true, instant: Boolean(offer.instant), deal: offer, completion };
+  }
+
+  rejectCorporationDeal(offerId, rng = Math.random) {
+    const index = this.corporationDeals.pendingOffers.findIndex(offer => offer.id === offerId);
+    if (index < 0) return false;
+    const wasFull = this.corporationDeals.pendingOffers.length >= MAX_PENDING_DEALS;
+    const [offer] = this.corporationDeals.pendingOffers.splice(index, 1);
+    offer.status = 'rejected';
+    if (offer.templateId === 'saas_acquisition') this.corporationDeals.acquisitionCooldown = ACQUISITION_COOLDOWN;
+    this._addCorporationDealHistory(offer, 'Rejected');
+    this._scheduleAfterCorporationDealRemoval(wasFull, rng);
+    this.emitChange();
+    return true;
+  }
+
+  tickCorporationDeals(seconds, rng = Math.random) {
+    if (this.stage !== 'corporation') return [];
+    const delta = Number.isFinite(Number(seconds)) ? Math.max(0, Number(seconds)) : 0;
+    const events = [];
+    let materialChange = false;
+    const deals = this.corporationDeals;
+    const startedFull = deals.pendingOffers.length >= MAX_PENDING_DEALS;
+
+    deals.acquisitionCooldown = Math.max(0, Number(deals.acquisitionCooldown || 0) - delta);
+    for (const effect of deals.temporaryEffects) effect.remainingDuration = Math.max(0, Number(effect.remainingDuration || 0) - delta);
+    const expiredEffects = deals.temporaryEffects.filter(effect => effect.remainingDuration <= 0);
+    if (expiredEffects.length) {
+      deals.temporaryEffects = deals.temporaryEffects.filter(effect => effect.remainingDuration > 0);
+      expiredEffects.forEach(effect => events.push({ type: 'effect-expired', effect }));
+      materialChange = true;
+    }
+
+    for (const offer of deals.pendingOffers) offer.remainingLifetime = Math.max(0, Number(offer.remainingLifetime || 0) - delta);
+    const expiredOffers = deals.pendingOffers.filter(offer => offer.remainingLifetime <= 0);
+    if (expiredOffers.length) {
+      deals.pendingOffers = deals.pendingOffers.filter(offer => offer.remainingLifetime > 0);
+      for (const offer of expiredOffers) {
+        offer.status = 'expired';
+        if (offer.templateId === 'saas_acquisition') deals.acquisitionCooldown = ACQUISITION_COOLDOWN;
+        this._addCorporationDealHistory(offer, 'Expired');
+        events.push({ type: 'offer-expired', offer });
+      }
+      materialChange = true;
+    }
+
+    for (const deal of deals.runningDeals) deal.remainingExecution = Math.max(0, Number(deal.remainingExecution || 0) - delta);
+    const finished = deals.runningDeals.filter(deal => deal.remainingExecution <= 0);
+    if (finished.length) {
+      for (const deal of finished) {
+        const event = this._completeCorporationDeal(deal);
+        if (event) events.push(event);
+      }
+      deals.runningDeals = deals.runningDeals.filter(deal => deal.remainingExecution > 0 && !deal.rewardApplied);
+      materialChange = true;
+    }
+
+    if (!deals.activated && this.hasMeaningfulCorporationProgress()) {
+      this.activateCorporationDeals(rng, false);
+      events.push({ type: 'deals-activated' });
+      materialChange = true;
+    }
+    if (deals.activated) {
+      if (deals.pendingOffers.length >= MAX_PENDING_DEALS) deals.nextOfferTimer = null;
+      else if (startedFull) deals.nextOfferTimer = randomDealInterval(DEAL_REGULAR_INTERVAL, rng);
+      else {
+        if (deals.nextOfferTimer == null) this.scheduleNextCorporationDeal(rng);
+        deals.nextOfferTimer = Math.max(0, Number(deals.nextOfferTimer || 0) - delta);
+        if (deals.nextOfferTimer <= 0) {
+          const offer = this.spawnCorporationDeal(rng);
+          if (offer) {
+            events.push({ type: 'offer-spawned', offer });
+            materialChange = true;
+          }
+        }
+      }
+    }
+    if (materialChange) this.emitChange();
+    return events;
+  }
+
   corporationSaveSnapshot() {
     return {
       version: 1,
@@ -447,6 +734,8 @@ export class GameState extends EventTarget {
       corporationEuropeDevelopment: this.corporationEuropeDevelopment,
       corporateProject: serializeCorporateProject(this.corporateProject),
       corporationProducts: this.corporationProducts,
+      corporationDeals: this.corporationDeals,
+      corporationAssets: this.corporationAssets,
       savedAt: Date.now()
     };
   }
@@ -454,7 +743,10 @@ export class GameState extends EventTarget {
   saveCorporationProgress() {
     if (typeof localStorage === 'undefined') return false;
     try {
-      if (!this.corporateProject && !Object.keys(this.corporationProducts || {}).length) localStorage.removeItem(CORPORATION_SAVE_KEY);
+      if (!this.corporateProject
+        && !Object.keys(this.corporationProducts || {}).length
+        && !this.hasMeaningfulCorporationProgress()
+        && !this.corporationDeals.activated) localStorage.removeItem(CORPORATION_SAVE_KEY);
       else localStorage.setItem(CORPORATION_SAVE_KEY, JSON.stringify(this.corporationSaveSnapshot()));
       return true;
     } catch {
@@ -466,7 +758,7 @@ export class GameState extends EventTarget {
     if (typeof localStorage === 'undefined') return false;
     try {
       const raw = JSON.parse(localStorage.getItem(CORPORATION_SAVE_KEY) || 'null');
-      if (!raw || raw.version !== 1 || !raw.corporateProject && !raw.corporationProducts?.codeCloud) return false;
+      if (!raw || raw.version !== 1 || !raw.companyCorporationCreated && !raw.corporateProject && !raw.corporationProducts?.codeCloud && !raw.corporationDeals && !(raw.corporationAssets || []).length && !Number(raw.corporationEuropeCampaignsWon || 0)) return false;
       const numeric = ['money', 'reputation', 'corporationBaseIncomePerSecond', 'corporationEuropeShare', 'corporationEuropeIncomePerSecond', 'corporationEuropeProspects', 'corporationEuropeCompetition', 'corporationEuropeSetback', 'corporationEuropeCampaignsWon', 'corporationEuropeNexoraShare', 'corporationEuropeVeltrixShare', 'corporationEuropeOtherShare'];
       numeric.forEach(key => { if (Number.isFinite(Number(raw[key]))) this[key] = Number(raw[key]); });
       if (!Number.isFinite(Number(raw.corporationEuropeCampaignsWon)) && Number(raw.corporationEuropeShare || 0) > 0) {
@@ -484,6 +776,12 @@ export class GameState extends EventTarget {
       this.corporationEuropeDevelopment = { ...this.corporationEuropeDevelopment, ...(raw.corporationEuropeDevelopment || {}) };
       this.corporateProject = restoreCorporateProject(raw.corporateProject);
       this.corporationProducts = raw.corporationProducts && typeof raw.corporationProducts === 'object' ? raw.corporationProducts : {};
+      this.corporationAssets = Array.isArray(raw.corporationAssets) ? JSON.parse(JSON.stringify(raw.corporationAssets)) : [];
+      this.corporationDeals = normalizeCorporationDealsState(raw.corporationDeals);
+      if (!raw.corporationDeals && this.hasMeaningfulCorporationProgress()) {
+        this.corporationDeals.activated = true;
+        this.corporationDeals.nextOfferTimer = randomDealInterval(DEAL_FIRST_INTERVAL);
+      }
       return true;
     } catch {
       return false;
@@ -553,6 +851,8 @@ export class GameState extends EventTarget {
     this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
     this.corporateProject = null;
     this.corporationProducts = {};
+    this.corporationDeals = createDefaultCorporationDealsState();
+    this.corporationAssets = [];
     this.clearCorporationProgressSave();
   }
 
@@ -565,7 +865,7 @@ export class GameState extends EventTarget {
     return this.automation ? 50 : 0;
   }
   emitChange() {
-    if (this.stage === 'corporation' && (this.corporateProject || this.corporationProducts?.codeCloud)) this.saveCorporationProgress();
+    if (this.stage === 'corporation' && (this.corporateProject || this.corporationProducts?.codeCloud || this.corporationDeals.activated || this.hasMeaningfulCorporationProgress())) this.saveCorporationProgress();
     this.dispatchEvent(new CustomEvent('change', { detail: this }));
   }
 }

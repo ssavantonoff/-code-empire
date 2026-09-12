@@ -13,7 +13,7 @@ export function bindCorporationNavigationGuard(state){
     .bottom-nav.corporation-nav button[data-tab="work"]::before{content:'📍'}
     .bottom-nav.corporation-nav button[data-tab="work"]::after{content:'Рынки'}
     .bottom-nav.corporation-nav button[data-tab="growth"]::before{content:'🏆'}
-    .bottom-nav.corporation-nav button[data-tab="growth"]::after{content:'Сделки'}
+    .bottom-nav.corporation-nav button[data-tab="growth"]::after{content:attr(data-deals-label)}
     .bottom-nav.corporation-nav button[data-tab="team"]::before{content:'🏢'}
     .bottom-nav.corporation-nav button[data-tab="team"]::after{content:'Активы'}
   `;
@@ -22,7 +22,11 @@ export function bindCorporationNavigationGuard(state){
   function syncNavMode(){
     const active=state.stage==='corporation';
     nav.classList.toggle('corporation-nav',active);
-    if(active)nav.querySelector('button[data-tab="team"]')?.classList.remove('hidden');
+    if(active){
+      nav.querySelector('button[data-tab="team"]')?.classList.remove('hidden');
+      const dealsButton=nav.querySelector('button[data-tab="growth"]');
+      if(dealsButton&&!dealsButton.dataset.dealsLabel)dealsButton.dataset.dealsLabel='Сделки';
+    }
   }
 
   function campaignActive(){

@@ -29,8 +29,13 @@ test('North America stays locked at 39 Reputation after a successful Europe camp
   assert.equal(state.corporationNorthAmericaUnlocked, false);
 });
 
-test('North America unlocks at 40 Reputation after a successful Europe campaign', () => {
+test('North America stays locked at 40 Reputation after one successful Europe campaign', () => {
   const state = corporationState(40, 1);
+  assert.equal(state.corporationNorthAmericaUnlocked, false);
+});
+
+test('North America unlocks at 40 Reputation after two successful Europe campaigns', () => {
+  const state = corporationState(40, 2);
   assert.equal(state.corporationNorthAmericaUnlocked, true);
 });
 

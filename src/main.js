@@ -24,6 +24,7 @@ import { bindCorporationMapActivities } from './ui/corporationMapActivities.js';
 import { bindCorporationMapZoom } from './ui/corporationMapZoom.js';
 import { bindCorporationActivityPolish } from './ui/corporationActivityPolish.js';
 import { bindCorporateProjectsUI } from './ui/corporateProjectsUI.js';
+import { bindCorporationDealsUI } from './ui/corporationDealsUI.js';
 
 const gameState = new GameState();
 bindUI(gameState);
@@ -48,6 +49,7 @@ bindCorporationMapActivities(gameState);
 bindCorporationMapZoom(gameState);
 bindCorporationActivityPolish(gameState);
 bindCorporateProjectsUI(gameState);
+bindCorporationDealsUI(gameState);
 
 window.addEventListener('stage-change', event => {
   if (event.detail !== 'freelancer') return;
@@ -71,6 +73,7 @@ window.addEventListener('stage-change', event => {
   gameState.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   gameState.corporateProject = null;
   gameState.corporationProducts = {};
+  gameState.resetCorporationDealsState();
   gameState.clearCorporationProgressSave();
 });
 
