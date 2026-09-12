@@ -1,5 +1,5 @@
 export function bindCorporationMapZoom(state){
-  const REGIONS=['north-america','europe','home'];
+  const REGIONS=['north-america','europe','home','asia','south'];
   const REGION_LABELS={home:'Code Empire',europe:'Европа','north-america':'Северная Америка',asia:'Азия',south:'Новые рынки'};
   const REGION_VIEW={
     europe:{x:.475,y:.34,scale:2.15,screenY:.55},
@@ -29,16 +29,12 @@ export function bindCorporationMapZoom(state){
     .corp-region-arrow:disabled,.corp-region-dot:disabled{cursor:not-allowed;opacity:.35;pointer-events:none}
     .corp-region-dots{display:flex;align-items:center;gap:11px}.corp-region-dot{position:relative;width:10px;height:10px;min-width:10px;padding:0;border:0;border-radius:50%;background:#4b6072;box-shadow:0 0 0 3px rgba(75,96,114,.12);cursor:pointer;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}.corp-region-dot:hover{transform:scale(1.22);background:#7894aa}.corp-region-dot.active{transform:scale(1.35);background:#65bfff;box-shadow:0 0 0 4px rgba(101,191,255,.13),0 0 13px rgba(101,191,255,.7)}.corp-region-dot.locked{background:#71808c}.corp-region-dot.locked:after{content:'🔒';position:absolute;left:50%;top:17px;transform:translateX(-50%);font-size:9px;opacity:.78}
     .corp-locked-region-card{position:absolute;z-index:22;left:50%;top:54%;transform:translate(-50%,-50%);width:min(310px,70%);padding:18px;text-align:center;border:1px solid rgba(185,205,220,.2);border-radius:18px;background:rgba(5,16,27,.82);box-shadow:0 18px 45px rgba(0,0,0,.42);backdrop-filter:blur(9px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s ease .45s,visibility 0s linear .45s}.corp-locked-region-card.visible{opacity:1;visibility:visible}.corp-locked-region-card b{display:grid;place-items:center;margin:0 auto 9px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.06);font-size:19px}.corp-locked-region-card strong{display:block;font-size:16px}.corp-locked-region-card small{display:block;margin-top:6px;color:#91a7ba;line-height:1.4}
-    .corp-world.corp-region-slide-out-left{animation:corp-region-out-left .16s ease-in forwards}.corp-world.corp-region-slide-out-right{animation:corp-region-out-right .16s ease-in forwards}.corp-world.corp-region-slide-in-left{animation:corp-region-in-left .2s ease-out both}.corp-world.corp-region-slide-in-right{animation:corp-region-in-right .2s ease-out both}
-    @keyframes corp-region-out-left{to{transform:translateX(-7%);opacity:.32}}@keyframes corp-region-out-right{to{transform:translateX(7%);opacity:.32}}@keyframes corp-region-in-left{from{transform:translateX(-7%);opacity:.32}to{transform:none;opacity:1}}@keyframes corp-region-in-right{from{transform:translateX(7%);opacity:.32}to{transform:none;opacity:1}}
     @media(max-width:820px){.corp-map-stage{transition-duration:1.65s}.corp-region-switcher{top:12px;gap:9px;padding:7px 10px}.corp-region-dots{gap:9px}}
-    @media(prefers-reduced-motion:reduce){.corp-world.corp-region-slide-out-left,.corp-world.corp-region-slide-out-right,.corp-world.corp-region-slide-in-left,.corp-world.corp-region-slide-in-right{animation-duration:.08s}.corp-map-stage{transition-duration:.08s}}
   `;
   document.head.appendChild(style);
 
   const screen=()=>document.querySelector('#corporation-screen');
   let currentWorld=null,currentRegion=null,resizeTimer=null,exitTimer=null,lastNorthAmericaUnlocked=Boolean(state.corporationNorthAmericaUnlocked);
-  let wheelDelta=0,wheelTriggered=false,wheelEndTimer=null,regionTransitioning=false;
 
   function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe'&&(region!=='north-america'||!state.corporationNorthAmericaUnlocked);}
   function regionIndex(region){const i=REGIONS.indexOf(region);return i>=0?i:0;}
@@ -50,7 +46,7 @@ export function bindCorporationMapZoom(state){
     switcher.innerHTML=`<button class="corp-region-arrow" data-region-step="-1">‹</button><div class="corp-region-dots">${REGIONS.map(region=>`<button class="corp-region-dot ${isLocked(region)?'locked':''}" data-region-switch="${region}" aria-label="${REGION_LABELS[region]}"></button>`).join('')}</div><button class="corp-region-arrow" data-region-step="1">›</button>`;
     host.appendChild(switcher);
     switcher.querySelectorAll('[data-region-switch]').forEach(button=>button.addEventListener('click',()=>selectRegion(button.dataset.regionSwitch)));
-    switcher.querySelectorAll('[data-region-step]').forEach(button=>button.addEventListener('click',()=>{const next=regionIndex(currentRegion)+Number(button.dataset.regionStep);if(next>=0&&next<REGIONS.length)selectRegion(REGIONS[next]);}));
+    switcher.querySelectorAll('[data-region-step]').forEach(button=>button.addEventListener('click',()=>{const next=(regionIndex(currentRegion)+Number(button.dataset.regionStep)+REGIONS.length)%REGIONS.length;selectRegion(REGIONS[next]);}));
     return switcher;
   }
 
@@ -86,7 +82,7 @@ export function bindCorporationMapZoom(state){
     const switcher=makeSwitcher(currentWorld),locked=isLocked(currentRegion),activeCampaign=campaignActive();
     switcher.classList.toggle('visible',Boolean(currentRegion));
     switcher.querySelectorAll('[data-region-switch]').forEach(button=>{button.classList.toggle('active',button.dataset.regionSwitch===currentRegion);button.classList.toggle('locked',isLocked(button.dataset.regionSwitch));button.disabled=activeCampaign;});
-    switcher.querySelectorAll('[data-region-step]').forEach(button=>{const step=Number(button.dataset.regionStep),next=regionIndex(currentRegion)+step;button.disabled=activeCampaign||next<0||next>=REGIONS.length;});
+    switcher.querySelectorAll('[data-region-step]').forEach(button=>button.disabled=activeCampaign);
     currentWorld.querySelectorAll('.corp-marker').forEach(marker=>marker.classList.remove('is-selected-region'));
     currentWorld.querySelectorAll('.corp-lock').forEach(lock=>lock.classList.remove('is-selected-lock'));
     currentWorld.querySelector(`.corp-marker[data-corp-region="${currentRegion}"]`)?.classList.add('is-selected-region');
@@ -124,45 +120,6 @@ export function bindCorporationMapZoom(state){
     window.dispatchEvent(new CustomEvent('corporation-request-region',{detail:region}));
   }
 
-  function slideToRegion(region,direction){
-    if(regionTransitioning||!currentWorld||!REGIONS.includes(region)||campaignActive())return;
-    regionTransitioning=true;
-    const outgoing=direction>0?'corp-region-slide-out-left':'corp-region-slide-out-right';
-    const incoming=direction>0?'corp-region-slide-in-right':'corp-region-slide-in-left';
-    currentWorld.classList.add(outgoing);
-    setTimeout(()=>{
-      currentWorld?.classList.remove(outgoing);
-      selectRegion(region);
-      currentWorld?.classList.add(incoming);
-      setTimeout(()=>{currentWorld?.classList.remove(incoming);regionTransitioning=false;},205);
-    },160);
-  }
-
-  function finishWheelGesture(){
-    if(regionTransitioning){wheelEndTimer=setTimeout(finishWheelGesture,80);return;}
-    wheelDelta=0;wheelTriggered=false;wheelEndTimer=null;
-  }
-
-  function onMarketsWheel(event){
-    if(state.stage!=='corporation'||!currentRegion||campaignActive())return;
-    const target=event.target instanceof Element?event.target:null;
-    if(!target?.closest('.corp-world')||target.closest('.corp-side'))return;
-    const unit=event.deltaMode===1?16:event.deltaMode===2?Math.max(1,currentWorld?.clientWidth||800):1;
-    const dx=Number(event.deltaX||0)*unit,dy=Number(event.deltaY||0)*unit;
-    if(Math.abs(dx)<3||Math.abs(dx)<=Math.abs(dy)*1.35)return;
-    event.preventDefault();
-    clearTimeout(wheelEndTimer);
-    wheelEndTimer=setTimeout(finishWheelGesture,240);
-    if(wheelTriggered||regionTransitioning)return;
-    if(wheelDelta&&Math.sign(wheelDelta)!==Math.sign(dx))wheelDelta=0;
-    wheelDelta+=dx;
-    if(Math.abs(wheelDelta)<72)return;
-    wheelTriggered=true;
-    const direction=wheelDelta>0?1:-1;
-    const next=regionIndex(currentRegion)+direction;
-    if(next>=0&&next<REGIONS.length)slideToRegion(REGIONS[next],direction);
-  }
-
   function smoothExit(){
     if(!ensureStage()||!currentRegion||campaignActive())return;
     clearTimeout(exitTimer);
@@ -178,7 +135,6 @@ export function bindCorporationMapZoom(state){
   window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>applyTransform(currentRegion),120);});
   window.addEventListener('stage-change',event=>{if(event.detail!=='corporation'){currentWorld=null;currentRegion=null;}else setTimeout(ensureStage,0);});
   state.addEventListener('change',()=>{const unlocked=Boolean(state.corporationNorthAmericaUnlocked);if(unlocked===lastNorthAmericaUnlocked)return;lastNorthAmericaUnlocked=unlocked;if(ensureStage()){syncNorthAmericaMarker();updateVisuals();}});
-  screen()?.addEventListener('wheel',onMarketsWheel,{passive:false});
   setInterval(()=>{if(state.stage==='corporation'&&campaignActive())updateVisuals();},500);
   ensureStage();
 }
