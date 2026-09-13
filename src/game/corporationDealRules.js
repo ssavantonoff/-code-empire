@@ -1,3 +1,9 @@
+import {
+  SAAS_ASSET_DEVELOPMENT,
+  getCodeCloudEnterpriseDealMultiplier,
+  isEnterpriseDealPayoutEligible
+} from './corporationAssetRules.js';
+
 export const DEAL_CATEGORIES = {
   contracts: { label: 'Контракты', icon: '📄' },
   technology: { label: 'Технологии', icon: '☁️' },
@@ -12,12 +18,14 @@ export const DEAL_COUNTERPARTIES = {
   europe: ['Nordbyte', 'RheinWorks', 'Baltic Logic', 'Alpine Systems']
 };
 
-export const SAAS_COMPANIES = [
-  { id: 'dataflow', name: 'DataFlow', description: 'Корпоративная аналитика данных.', price: 8_000_000, assetValue: 9_000_000, passiveIncome: 3_000 },
-  { id: 'ticketloop', name: 'TicketLoop', description: 'SaaS для клиентской поддержки.', price: 7_200_000, assetValue: 8_100_000, passiveIncome: 2_600 },
-  { id: 'deploymate', name: 'DeployMate', description: 'Автоматизация развёртывания программного обеспечения.', price: 8_800_000, assetValue: 10_000_000, passiveIncome: 3_300 },
-  { id: 'invoicepilot', name: 'InvoicePilot', description: 'Подписки и корпоративный биллинг.', price: 7_800_000, assetValue: 8_800_000, passiveIncome: 2_900 }
-];
+export const SAAS_COMPANIES = Object.values(SAAS_ASSET_DEVELOPMENT).map(company => ({
+  id: company.id,
+  name: company.name,
+  description: company.description,
+  price: company.acquisitionPrice,
+  assetValue: company.levels[0].assetValue,
+  passiveIncome: company.levels[0].passiveIncome
+}));
 
 export const DEAL_EFFECT_TYPES = {
   clientRevenue: 'client_revenue',
@@ -188,6 +196,7 @@ export function dealGenerationContext(state) {
     acquisitionCooldown: Number(state?.corporationDeals?.acquisitionCooldown || 0),
     acquisitionInFlight: Boolean(state?.corporationDeals?.runningDeals?.some(deal => deal.templateId === 'saas_acquisition')),
     acquiredSaasIds: new Set((state?.corporationAssets || []).map(asset => asset.companyId)),
+    enterpriseDealMultiplier: getCodeCloudEnterpriseDealMultiplier(state?.corporationProducts?.codeCloud),
     money: Number(state?.money || 0)
   };
 }
@@ -232,16 +241,21 @@ export function weightedDealTemplate(candidates, rng = Math.random) {
   return candidates[candidates.length - 1];
 }
 
-export function snapshotDealOptions(template, tier, saasCompany = null) {
+export function snapshotDealOptions(template, tier, saasCompany = null, enterpriseMultiplier = 1) {
   if (template.id === 'saas_acquisition') {
     return [{ id: 'acquire', label: `Приобрести ${saasCompany.name}`, cost: saasCompany.price, asset: clone(saasCompany) }];
   }
-  return template.options.map(option => ({
-    ...clone(option),
-    cost: option.cost == null ? 0 : option.tierCost ? scaleDealCash(option.cost, tier) : option.cost,
-    payout: option.payout == null ? 0 : option.tierPayout ? scaleDealCash(option.payout, tier) : option.payout,
-    flatIncome: option.flatIncome == null ? 0 : option.tierFlatIncome ? scaleDealIncome(option.flatIncome, tier) : option.flatIncome
-  }));
+  return template.options.map(option => {
+    const appliesEnterpriseBonus = Number(enterpriseMultiplier) > 1 && isEnterpriseDealPayoutEligible(template.id, option.id) && Number(option.payout || 0) > 0;
+    const payoutMultiplier = appliesEnterpriseBonus ? Number(enterpriseMultiplier) : 1;
+    return {
+      ...clone(option),
+      cost: option.cost == null ? 0 : option.tierCost ? scaleDealCash(option.cost, tier) : option.cost,
+      payout: option.payout == null ? 0 : option.tierPayout ? scaleDealCash(option.payout * payoutMultiplier, tier) : scaleDealCash(option.payout * payoutMultiplier, 1),
+      flatIncome: option.flatIncome == null ? 0 : option.tierFlatIncome ? scaleDealIncome(option.flatIncome, tier) : option.flatIncome,
+      enterpriseBonus: appliesEnterpriseBonus ? Math.round((payoutMultiplier - 1) * 100) : 0
+    };
+  });
 }
 
 export function createCorporationDealOffer(state, rng = Math.random) {
@@ -277,7 +291,7 @@ export function createCorporationDealOffer(state, rng = Math.random) {
     offerDuration: template.offerDuration,
     remainingLifetime: template.offerDuration,
     executionDuration: template.executionDuration,
-    options: snapshotDealOptions(template, tier, saasCompany),
+    options: snapshotDealOptions(template, tier, saasCompany, context.enterpriseDealMultiplier),
     saasCompany: saasCompany ? clone(saasCompany) : null,
     status: 'pending'
   };

@@ -1,5 +1,4 @@
 import { DEAL_CATEGORIES, DEAL_EFFECT_TYPES } from '../game/corporationDealRules.js';
-import { PROJECT_STRATEGIES } from '../game/corporateProjectRules.js';
 
 export function bindCorporationDealsUI(state) {
   const shell = document.querySelector('.game-shell');
@@ -15,8 +14,8 @@ export function bindCorporationDealsUI(state) {
     .corp-deal-card-meta{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.corp-deal-card-meta div{padding:8px 9px;border-radius:10px;background:rgba(255,255,255,.03)}.corp-deal-card-meta small{display:block;color:#8199ae;font-size:9px}.corp-deal-card-meta b{display:block;margin-top:3px;font-size:11px}.corp-deal-timer{color:#8dd1ff}.corp-deal-timer.urgent{color:#ff9a82;animation:corp-deal-pulse .75s ease-in-out infinite alternate}.corp-deal-details{width:100%;padding:9px 11px;font-weight:900}.corp-deal-running{grid-column:1/-1}.corp-deal-progress{height:7px;overflow:hidden;border-radius:8px;background:rgba(255,255,255,.07);margin:11px 0 6px}.corp-deal-progress i{display:block;height:100%;background:linear-gradient(90deg,#438bd1,#67c5ef);transition:width .2s linear}.corp-deal-running-foot{display:flex;justify-content:space-between;color:#8fa8bc;font-size:10px}
     .corp-deal-effects{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.corp-deal-effect{padding:7px 9px;border-radius:9px;background:rgba(91,170,225,.08);color:#a9c8dd;font-size:10px}.corp-history-toggle{padding:8px 11px}.corp-deal-history{display:grid;gap:7px}.corp-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.027)}.corp-history-row small{display:block;margin-top:3px;color:#849caf;font-size:9px}.corp-history-status{font-size:10px;font-weight:900}.corp-history-status.Completed{color:#72dc9a}.corp-history-status.Failed{color:#ff8e8e}.corp-history-status.Rejected,.corp-history-status.Expired{color:#a2b1bf}
     .corp-deal-modal-layer{position:absolute;z-index:38;inset:0;display:grid;place-items:center;padding:18px;background:rgba(2,10,18,.73);backdrop-filter:blur(7px)}.corp-deal-modal{position:relative;width:min(650px,100%);max-height:min(720px,94%);overflow:auto;padding:22px;border:1px solid rgba(118,190,239,.23);border-radius:20px;background:#0a1c2d;box-shadow:0 24px 75px rgba(0,0,0,.58)}.corp-deal-modal-close{position:absolute;right:14px;top:14px;width:34px;height:34px;padding:0}.corp-deal-modal h2{margin:5px 42px 7px 0}.corp-deal-modal>p{color:#9cb1c3;line-height:1.5}.corp-deal-modal-status{display:flex;justify-content:space-between;gap:10px;margin:13px 0;padding:10px 12px;border-radius:11px;background:rgba(255,255,255,.035);font-size:11px}.corp-deal-options{display:grid;gap:9px;margin-top:14px}.corp-deal-option{padding:13px;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.025)}.corp-deal-option h3{margin:0 0 7px;font-size:14px}.corp-deal-option p{margin:4px 0;color:#9bb0c2;font-size:11px}.corp-deal-option button{width:100%;margin-top:10px;padding:10px;font-weight:900}.corp-deal-reject{width:100%;margin-top:12px;padding:9px;background:rgba(255,111,111,.07);border-color:rgba(255,111,111,.2);color:#ffaaaa}.corp-deal-error{margin-top:10px;color:#ff9a8d;font-size:11px}.corp-deal-expired{padding:14px;border-radius:12px;background:rgba(255,119,92,.08);color:#ffb09f;text-align:center}
-    .corp-deal-notice{position:absolute;z-index:65;left:50%;top:18px;transform:translateX(-50%);width:min(510px,calc(100% - 28px));padding:12px 14px;border:1px solid rgba(111,196,255,.28);border-radius:14px;background:rgba(7,24,39,.97);color:#e9f6ff;box-shadow:0 17px 45px rgba(0,0,0,.48);pointer-events:none}.corp-deal-notice.hidden{display:none}.corp-deal-notice b,.corp-deal-notice span{display:block}.corp-deal-notice span{margin-top:3px;color:#9fb6c8;font-size:11px}.corp-deal-notice button{pointer-events:auto;margin-top:8px;padding:7px 10px;font-size:10px}.corp-assets-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.corp-asset-card{padding:17px;border:1px solid rgba(104,199,150,.2);border-radius:17px;background:linear-gradient(135deg,rgba(47,135,90,.1),rgba(255,255,255,.022))}.corp-asset-card h3{margin:0 0 5px}.corp-asset-card p{color:#91a9bc;font-size:11px;line-height:1.45}.corp-asset-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px}.corp-asset-stats div{padding:9px;border-radius:10px;background:rgba(255,255,255,.03)}.corp-asset-stats small{display:block;color:#829aad;font-size:9px}.corp-asset-stats b{display:block;margin-top:3px;font-size:11px}.corp-asset-active{margin-top:10px;color:#70db95;font-size:10px;font-weight:900}
-    @keyframes corp-deal-pulse{to{opacity:.55}}@media(max-width:760px){.corp-deals-grid,.corp-assets-grid{grid-template-columns:1fr}.corp-deals-head{display:block}.corp-deals-count{display:inline-block;margin-top:8px}.corp-deal-modal{padding:18px}}
+    .corp-deal-notice{position:absolute;z-index:65;left:50%;top:18px;transform:translateX(-50%);width:min(510px,calc(100% - 28px));padding:12px 14px;border:1px solid rgba(111,196,255,.28);border-radius:14px;background:rgba(7,24,39,.97);color:#e9f6ff;box-shadow:0 17px 45px rgba(0,0,0,.48);pointer-events:none}.corp-deal-notice.hidden{display:none}.corp-deal-notice b,.corp-deal-notice span{display:block}.corp-deal-notice span{margin-top:3px;color:#9fb6c8;font-size:11px}.corp-deal-notice button{pointer-events:auto;margin-top:8px;padding:7px 10px;font-size:10px}
+    @keyframes corp-deal-pulse{to{opacity:.55}}@media(max-width:760px){.corp-deals-grid{grid-template-columns:1fr}.corp-deals-head{display:block}.corp-deals-count{display:inline-block;margin-top:8px}.corp-deal-modal{padding:18px}}
   `;
   document.head.appendChild(style);
 
@@ -24,13 +23,14 @@ export function bindCorporationDealsUI(state) {
   let selectedOfferSnapshot = null;
   let historyOpen = false;
   let noticeTimer = null;
+  let noticeActive = false;
+  const noticeQueue = [];
   let lastTick = performance.now();
   let lastSave = 0;
   let lastSignature = '';
 
   const screen = () => document.querySelector('#corporation-screen');
   const isDealsOpen = () => Boolean(screen()?.querySelector('[data-corporation-view="deals"]'));
-  const isAssetsOpen = () => Boolean(screen()?.querySelector('[data-corporation-view="assets"]'));
   const fmt = value => Math.round(Number(value) || 0).toLocaleString('ru-RU');
   const formatTime = seconds => { const total = Math.max(0, Math.ceil(Number(seconds) || 0)); return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`; };
   const category = id => DEAL_CATEGORIES[id] || { label: id, icon: '•' };
@@ -60,17 +60,31 @@ export function bindCorporationDealsUI(state) {
 
   function showNotice(title, text, allowOpen = false) {
     if (!notice) return;
-    clearTimeout(noticeTimer);
+    noticeQueue.push({ title, text, allowOpen });
+    if (!noticeActive) showNextNotice();
+  }
+
+  function showNextNotice() {
+    if (!notice || noticeActive) return;
+    const next = noticeQueue.shift();
+    if (!next) { notice.classList.add('hidden'); return; }
+    noticeActive = true;
+    const { title, text, allowOpen } = next;
     const canOpen = allowOpen && !shell?.classList.contains('cp-overlay-open');
     notice.innerHTML = `<b>${title}</b><span>${text}</span>${canOpen ? '<button data-deal-notice-open>Открыть сделки</button>' : ''}`;
     notice.classList.remove('hidden');
     notice.querySelector('[data-deal-notice-open]')?.addEventListener('click', openDealsFromNotice);
-    noticeTimer = setTimeout(() => notice.classList.add('hidden'), 5500);
+    noticeTimer = setTimeout(() => {
+      notice.classList.add('hidden');
+      noticeActive = false;
+      showNextNotice();
+    }, 5500);
   }
 
   function optionBenefit(option) {
     const parts = [];
     if (option.payout) parts.push(`+${fmt(option.payout)} ₽`);
+    if (option.enterpriseBonus) parts.push(`Enterprise-бонус: +${option.enterpriseBonus}%`);
     if (option.flatIncome) parts.push(`+${fmt(option.flatIncome)} ₽/сек на ${formatTime(option.effectDuration)}`);
     if (option.modifier) parts.push(`${option.modifier > 0 ? '+' : '−'}${Math.abs(option.modifier * 100)}% к ${option.target === 'europe' ? 'доходу Европы' : 'доходу Code Cloud'} на ${formatTime(option.effectDuration)}`);
     if (option.reputation) parts.push(`+${option.reputation} Reputation`);
@@ -134,27 +148,9 @@ export function bindCorporationDealsUI(state) {
     lastSignature = signature();
   }
 
-  function renderAssets() {
-    const host = screen(); if (!host) return;
-    const assets = state.corporationAssetRepresentations;
-    const products = assets.filter(asset => asset.kind === 'product');
-    const saas = assets.filter(asset => asset.kind === 'saas');
-    const cards = assets.map(asset => {
-      const strategy = asset.kind === 'product' ? PROJECT_STRATEGIES[asset.strategy]?.name : null;
-      const details = asset.kind === 'product'
-        ? `<div class="corp-asset-stats"><div><small>Стоимость</small><b>${fmt(asset.assetValue)} ₽</b></div><div><small>Базовый доход</small><b>+${fmt(asset.passiveIncome)} ₽/сек</b></div><div><small>Запуск</small><b>${asset.launchCategory}</b></div><div><small>Стратегия</small><b>${strategy || '—'}</b></div></div>`
-        : `<div class="corp-asset-stats"><div><small>Стоимость</small><b>${fmt(asset.assetValue)} ₽</b></div><div><small>Доход</small><b>+${fmt(asset.passiveIncome)} ₽/сек</b></div></div>`;
-      return `<article class="corp-asset-card ${asset.kind === 'product' ? 'corp-product-asset' : ''}"><h3>${asset.kind === 'product' ? '☁️' : '🏢'} ${asset.displayName}</h3><small>${asset.category}</small><p>${asset.description}</p>${details}<div class="corp-asset-active">● ${asset.status === 'active' || asset.acquired ? 'Активен' : asset.status}</div></article>`;
-    }).join('');
-    host.innerHTML = `<section class="corp-section" data-corporation-view="assets"><div class="corp-section-shell"><div class="corp-section-kicker">Corporation · собственность</div><h1>🏢 Активы</h1><p class="corp-section-lead">Собственные корпоративные продукты и приобретённые SaaS-компании.</p><div class="corp-summary"><div class="corp-summary-card"><small>Корпоративных продуктов</small><b>${products.length}</b></div><div class="corp-summary-card"><small>SaaS-компаний</small><b>${saas.length}</b></div><div class="corp-summary-card"><small>Стоимость портфеля</small><b>${fmt(assets.reduce((sum, asset) => sum + asset.assetValue, 0))} ₽</b></div><div class="corp-summary-card"><small>Доход SaaS-активов</small><b>+${fmt(state.corporationAssetIncomePerSecond)} ₽/сек</b></div></div>${cards ? `<div class="corp-assets-grid">${cards}</div>` : '<div class="corp-deals-empty"><b>Активов пока нет</b>После выпуска Code Cloud или приобретения SaaS-компании актив появится здесь.</div>'}</div></section>`;
-    updateBadge();
-    lastSignature = signature();
-  }
-
   function signature() {
     const deals = state.corporationDeals;
-    const codeCloud = state.corporationProducts?.codeCloud;
-    return JSON.stringify({ pending: deals.pendingOffers.map(item => item.id), running: deals.runningDeals.map(item => item.id), effects: deals.temporaryEffects.map(item => item.id), history: deals.history.map(item => `${item.dealId}:${item.status}`), assets: state.corporationAssets.map(item => item.assetId), codeCloud: codeCloud ? [codeCloud.id, codeCloud.productValue, codeCloud.incomePerSecond, codeCloud.categoryName, codeCloud.strategy, codeCloud.status] : null, activated: deals.activated });
+    return JSON.stringify({ pending: deals.pendingOffers.map(item => item.id), running: deals.runningDeals.map(item => item.id), effects: deals.temporaryEffects.map(item => item.id), history: deals.history.map(item => `${item.dealId}:${item.status}`), activated: deals.activated });
   }
 
   function updateDynamic() {
@@ -197,11 +193,14 @@ export function bindCorporationDealsUI(state) {
         } else if (!isDealsOpen()) showNotice('Новое предложение о сделке', `${event.offer.counterpart} предлагает: ${event.offer.shortTitle}.`, true);
       } else if (event.type === 'offer-expired') showNotice('Предложение истекло', `${event.offer.counterpart} выбрала другого партнёра.`);
       else if (event.type === 'deal-completed') completionNotice(event);
+      else if (event.type === 'asset-upgrade-completed') {
+        const title = event.kind === 'code-cloud' ? 'Code Cloud масштабирован' : 'Развитие завершено';
+        showNotice(title, `${event.name} — ${event.upgradeName}. Доход: ${fmt(event.previousIncome)} → ${fmt(event.income)} ₽/сек.`);
+      }
     }
   }
 
   window.addEventListener('corporation-deals-open', renderDeals);
-  window.addEventListener('corporation-assets-open', renderAssets);
 
   document.addEventListener('click', event => {
     if (state.stage !== 'corporation') return;
@@ -239,7 +238,6 @@ export function bindCorporationDealsUI(state) {
     const next = signature();
     if (next === lastSignature) return;
     if (isDealsOpen()) renderDeals();
-    else if (isAssetsOpen()) renderAssets();
     lastSignature = next;
   });
 
@@ -247,12 +245,21 @@ export function bindCorporationDealsUI(state) {
     const now = performance.now();
     const delta = (now - lastTick) / 1000;
     lastTick = now;
-    const events = state.tickCorporationDeals(delta);
+    const events = state.tickCorporation(delta);
     handleEvents(events);
     updateDynamic();
+    window.dispatchEvent(new CustomEvent('corporation-tick', { detail: { delta, events } }));
     if (state.corporationDeals.activated && now - lastSave >= 1000) { lastSave = now; state.saveCorporationProgress(); }
   }, 250);
 
-  window.addEventListener('stage-change', event => { lastTick = performance.now(); if (event.detail !== 'corporation') notice.classList.add('hidden'); else updateBadge(); });
+  window.addEventListener('stage-change', event => {
+    lastTick = performance.now();
+    if (event.detail !== 'corporation') {
+      clearTimeout(noticeTimer);
+      noticeQueue.length = 0;
+      noticeActive = false;
+      notice.classList.add('hidden');
+    } else updateBadge();
+  });
   updateBadge();
 }

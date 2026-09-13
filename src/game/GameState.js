@@ -38,6 +38,21 @@ import {
   normalizeCorporationDealsState,
   randomDealInterval
 } from './corporationDealRules.js';
+import {
+  CODE_CLOUD_ASSET_ID,
+  canStartCodeCloudUpgrade,
+  canStartSaasUpgrade,
+  getCodeCloudAssetValue,
+  getCodeCloudEnterpriseDealMultiplier,
+  getCodeCloudPermanentIncome,
+  getCodeCloudUpgrade,
+  getSaasAssetIncome,
+  getSaasAssetRule,
+  getSaasAssetValue,
+  getSaasNextUpgrade,
+  normalizeCodeCloudAssetState,
+  normalizeSaasAssetState
+} from './corporationAssetRules.js';
 
 const CORPORATION_SAVE_KEY = 'code-empire-corporation-v1';
 
@@ -100,6 +115,7 @@ export class GameState extends EventTarget {
     this.corporationProducts = {};
     this.corporationDeals = createDefaultCorporationDealsState();
     this.corporationAssets = [];
+    this.corporationAssetNextUpgradeId = 1;
     this.restoreCorporationProgress();
   }
 
@@ -294,17 +310,41 @@ export class GameState extends EventTarget {
     const base = this.corporationEuropeBaseCurrentIncomePerSecond;
     return Math.max(0, Math.round(base + base * dealSourceModifier(this.corporationDeals, 'europe')));
   }
-  get corporationCodeCloudBaseIncomePerSecond() {
+  get corporationCodeCloudLaunchIncomePerSecond() {
     return Number(this.corporationProducts?.codeCloud?.incomePerSecond || 0);
   }
+  get corporationCodeCloudPermanentIncomePerSecond() {
+    return getCodeCloudPermanentIncome(this.corporationProducts?.codeCloud);
+  }
+  get corporationCodeCloudBaseIncomePerSecond() {
+    return this.corporationCodeCloudPermanentIncomePerSecond;
+  }
+  get corporationCodeCloudCurrentIncomePerSecond() {
+    const permanent = this.corporationCodeCloudPermanentIncomePerSecond;
+    return Math.max(0, Math.round(permanent + permanent * dealSourceModifier(this.corporationDeals, 'codeCloud')));
+  }
+  get corporationCodeCloudAssetValue() {
+    return getCodeCloudAssetValue(this.corporationProducts?.codeCloud);
+  }
+  get corporationCodeCloudEnterpriseDealMultiplier() {
+    return getCodeCloudEnterpriseDealMultiplier(this.corporationProducts?.codeCloud);
+  }
   get corporationProductIncomePerSecond() {
-    const codeCloudBase = this.corporationCodeCloudBaseIncomePerSecond;
-    const codeCloudEffective = Math.max(0, Math.round(codeCloudBase + codeCloudBase * dealSourceModifier(this.corporationDeals, 'codeCloud')));
     const otherProducts = Object.entries(this.corporationProducts || {}).reduce((sum, [id, product]) => id === 'codeCloud' ? sum : sum + Number(product?.incomePerSecond || 0), 0);
-    return codeCloudEffective + otherProducts;
+    return this.corporationCodeCloudCurrentIncomePerSecond + otherProducts;
   }
   get corporationAssetIncomePerSecond() {
-    return (this.corporationAssets || []).reduce((sum, asset) => sum + Number(asset?.passiveIncome || 0), 0);
+    return (this.corporationAssets || []).reduce((sum, asset) => sum + getSaasAssetIncome(asset), 0);
+  }
+  get corporationPermanentAssetIncomePerSecond() {
+    return this.corporationCodeCloudPermanentIncomePerSecond + this.corporationAssetIncomePerSecond;
+  }
+  get corporationTotalAssetValue() {
+    return this.corporationCodeCloudAssetValue + (this.corporationAssets || []).reduce((sum, asset) => sum + getSaasAssetValue(asset), 0);
+  }
+  get corporationRunningAssetDevelopmentCount() {
+    return Number(Boolean(this.corporationProducts?.codeCloud?.runningUpgrade))
+      + (this.corporationAssets || []).filter(asset => asset.runningUpgrade).length;
   }
   get corporationDealFlatIncomePerSecond() { return dealFlatIncome(this.corporationDeals); }
   get corporationIncomeBreakdown() {
@@ -313,8 +353,8 @@ export class GameState extends EventTarget {
     const europeBase = Number(this.corporationEuropeIncomePerSecond || 0);
     const europeAfterPermanentUpgrades = this.corporationEuropeBaseCurrentIncomePerSecond;
     const europeTotal = this.corporationEuropeCurrentIncomePerSecond;
-    const codeCloudBase = this.corporationCodeCloudBaseIncomePerSecond;
-    const codeCloudTotal = Math.max(0, Math.round(codeCloudBase + codeCloudBase * dealSourceModifier(this.corporationDeals, 'codeCloud')));
+    const codeCloudBase = this.corporationCodeCloudPermanentIncomePerSecond;
+    const codeCloudTotal = this.corporationCodeCloudCurrentIncomePerSecond;
     const otherProducts = Object.entries(this.corporationProducts || {}).reduce((sum, [id, product]) => id === 'codeCloud' ? sum : sum + Number(product?.incomePerSecond || 0), 0);
     const saasAssets = this.corporationAssetIncomePerSecond;
     const flatDeals = this.corporationDealFlatIncomePerSecond;
@@ -346,13 +386,27 @@ export class GameState extends EventTarget {
       displayName: product.name || 'Code Cloud',
       category: 'Корпоративный продукт',
       description: 'Собственный продукт Code Empire.',
-      assetValue: Number(product.productValue || 0),
-      passiveIncome: Number(product.incomePerSecond || 0),
+      assetValue: this.corporationCodeCloudAssetValue,
+      launchIncome: this.corporationCodeCloudLaunchIncomePerSecond,
+      passiveIncome: this.corporationCodeCloudPermanentIncomePerSecond,
+      currentIncome: this.corporationCodeCloudCurrentIncomePerSecond,
       launchCategory: product.categoryName || product.category || '—',
       strategy: product.strategy || null,
-      status: product.status || 'active'
+      status: product.status || 'active',
+      developmentStage: Number(product.developmentStage || 0),
+      specialization: product.specialization || null,
+      runningUpgrade: product.runningUpgrade || null
     }] : [];
-    const saas = (this.corporationAssets || []).map(asset => ({ ...asset, id: asset.assetId, kind: 'saas' }));
+    const saas = (this.corporationAssets || []).map(asset => ({
+      ...asset,
+      id: asset.assetId,
+      kind: 'saas',
+      segment: getSaasAssetRule(asset.companyId)?.segment || 'SaaS',
+      assetValue: getSaasAssetValue(asset),
+      passiveIncome: getSaasAssetIncome(asset),
+      upgradeLevel: Number(asset.upgradeLevel || 0),
+      runningUpgrade: asset.runningUpgrade || null
+    }));
     return [...codeCloud, ...saas];
   }
   get corporationEuropeProspectsLabel() {
@@ -506,7 +560,7 @@ export class GameState extends EventTarget {
     if (this.corporationProducts?.codeCloud) return null;
     const product = releaseCodeCloud(this.corporateProject, rng);
     if (!product) return null;
-    this.corporationProducts.codeCloud = product;
+    this.corporationProducts.codeCloud = normalizeCodeCloudAssetState(product);
     this.startCorporationDealEligibilityGrace('codeCloud');
     this.changeReputation(product.reputationChange, false);
     this.saveCorporationProgress();
@@ -524,6 +578,98 @@ export class GameState extends EventTarget {
     return true;
   }
 
+  startCorporationAssetUpgrade(assetId, upgradeId, rng = Math.random) {
+    if (this.stage !== 'corporation') return { ok: false, error: 'stage' };
+    let target = null;
+    let rule = null;
+    let kind = null;
+    if (assetId === CODE_CLOUD_ASSET_ID) {
+      target = this.corporationProducts?.codeCloud;
+      if (!target) return { ok: false, error: 'asset' };
+      normalizeCodeCloudAssetState(target);
+      rule = getCodeCloudUpgrade(upgradeId);
+      kind = 'code-cloud';
+      if (!rule || !canStartCodeCloudUpgrade(target, upgradeId)) return { ok: false, error: target.runningUpgrade ? 'running' : 'prerequisite' };
+    } else {
+      target = (this.corporationAssets || []).find(asset => asset.assetId === assetId);
+      if (!target) return { ok: false, error: 'asset' };
+      normalizeSaasAssetState(target);
+      rule = getSaasNextUpgrade(target);
+      kind = 'saas';
+      if (!rule || !canStartSaasUpgrade(target, upgradeId)) return { ok: false, error: target.runningUpgrade ? 'running' : 'prerequisite' };
+    }
+    if (this.money < rule.price) return { ok: false, error: 'money' };
+    const runningUpgrade = {
+      id: `asset-upgrade-${this.corporationAssetNextUpgradeId++}`,
+      assetId,
+      kind,
+      upgradeId: rule.id,
+      name: rule.name,
+      targetLevel: kind === 'code-cloud' ? rule.stage : rule.level,
+      specialization: rule.specialization || null,
+      duration: rule.duration,
+      remainingTime: rule.duration
+    };
+    this.money -= rule.price;
+    if (kind === 'code-cloud' && rule.stage === 2) target.specialization = rule.specialization;
+    target.runningUpgrade = runningUpgrade;
+    this.activateCorporationDeals(rng, false);
+    this.emitChange();
+    return { ok: true, runningUpgrade: { ...runningUpgrade } };
+  }
+
+  tickCorporationAssets(seconds) {
+    if (this.stage !== 'corporation') return [];
+    const delta = Number.isFinite(Number(seconds)) ? Math.max(0, Number(seconds)) : 0;
+    const events = [];
+    const product = this.corporationProducts?.codeCloud;
+    if (product?.runningUpgrade) {
+      const running = product.runningUpgrade;
+      running.remainingTime = Math.max(0, Number(running.remainingTime || 0) - delta);
+      if (running.remainingTime <= 0) {
+        const rule = getCodeCloudUpgrade(running.upgradeId);
+        const currentStage = Number(product.developmentStage || 0);
+        if (rule && rule.stage === currentStage + 1 && (!rule.specialization || rule.specialization === product.specialization)) {
+          const previousIncome = getCodeCloudPermanentIncome(product);
+          const previousValue = getCodeCloudAssetValue(product);
+          product.developmentStage = rule.stage;
+          product.runningUpgrade = null;
+          events.push({
+            type: 'asset-upgrade-completed', assetId: CODE_CLOUD_ASSET_ID, kind: 'code-cloud',
+            name: product.name || 'Code Cloud', upgradeName: rule.name,
+            previousIncome, income: getCodeCloudPermanentIncome(product),
+            previousValue, assetValue: getCodeCloudAssetValue(product)
+          });
+        } else product.runningUpgrade = null;
+      }
+    }
+    for (const asset of this.corporationAssets || []) {
+      if (!asset.runningUpgrade) continue;
+      const running = asset.runningUpgrade;
+      running.remainingTime = Math.max(0, Number(running.remainingTime || 0) - delta);
+      if (running.remainingTime > 0) continue;
+      const rule = getSaasNextUpgrade(asset);
+      if (rule && rule.id === running.upgradeId && rule.level === Number(asset.upgradeLevel || 0) + 1) {
+        const previousIncome = getSaasAssetIncome(asset);
+        const previousValue = getSaasAssetValue(asset);
+        asset.upgradeLevel = rule.level;
+        asset.runningUpgrade = null;
+        events.push({
+          type: 'asset-upgrade-completed', assetId: asset.assetId, kind: 'saas',
+          name: asset.displayName || getSaasAssetRule(asset.companyId)?.name || 'SaaS', upgradeName: rule.name,
+          previousIncome, income: getSaasAssetIncome(asset),
+          previousValue, assetValue: getSaasAssetValue(asset)
+        });
+      } else asset.runningUpgrade = null;
+    }
+    if (events.length) this.emitChange();
+    return events;
+  }
+
+  tickCorporation(seconds, rng = Math.random) {
+    return [...this.tickCorporationAssets(seconds), ...this.tickCorporationDeals(seconds, rng)];
+  }
+
   hasMeaningfulCorporationProgress() {
     return hasMeaningfulCorporationProgress(this);
   }
@@ -531,6 +677,7 @@ export class GameState extends EventTarget {
   resetCorporationDealsState() {
     this.corporationDeals = createDefaultCorporationDealsState();
     this.corporationAssets = [];
+    this.corporationAssetNextUpgradeId = 1;
   }
 
   startCorporationDealEligibilityGrace(milestone) {
@@ -650,6 +797,8 @@ export class GameState extends EventTarget {
         category: 'SaaS-сервис',
         assetValue: company.assetValue,
         passiveIncome: company.passiveIncome,
+        upgradeLevel: 0,
+        runningUpgrade: null,
         acquired: true,
         acquisitionDealId: deal.id
       };
@@ -804,6 +953,7 @@ export class GameState extends EventTarget {
       corporationProducts: this.corporationProducts,
       corporationDeals: this.corporationDeals,
       corporationAssets: this.corporationAssets,
+      corporationAssetNextUpgradeId: this.corporationAssetNextUpgradeId,
       savedAt: Date.now()
     };
   }
@@ -848,7 +998,14 @@ export class GameState extends EventTarget {
       this.corporationEuropeDevelopment = { ...this.corporationEuropeDevelopment, ...(raw.corporationEuropeDevelopment || {}) };
       this.corporateProject = restoreCorporateProject(raw.corporateProject);
       this.corporationProducts = raw.corporationProducts && typeof raw.corporationProducts === 'object' ? raw.corporationProducts : {};
-      this.corporationAssets = Array.isArray(raw.corporationAssets) ? JSON.parse(JSON.stringify(raw.corporationAssets)) : [];
+      if (this.corporationProducts.codeCloud) normalizeCodeCloudAssetState(this.corporationProducts.codeCloud);
+      this.corporationAssets = Array.isArray(raw.corporationAssets)
+        ? JSON.parse(JSON.stringify(raw.corporationAssets)).map(normalizeSaasAssetState)
+        : [];
+      const runningIds = [this.corporationProducts.codeCloud?.runningUpgrade, ...this.corporationAssets.map(asset => asset.runningUpgrade)]
+        .filter(Boolean)
+        .map(upgrade => Number(String(upgrade.id || '').match(/(\d+)$/)?.[1] || 0));
+      this.corporationAssetNextUpgradeId = Math.max(1, Math.floor(Number(raw.corporationAssetNextUpgradeId) || 1), ...runningIds.map(id => id + 1));
       this.corporationDeals = normalizeCorporationDealsState(raw.corporationDeals);
       if (!raw.corporationDeals && this.hasMeaningfulCorporationProgress()) {
         this.corporationDeals.activated = true;
@@ -926,6 +1083,7 @@ export class GameState extends EventTarget {
     this.corporationProducts = {};
     this.corporationDeals = createDefaultCorporationDealsState();
     this.corporationAssets = [];
+    this.corporationAssetNextUpgradeId = 1;
     this.clearCorporationProgressSave();
   }
 

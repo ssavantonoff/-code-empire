@@ -26,6 +26,7 @@ import { bindCorporationMapZoom } from './ui/corporationMapZoom.js';
 import { bindCorporationActivityPolish } from './ui/corporationActivityPolish.js';
 import { bindCorporateProjectsUI } from './ui/corporateProjectsUI.js';
 import { bindCorporationDealsUI } from './ui/corporationDealsUI.js';
+import { bindCorporationAssetsUI } from './ui/corporationAssetsUI.js';
 
 const gameState = new GameState();
 bindUI(gameState);
@@ -52,6 +53,7 @@ bindCorporationMapZoom(gameState);
 bindCorporationActivityPolish(gameState);
 bindCorporateProjectsUI(gameState);
 bindCorporationDealsUI(gameState);
+bindCorporationAssetsUI(gameState);
 
 window.addEventListener('stage-change', event => {
   if (event.detail !== 'freelancer') return;
