@@ -178,6 +178,7 @@ test('Corporation income breakdown keeps permanent and temporary sources separat
     otherProducts: 0,
     saasAssets: 3_000,
     flatDeals: 4_000,
+    northAmericaTotal: 0,
     total: 85_131
   });
   assert.equal(state.corporationIncomePerSecond, 85_131);

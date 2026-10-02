@@ -78,6 +78,7 @@ window.addEventListener('stage-change', event => {
   gameState.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
   gameState.corporateProject = null;
   gameState.corporationProducts = {};
+  gameState.resetCorporationNorthAmericaState();
   gameState.resetCorporationDealsState();
   gameState.clearCorporationProgressSave();
 });

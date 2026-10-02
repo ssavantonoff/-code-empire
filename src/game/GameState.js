@@ -1,4 +1,10 @@
 import {
+  NORTH_AMERICA_STRATEGIES, canUnlockNorthAmerica, createNorthAmericaState,
+  normalizeNorthAmericaState, northAmericaAssetSnapshot, northAmericaIncome,
+  northAmericaOverview, northAmericaPressure, createNorthAmericaQuarter,
+  previewNorthAmericaCard, resolveNorthAmericaRound
+} from './northAmericaRules.js';
+import {
   CORPORATE_PROJECT_CONFIG,
   assignEmployeeToTask,
   cancellationPenalty,
@@ -116,6 +122,7 @@ export class GameState extends EventTarget {
     this.corporationDeals = createDefaultCorporationDealsState();
     this.corporationAssets = [];
     this.corporationAssetNextUpgradeId = 1;
+    this.corporationNorthAmerica = createNorthAmericaState();
     this.restoreCorporationProgress();
   }
 
@@ -358,6 +365,7 @@ export class GameState extends EventTarget {
     const otherProducts = Object.entries(this.corporationProducts || {}).reduce((sum, [id, product]) => id === 'codeCloud' ? sum : sum + Number(product?.incomePerSecond || 0), 0);
     const saasAssets = this.corporationAssetIncomePerSecond;
     const flatDeals = this.corporationDealFlatIncomePerSecond;
+    const northAmericaTotal = this.corporationNorthAmericaIncomePerSecond;
     return {
       homeBase,
       homePermanentUpgrades: homeTotal - homeBase,
@@ -372,7 +380,8 @@ export class GameState extends EventTarget {
       otherProducts,
       saasAssets,
       flatDeals,
-      total: homeTotal + europeTotal + codeCloudTotal + otherProducts + saasAssets + flatDeals
+      northAmericaTotal,
+      total: homeTotal + europeTotal + codeCloudTotal + otherProducts + saasAssets + flatDeals + northAmericaTotal
     };
   }
   get corporationIncomePerSecond() {
@@ -434,8 +443,76 @@ export class GameState extends EventTarget {
   }
   get corporationNorthAmericaReputationReady() { return Number(this.reputation || 0) >= 40; }
   get corporationNorthAmericaEuropeReady() { return Number(this.corporationEuropeCampaignsWon || 0) >= 2; }
+  refreshCorporationNorthAmericaUnlock() {
+    if (this.stage !== 'corporation' || this.corporationNorthAmerica.unlocked
+      || !canUnlockNorthAmerica(this.reputation, this.corporationEuropeCampaignsWon)) return false;
+    this.corporationNorthAmerica.unlocked = true;
+    return true;
+  }
   get corporationNorthAmericaUnlocked() {
-    return this.corporationNorthAmericaReputationReady && this.corporationNorthAmericaEuropeReady;
+    if (this.refreshCorporationNorthAmericaUnlock()) this.saveCorporationProgress();
+    return this.corporationNorthAmerica.unlocked;
+  }
+  get corporationNorthAmericaIncomePerSecond() {
+    return northAmericaIncome(this.corporationNorthAmerica.positions);
+  }
+  get corporationNorthAmericaView() {
+    const region = this.corporationNorthAmerica;
+    const overview = northAmericaOverview(region, northAmericaAssetSnapshot(this));
+    const quarter = region.activeQuarter;
+    return { ...overview, introSeen: region.introSeen, strategies: NORTH_AMERICA_STRATEGIES,
+      result: region.lastResult ? JSON.parse(JSON.stringify(region.lastResult)) : null,
+      quarter: quarter ? { id: quarter.id, strategy: quarter.strategy, roundIndex: quarter.roundIndex,
+        roundNumber: quarter.roundIndex + 1, momentum: quarter.momentum, pressure: northAmericaPressure(quarter.momentum),
+        gains: { ...quarter.gains }, moneySpent: quarter.moneySpent,
+        lastDecision: quarter.history.at(-1) || null,
+        targetIgnoredMomentum: previewNorthAmericaCard(region, quarter.rounds[quarter.roundIndex].targetIndex, this.money).ignoredMomentum,
+        cards: quarter.rounds[quarter.roundIndex].cards.map((_, index) => previewNorthAmericaCard(region, index, this.money)) } : null };
+  }
+  resetCorporationNorthAmericaState() {
+    this.corporationNorthAmerica = createNorthAmericaState();
+  }
+  #commitCorporationNorthAmerica(region, cost = 0, reputationDelta = 0) {
+    const before = { region: this.corporationNorthAmerica, money: this.money, reputation: this.reputation };
+    this.corporationNorthAmerica = region;
+    this.money -= cost;
+    this.changeReputation(reputationDelta, false);
+    if (typeof localStorage !== 'undefined' && !this.saveCorporationProgress()) {
+      this.corporationNorthAmerica = before.region;
+      this.money = before.money;
+      this.reputation = before.reputation;
+      return { ok: false, error: 'storage' };
+    }
+    // One save contains cash, temporary gains, positions, reputation and the completion receipt.
+    this.dispatchEvent(new CustomEvent('change', { detail: this }));
+    return { ok: true };
+  }
+  markCorporationNorthAmericaIntroSeen() {
+    if (this.stage !== 'corporation' || !this.corporationNorthAmericaUnlocked || this.corporationNorthAmerica.introSeen) return { ok: false, error: 'intro' };
+    return this.#commitCorporationNorthAmerica({ ...this.corporationNorthAmerica, introSeen: true });
+  }
+  startCorporationNorthAmericaQuarter(strategy, rng = Math.random) {
+    if (this.stage !== 'corporation' || !this.corporationNorthAmericaUnlocked) return { ok: false, error: 'locked' };
+    const region = this.corporationNorthAmerica;
+    const quarter = createNorthAmericaQuarter(region, northAmericaAssetSnapshot(this, strategy), strategy, rng);
+    if (!quarter) return { ok: false, error: 'quarter' };
+    return this.#commitCorporationNorthAmerica({ ...region, activeQuarter: quarter, nextQuarterId: region.nextQuarterId + 1 });
+  }
+  confirmCorporationNorthAmericaRound(quarterId, roundIndex, cardIndex) {
+    const quarter = this.corporationNorthAmerica.activeQuarter;
+    if (this.stage !== 'corporation' || !quarter || quarter.id !== quarterId || quarter.roundIndex !== roundIndex) return { ok: false, error: 'stale' };
+    const outcome = resolveNorthAmericaRound(this.corporationNorthAmerica, cardIndex, this.money);
+    if (!outcome.ok) return outcome;
+    if (outcome.completed) {
+      const reputationAfter = Math.max(0, Math.min(100, this.reputation + outcome.reputationDelta));
+      outcome.region.lastResult.reputationDelta = reputationAfter - this.reputation;
+    }
+    const committed = this.#commitCorporationNorthAmerica(outcome.region, outcome.cost, outcome.reputationDelta);
+    return committed.ok ? { ok: true, decision: outcome.decision, completed: outcome.completed } : committed;
+  }
+  acknowledgeCorporationNorthAmericaResult(quarterId) {
+    if (this.stage !== 'corporation' || this.corporationNorthAmerica.lastResult?.quarterId !== quarterId) return { ok: false, error: 'stale' };
+    return this.#commitCorporationNorthAmerica({ ...this.corporationNorthAmerica, lastResult: null });
   }
 
   applyCorporationEuropeOutcome(outcome) {
@@ -926,6 +1003,7 @@ export class GameState extends EventTarget {
   }
 
   corporationSaveSnapshot() {
+    this.refreshCorporationNorthAmericaUnlock();
     return {
       version: 1,
       stage: 'corporation',
@@ -954,6 +1032,7 @@ export class GameState extends EventTarget {
       corporationDeals: this.corporationDeals,
       corporationAssets: this.corporationAssets,
       corporationAssetNextUpgradeId: this.corporationAssetNextUpgradeId,
+      corporationNorthAmerica: this.corporationNorthAmerica,
       savedAt: Date.now()
     };
   }
@@ -1007,10 +1086,13 @@ export class GameState extends EventTarget {
         .map(upgrade => Number(String(upgrade.id || '').match(/(\d+)$/)?.[1] || 0));
       this.corporationAssetNextUpgradeId = Math.max(1, Math.floor(Number(raw.corporationAssetNextUpgradeId) || 1), ...runningIds.map(id => id + 1));
       this.corporationDeals = normalizeCorporationDealsState(raw.corporationDeals);
+      this.corporationNorthAmerica = normalizeNorthAmericaState(raw.corporationNorthAmerica);
+      const northAmericaUnlockedNow = this.refreshCorporationNorthAmericaUnlock();
       if (!raw.corporationDeals && this.hasMeaningfulCorporationProgress()) {
         this.corporationDeals.activated = true;
         this.corporationDeals.nextOfferTimer = randomDealInterval(DEAL_FIRST_INTERVAL);
       }
+      if (northAmericaUnlockedNow || !raw.corporationNorthAmerica) this.saveCorporationProgress();
       return true;
     } catch {
       return false;
@@ -1084,6 +1166,7 @@ export class GameState extends EventTarget {
     this.corporationDeals = createDefaultCorporationDealsState();
     this.corporationAssets = [];
     this.corporationAssetNextUpgradeId = 1;
+    this.resetCorporationNorthAmericaState();
     this.clearCorporationProgressSave();
   }
 
@@ -1096,6 +1179,7 @@ export class GameState extends EventTarget {
     return this.automation ? 50 : 0;
   }
   emitChange() {
+    this.refreshCorporationNorthAmericaUnlock();
     if (this.stage === 'corporation' && (this.corporateProject || this.corporationProducts?.codeCloud || this.corporationDeals.activated || this.hasMeaningfulCorporationProgress())) this.saveCorporationProgress();
     this.dispatchEvent(new CustomEvent('change', { detail: this }));
   }

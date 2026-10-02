@@ -1,3 +1,4 @@
+import { createNorthAmericaPanel } from './corporationNorthAmericaUI.js';
 import {
   DEFAULT_EUROPE_ALLOCATION,
   EUROPE_CAMPAIGN_OBJECTIVES,
@@ -83,8 +84,12 @@ export function bindCorporationUI(state){
     if(title)title.textContent=`Европа · ${share.toFixed(1)}%`;
     if(details)details.textContent=share>0?europeStatus():`${prospectsLabel()} перспективы`;
   }
+  function syncNorthAmericaMarkerInfo(){
+    const details=screen.querySelector('.corp-marker.north-america small');if(!details)return;
+    const view=state.corporationNorthAmericaView;details.textContent=`${view.status} · ${view.total}/300`;
+  }
   function setCampaignRegionLock(){screen.querySelectorAll('[data-corp-region]').forEach(button=>{const locked=Boolean(campaign)&&button.dataset.corpRegion!=='europe';button.disabled=locked;button.classList.toggle('campaign-locked',locked);button.title=locked?'Недоступно во время кампании':'';});}
-  function updateHud(){if(state.stage!=='corporation')return;if(income){income.classList.remove('hidden');income.textContent=`💵 +${fmt(state.corporationIncomePerSecond)} ₽/сек`;}if(goalsShort)goalsShort.textContent='🌍';const start=screen.querySelector('#corp-start-europe');if(start)start.disabled=state.money<EUROPE_ENTRY_PRICE||Boolean(campaign)||Number(state.corporationEuropeShare||0)>=60;screen.querySelectorAll('[data-corp-choice-cost]').forEach(b=>b.disabled=state.money<Number(b.dataset.corpChoiceCost));syncEuropeMarker();setCampaignRegionLock();}
+  function updateHud(){if(state.stage!=='corporation')return;if(income){income.classList.remove('hidden');income.textContent=`💵 +${fmt(state.corporationIncomePerSecond)} ₽/сек`;}if(goalsShort)goalsShort.textContent='🌍';const start=screen.querySelector('#corp-start-europe');if(start)start.disabled=state.money<EUROPE_ENTRY_PRICE||Boolean(campaign)||Number(state.corporationEuropeShare||0)>=60;screen.querySelectorAll('[data-corp-choice-cost]').forEach(b=>b.disabled=state.money<Number(b.dataset.corpChoiceCost));syncEuropeMarker();syncNorthAmericaMarkerInfo();setCampaignRegionLock();}
   function notifyRegionOpened(region){window.dispatchEvent(new CustomEvent('corporation-region-opened',{detail:region}));}
 
   function worldMarkup(){return `<div class="corp-world"><div class="corp-ocean-grid"></div><svg class="corp-map-svg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#294b53"/><stop offset="1" stop-color="#17323d"/></linearGradient><linearGradient id="home" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#335d3f"/><stop offset="1" stop-color="#1b3e31"/></linearGradient><linearGradient id="eu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d79bb"/><stop offset="1" stop-color="#174b73"/></linearGradient></defs><path fill="url(#land)" stroke="#355867" stroke-width="2" d="M76 150l78-54 101 2 66 38 53 67-30 50-71 20-28 57-71-4-43-55-65-28zM197 338l65 24 48 57-9 80-37 90-29-20-10-73-39-74z"/><path fill="url(#land)" stroke="#355867" stroke-width="2" d="M510 230l55-43 71-8 42 22 34-18 74 9 52 40-18 45-69 20-57 58-42 8-20 84-38 85-44-13-11-70-48-72-28-53 22-51z"/><path fill="url(#home)" stroke="#4d785d" stroke-width="2" d="M646 172l101-58 160 5 110 42 81 70-29 53-108 14-90-31-88 25-78-19-63-43z"/><path fill="url(#eu)" stroke="#57b7ff" stroke-width="3" d="M503 213l42-35 62-9 36 28-10 39-29 10-14 43-38 4-19-34-35-12z"/><path fill="url(#land)" stroke="#355867" stroke-width="2" d="M950 514l82-22 59 27 25 57-54 35-85-17z"/><g fill="#d99e55" opacity=".65">${Array.from({length:54},(_,i)=>{const x=90+(i*83)%1000,y=130+(i*47)%430,r=1+(i%3)*.45;return `<circle cx="${x}" cy="${y}" r="${r}"/>`;}).join('')}</g></svg><div class="corp-map-label atlantic">Атлантический океан</div><div class="corp-map-label indian">Индийский океан</div><div class="corp-fog america"></div><div class="corp-fog asia"></div><div class="corp-fog south"></div><div class="corp-world-top"><small>CODE EMPIRE · CORPORATION</small><h1>Мировой рынок</h1><p>Выбирай регионы на карте и постепенно превращай Code Empire в глобальную компанию.</p></div><button class="corp-marker home" data-corp-region="home"><span class="corp-marker-card"><span class="icon">🏠</span><span><b>Code Empire · 100%</b><small>+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек</small></span></span></button><button class="corp-marker europe" data-corp-region="europe"><span class="corp-marker-card"><span class="icon">🇪🇺</span><span><b>Европа · ${state.corporationEuropeShare.toFixed(1)}%</b><small>${prospectsLabel()} перспективы</small></span></span></button><div class="corp-lock na"><b>🔒</b><small>Северная Америка</small></div><div class="corp-lock asia"><b>🔒</b><small>Азия</small></div><div class="corp-lock south"><b>🔒</b><small>Новые рынки</small></div><aside id="corp-side" class="corp-side hidden"></aside></div>`;}
@@ -100,6 +105,7 @@ export function bindCorporationUI(state){
   function side(){return screen.querySelector('#corp-side');}
   function resetSideScroll(host){if(!host)return;host.scrollTop=0;requestAnimationFrame(()=>{host.scrollTop=0;});}
   function closeSide(){side()?.classList.add('hidden');panelMode=null;}
+  const northAmericaPanel=createNorthAmericaPanel(state,{onClose:closeSide});
   function bindClose(){side()?.querySelector('.corp-close')?.addEventListener('click',closeSide);}
 
   function openRegion(region){
@@ -117,8 +123,7 @@ export function bindCorporationUI(state){
 
   function openNorthAmerica(){
     panelMode='north-america';const host=side();if(!host)return;host.classList.remove('hidden');
-    host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Следующий международный рынок</div><h2>🌎 Северная Америка</h2><small>Регион открыт</small></div><button class="corp-close">✕</button></div><div class="corp-region-hero"><strong>Новый рынок доступен</strong><p>Северная Америка готова к развитию. Механика её кампаний станет следующим этапом разработки.</p></div><div class="corp-info-grid"><div class="corp-info"><small>Статус</small><b class="good">Доступна</b></div></div>`;
-    bindClose();notifyRegionOpened('north-america');
+    northAmericaPanel.open(host);updateHud();notifyRegionOpened('north-america');
   }
 
   function openEurope(){
