@@ -1,5 +1,5 @@
 import {
-  NORTH_AMERICA_STRATEGIES, canUnlockNorthAmerica, createNorthAmericaState,
+  CURRENT_NORTH_AMERICA_INTRO_VERSION, NORTH_AMERICA_STRATEGIES, canUnlockNorthAmerica, createNorthAmericaState,
   normalizeNorthAmericaState, northAmericaAssetSnapshot, northAmericaIncome,
   northAmericaOverview, northAmericaPressure, createNorthAmericaQuarter,
   previewNorthAmericaCard, resolveNorthAmericaRound
@@ -460,7 +460,7 @@ export class GameState extends EventTarget {
     const region = this.corporationNorthAmerica;
     const overview = northAmericaOverview(region, northAmericaAssetSnapshot(this));
     const quarter = region.activeQuarter;
-    return { ...overview, introSeen: region.introSeen, strategies: NORTH_AMERICA_STRATEGIES,
+    return { ...overview, introSeen: region.introSeen, introSeenVersion: region.introSeenVersion, strategies: NORTH_AMERICA_STRATEGIES,
       result: region.lastResult ? JSON.parse(JSON.stringify(region.lastResult)) : null,
       quarter: quarter ? { id: quarter.id, strategy: quarter.strategy, roundIndex: quarter.roundIndex,
         roundNumber: quarter.roundIndex + 1, momentum: quarter.momentum, pressure: northAmericaPressure(quarter.momentum),
@@ -488,8 +488,10 @@ export class GameState extends EventTarget {
     return { ok: true };
   }
   markCorporationNorthAmericaIntroSeen() {
-    if (this.stage !== 'corporation' || !this.corporationNorthAmericaUnlocked || this.corporationNorthAmerica.introSeen) return { ok: false, error: 'intro' };
-    return this.#commitCorporationNorthAmerica({ ...this.corporationNorthAmerica, introSeen: true });
+    if (this.stage !== 'corporation' || !this.corporationNorthAmericaUnlocked
+      || this.corporationNorthAmerica.introSeenVersion >= CURRENT_NORTH_AMERICA_INTRO_VERSION) return { ok: false, error: 'intro' };
+    return this.#commitCorporationNorthAmerica({ ...this.corporationNorthAmerica, introSeen: true,
+      introSeenVersion: CURRENT_NORTH_AMERICA_INTRO_VERSION });
   }
   startCorporationNorthAmericaQuarter(strategy, rng = Math.random) {
     if (this.stage !== 'corporation' || !this.corporationNorthAmericaUnlocked) return { ok: false, error: 'locked' };

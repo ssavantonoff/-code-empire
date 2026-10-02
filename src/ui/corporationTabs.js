@@ -1,3 +1,4 @@
+import { northAmericaStatusLabel } from './northAmericaPresentation.js';
 const EUROPE_BRANCHES={
   product:{icon:'📦',name:'Товар',effect:'+8% к базовому результату кампании за уровень',prices:[2_000_000,5_000_000,9_000_000]},
   promotion:{icon:'📣',name:'Продвижение',effect:'+6% к положительным эффектам решений за уровень',prices:[1_800_000,4_500_000,8_000_000]},
@@ -39,8 +40,8 @@ export function bindCorporationTabs(state){
     if(northAmericaCard){
       const unlocked=Boolean(state.corporationNorthAmericaUnlocked),badge=northAmericaCard.querySelector('.corp-card-head span');
       if(badge){badge.textContent=unlocked?'ДОСТУПЕН':'🔒 ЗАКРЫТО';badge.classList.toggle('locked',!unlocked);}
-      if(unlocked){const view=state.corporationNorthAmericaView;northAmericaCard.insertAdjacentHTML('beforeend',`<div class="corp-card-stats"><div class="corp-card-stat"><small>Позиция на рынке</small><b>${view.total} / 300 · ${view.status}</b></div><div class="corp-card-stat"><small>Доход</small><b>+${fmt(view.income)} ₽/сек</b></div></div><button class="corp-card-action" data-corp-market="north-america">Управлять Северной Америкой</button>`);}
-      const text=northAmericaCard.querySelector('p');if(text)text.textContent=unlocked?'Постоянная позиция в Enterprise, Consumer и Ecosystem. Пять рыночных решений в каждом квартале.':'Нужно: репутация Code Empire 40% и две успешные кампании в Европе.';
+      if(unlocked){const view=state.corporationNorthAmericaView;northAmericaCard.insertAdjacentHTML('beforeend',`<div class="corp-card-stats"><div class="corp-card-stat"><small>Позиция на рынке</small><b>${view.total} / 300 · ${northAmericaStatusLabel(view.status)}</b></div><div class="corp-card-stat"><small>Доход</small><b>+${fmt(view.income)} ₽/сек</b></div></div><button class="corp-card-action" data-corp-market="north-america">Управлять Северной Америкой</button>`);}
+      const text=northAmericaCard.querySelector('p');if(text)text.textContent=unlocked?'Компании, Аудитория и Партнёрства. Пять рыночных решений в каждом квартале.':'Нужно: репутация Code Empire 40% и две успешные кампании в Европе.';
     }
     host.querySelectorAll('[data-corp-market]').forEach(button=>button.addEventListener('click',()=>renderMarket(button.dataset.corpMarket)));
   }

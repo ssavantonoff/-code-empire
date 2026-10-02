@@ -1,3 +1,4 @@
+import { northAmericaStatusLabel } from './northAmericaPresentation.js';
 import { createNorthAmericaPanel } from './corporationNorthAmericaUI.js';
 import {
   DEFAULT_EUROPE_ALLOCATION,
@@ -86,7 +87,7 @@ export function bindCorporationUI(state){
   }
   function syncNorthAmericaMarkerInfo(){
     const details=screen.querySelector('.corp-marker.north-america small');if(!details)return;
-    const view=state.corporationNorthAmericaView;details.textContent=`${view.status} · ${view.total}/300`;
+    const view=state.corporationNorthAmericaView;details.textContent=`${northAmericaStatusLabel(view.status)} · ${view.total}/300`;
   }
   function setCampaignRegionLock(){screen.querySelectorAll('[data-corp-region]').forEach(button=>{const locked=Boolean(campaign)&&button.dataset.corpRegion!=='europe';button.disabled=locked;button.classList.toggle('campaign-locked',locked);button.title=locked?'Недоступно во время кампании':'';});}
   function updateHud(){if(state.stage!=='corporation')return;if(income){income.classList.remove('hidden');income.textContent=`💵 +${fmt(state.corporationIncomePerSecond)} ₽/сек`;}if(goalsShort)goalsShort.textContent='🌍';const start=screen.querySelector('#corp-start-europe');if(start)start.disabled=state.money<EUROPE_ENTRY_PRICE||Boolean(campaign)||Number(state.corporationEuropeShare||0)>=60;screen.querySelectorAll('[data-corp-choice-cost]').forEach(b=>b.disabled=state.money<Number(b.dataset.corpChoiceCost));syncEuropeMarker();syncNorthAmericaMarkerInfo();setCampaignRegionLock();}

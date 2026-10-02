@@ -1,72 +1,124 @@
-const SEGMENT_LABELS = { enterprise: 'Enterprise', consumer: 'Consumer', ecosystem: 'Ecosystem' };
+import { CURRENT_NORTH_AMERICA_INTRO_VERSION } from '../game/northAmericaRules.js';
+import {
+  NORTH_AMERICA_SEGMENT_LABELS as SEGMENT_LABELS, NORTH_AMERICA_STRATEGY_LABELS as STRATEGY_LABELS,
+  northAmericaStatusLabel, northAmericaCardLabel
+} from './northAmericaPresentation.js';
 const fmt = value => Math.round(Number(value) || 0).toLocaleString('ru-RU');
 const multiplier = value => `×${Number(value).toFixed(2)}`;
 const gainText = gains => Object.entries(gains).map(([segment, gain]) => `${SEGMENT_LABELS[segment]} +${gain}`).join(' · ');
+const positionsWord = count => count % 100 >= 11 && count % 100 <= 14 ? 'позиций'
+  : count % 10 === 1 ? 'позиция' : count % 10 >= 2 && count % 10 <= 4 ? 'позиции' : 'позиций';
+
+function nextStatusMarkup(view) {
+  if (view.needsTwoSegments) {
+    const developed = view.segments.filter(segment => segment.position >= 50).length;
+    return `<p class="corp-note">Для статуса «Крупный игрок» ${developed === 1
+      ? 'доведите ещё одно направление до 50.' : 'доведите минимум два направления до 50.'}</p>`;
+  }
+  const remaining = Math.max(0, view.nextTarget - view.total);
+  return `<p class="corp-note">${view.nextStatus === 'Fully Developed' ? 'До полного освоения рынка' : `До статуса «${northAmericaStatusLabel(view.nextStatus)}»`}: ещё ${remaining} ${positionsWord(remaining)}${view.nextStatus === 'Major Player' ? '<br>Минимум два направления должны достичь 50.' : ''}</p>`;
+}
 
 function overviewMarkup(view) {
-  return `<div class="corp-region-hero"><small>MARKET POSITION</small><strong class="na-total">${view.total} / 300</strong><small>STATUS</small><b class="na-status">${view.status}</b></div>
-    <div class="na-segments">${view.segments.map(segment => `<article class="corp-info"><small>${SEGMENT_LABELS[segment.id]}</small><b>${segment.position} / 100</b><div class="corp-bar"><i style="width:${segment.position}%"></i></div><small>Доход: +${fmt(segment.income)} ₽/сек</small></article>`).join('')}</div>
-    <div class="corp-region-hero"><small>Доход региона</small><strong>+${fmt(view.income)} ₽/сек</strong></div>
-    ${view.fullyDeveloped ? '<p class="na-status-reveal">MARKET FULLY DEVELOPED</p>' : `<p class="corp-note">Следующий этап: <b>${view.nextStatus}</b> · ${view.total} / ${view.nextTarget}${view.nextStatus === 'Major Player' ? '<br>Минимум два сегмента должны достичь 50.' : ''}</p><div class="corp-bar"><i style="width:${view.progress}%"></i></div>${view.needsTwoSegments ? '<p class="na-capacity">Поднимите хотя бы два сегмента рынка до 50.</p>' : ''}
-      <button class="corp-primary" data-na-action="${view.quarter ? 'continue' : 'strategy'}">${view.quarter ? `Продолжить квартал · Раунд ${view.quarter.roundNumber}/5` : 'Начать рыночный квартал'}</button>`}
-    <section class="na-advantages"><small>MARKET ADVANTAGES</small>${Object.values(view.bonuses).some(Boolean) ? Object.entries(view.bonuses).filter(([, value]) => value).map(([segment, value]) => `<p><b>${segment === 'ecosystem' ? 'SaaS-портфель' : segment === 'enterprise' ? 'Code Cloud — Enterprise Platform' : 'Code Cloud — Scale'}</b><br>Возможности ${SEGMENT_LABELS[segment]} +${value}</p>`).join('') : '<p>Нет активных преимуществ на рынке</p>'}</section>`;
+  return `<div class="corp-region-hero na-overview-stats"><div><small>Позиция на рынке</small><strong class="na-total">${view.total} / 300</strong></div><div><small>Статус</small><b class="na-status">${northAmericaStatusLabel(view.status)}</b></div></div>
+    <div class="na-segments">${view.segments.map(segment => `<article class="corp-info"><div class="na-segment-head"><b>${SEGMENT_LABELS[segment.id]}</b><span>${segment.position} / 100</span></div><div class="corp-bar"><i style="width:${segment.position}%"></i></div><small>Доход: +${fmt(segment.income)} ₽/сек</small>${segment.id === 'ecosystem' ? `<small>Снижает стартовое влияние Nexora</small><details class="na-info"><summary>Как помогают партнёрства?</summary><p>Чем выше Партнёрства, тем слабее Nexora в начале нового квартала. Каждые 25 позиций снижают её стартовое влияние.</p><p>0–24 → 20 · 25–49 → 18<br>50–74 → 16 · 75–99 → 14 · 100 → 12</p></details>` : ''}</article>`).join('')}</div>
+    <div class="corp-region-hero na-income"><small>Доход региона</small><strong>+${fmt(view.income)} ₽/сек</strong></div>
+    ${view.fullyDeveloped ? '<p class="na-status-reveal">РЫНОК ПОЛНОСТЬЮ ОСВОЕН</p>' : `${nextStatusMarkup(view)}
+      <button class="corp-primary" data-na-action="${view.quarter ? 'continue' : 'strategy'}">${view.quarter ? `Продолжить квартал · Round ${view.quarter.roundNumber} / 5` : 'Начать квартал'}</button>`}
+    ${Object.values(view.bonuses).some(Boolean) ? `<section class="na-advantages"><b>Бонусы</b>${Object.entries(view.bonuses).filter(([, value]) => value).map(([segment, value]) => `<p><b>${segment === 'ecosystem' ? 'Развитые SaaS' : 'Code Cloud'}</b><br>${SEGMENT_LABELS[segment]} +${value}</p>`).join('')}</section>` : ''}`;
 }
 
 function quarterMarkup(view, ui) {
   const quarter = view.quarter;
   if (!quarter) return '';
+  if (ui.skipConfirm) return `<div class="na-confirm" role="dialog" aria-label="Пропустить Round"><h3>Пропустить этот Round?</h3><p>Nexora получит +${quarter.targetIgnoredMomentum} влияния.</p><div class="na-actions"><button data-na-action="skip-cancel">Назад</button><button data-na-action="skip">Пропустить</button></div></div>`;
   const last = ui.feedback;
-  return `<div class="na-quarter-head"><b>Раунд ${quarter.roundNumber}/5</b><small>${view.strategies[quarter.strategy].name}</small></div>
-    <div class="corp-info-grid"><div class="corp-info"><small>NEXORA MOMENTUM</small><b data-na-momentum>${quarter.momentum} / 100</b></div><div class="corp-info"><small>MARKET PRESSURE</small><b>${multiplier(quarter.pressure)}</b></div></div>
+  return `<div class="na-quarter-head"><b>Round ${quarter.roundNumber} / 5</b><small>${STRATEGY_LABELS[quarter.strategy]}</small></div>
+    <div class="corp-info-grid"><div class="corp-info"><small>Влияние Nexora</small><b data-na-momentum>${quarter.momentum} / 100</b></div><div class="corp-info"><small>${quarter.pressure < 1 ? 'Рост рынка снижен' : 'Рост рынка'}</small><b>${multiplier(quarter.pressure)}</b></div></div>
     <div class="corp-bar na-momentum"><i data-na-momentum-bar style="width:${quarter.momentum}%"></i></div>
-    ${last ? `<div class="na-feedback" role="status">${gainText(last.gains)}${last.cost ? `<br>−${fmt(last.cost)} ₽` : ''}${last.beforePressure !== last.pressure ? `<br><b>Давление рынка ${last.pressure < last.beforePressure ? 'усилилось' : 'снизилось'}</b> · ${multiplier(last.beforePressure)} → ${multiplier(last.pressure)}` : ''}</div>` : ''}
+    ${last ? `<div class="na-feedback" role="status">${gainText(last.gains)}${last.cost ? `<br>−${fmt(last.cost)} ₽` : ''}${last.beforePressure !== last.pressure ? `<br><b>Влияние Nexora ${last.pressure < last.beforePressure ? 'выросло' : 'снизилось'}</b><br>Рост возможностей: ${multiplier(last.beforePressure)} → ${multiplier(last.pressure)}` : ''}</div>` : ''}
     <div class="na-opportunities">${quarter.cards.map(card => `<button class="na-opportunity ${ui.selectedCard === card.cardIndex ? 'selected' : ''}" data-na-action="card" data-na-card="${card.cardIndex}" aria-pressed="${ui.selectedCard === card.cardIndex}" ${card.affordable ? '' : 'disabled'}>
-      <strong>${card.name}</strong><div class="na-reward">${Object.entries(card.rewards).map(([segment, gain]) => `<span>${SEGMENT_LABELS[segment]} +${gain}${card.maxed[segment] ? ' <em>MAX</em>' : ''}</span>`).join('')}</div>
-      <b>${fmt(card.cost)} ₽</b>${card.target ? `<span class="na-target">NEXORA TARGET</span><small>Если пропустить: Nexora Momentum +${card.ignoredMomentum}</small>` : ''}
-      ${card.counter ? '<small>Перехват цели · Nexora Momentum −20<br>Фиксированный бонус +3; только предел рынка.</small>' : card.includesBonuses ? '<small>Бонусы уже учтены</small>' : ''}
+      <strong>${northAmericaCardLabel(card)}</strong>${card.counter ? '<small>Перехватить цель Nexora</small>' : ''}<div class="na-reward">${Object.entries(card.rewards).map(([segment, gain]) => `<span>${SEGMENT_LABELS[segment]} +${gain}${card.maxed[segment] ? ' <em>Предел</em>' : ''}</span>`).join('')}</div>
+      <b>${fmt(card.cost)} ₽</b>${card.target ? `<span class="na-target">Цель Nexora</span><small>Забрать: влияние Nexora -5<br>Пропустить: влияние Nexora +${card.ignoredMomentum}</small>` : ''}
+      ${card.counter ? '<small>Влияние Nexora -20</small>' : card.includesBonuses ? '<small>С учётом бонусов</small>' : ''}
       ${Object.values(card.limited).some(Boolean) ? '<small class="na-capacity">Ограничено ёмкостью рынка</small>' : ''}
       <small class="na-shortage" data-na-shortage="${card.cardIndex}">${card.shortage ? `Не хватает ${fmt(card.shortage)} ₽` : ''}</small></button>`).join('')}</div>
-    <div class="na-actions"><button class="corp-primary" data-na-action="confirm" ${ui.selectedCard == null || !quarter.cards[ui.selectedCard]?.affordable ? 'disabled' : ''}>Подтвердить</button><button data-na-action="skip-prompt">Пропустить раунд</button></div>
-    <p class="corp-note">Рост этого квартала: ${gainText(quarter.gains)}<br>Вложения: ${fmt(quarter.moneySpent)} ₽. Постоянная позиция и доход изменятся после пятого раунда.</p>
-    ${ui.skipConfirm ? `<div class="na-overlay" role="dialog" aria-modal="true" aria-label="Пропустить раунд"><div><h3>Пропустить раунд?</h3><p>Nexora получит +${quarter.targetIgnoredMomentum} Momentum.</p><div class="na-actions"><button data-na-action="skip-cancel">Отмена</button><button data-na-action="skip">Пропустить</button></div></div></div>` : ''}`;
+    <div class="na-actions"><button class="corp-primary" data-na-action="confirm" ${ui.selectedCard == null || !quarter.cards[ui.selectedCard]?.affordable ? 'disabled' : ''}>Подтвердить</button><button data-na-action="skip-prompt">Пропустить Round</button></div>
+    <p class="corp-note">Рост этого квартала: ${gainText(quarter.gains)}<br>Расходы: ${fmt(quarter.moneySpent)} ₽. Постоянная позиция и доход изменятся после пятого Round.</p>`;
 }
 
 function resultMarkup(result) {
-  return `<div class="corp-result na-result"><h3>РЫНОЧНЫЙ КВАРТАЛ ЗАВЕРШЁН</h3><div class="na-result-growth">${Object.entries(result.gains).map(([segment, gain]) => `<div><span>${SEGMENT_LABELS[segment]}</span><b>+${gain}</b></div>`).join('')}<div><span>Общий рост</span><b>+${result.totalGain}</b></div></div>
-    <p>Вложения за квартал: <b>${fmt(result.moneySpent)} ₽</b></p><p>Nexora Momentum: <b>${result.momentum} / 100</b></p>
-    <div class="na-result-growth">${Object.keys(result.before).map(segment => `<div><span>${SEGMENT_LABELS[segment]}</span><b>${result.before[segment]} → ${result.after[segment]}</b></div>`).join('')}</div>
-    <p>MARKET POSITION<br><b>${result.totalBefore} → ${result.totalAfter} / 300</b></p><p>Доход региона<br><b>+${fmt(result.incomeBefore)} → +${fmt(result.incomeAfter)} ₽/сек</b></p>
-    ${result.reputationEnabled && result.reputationDelta ? `<p>Репутация ${result.reputationDelta > 0 ? '+' : ''}${result.reputationDelta}</p>` : ''}
-    ${result.marketLeaderNew ? '<p class="na-status-reveal">MARKET LEADER</p>' : ''}<button class="corp-primary" data-na-action="result-continue">Продолжить</button></div>`;
+  return `<div class="corp-result na-result"><h3>Квартал завершён</h3><div class="na-result-growth">${Object.entries(result.gains).map(([segment, gain]) => `<div><span>${SEGMENT_LABELS[segment]}</span><b>+${gain}</b></div>`).join('')}<div><span>Рост позиции</span><b>+${result.totalGain}</b></div></div>
+    <p>Расходы за квартал<br><b>${fmt(result.moneySpent)} ₽</b></p><p>Влияние Nexora<br><b>${result.momentum} / 100</b></p>
+    <p>Позиция на рынке<br><b>${result.totalBefore} → ${result.totalAfter}</b></p><p>Доход региона<br><b>${fmt(result.incomeBefore)} ₽/сек → ${fmt(result.incomeAfter)} ₽/сек</b></p>
+    <p>Репутация<br><b>${result.reputationDelta > 0 ? '+' : ''}${result.reputationDelta}</b></p>
+    ${result.marketLeaderNew ? '<p class="na-status-reveal">Лидер рынка</p>' : ''}<button class="corp-primary" data-na-action="result-continue">Продолжить</button></div>`;
+}
+
+function helpMarkup() {
+  return `<section class="na-help" aria-label="Как играть в Северной Америке"><p>Здесь Code Empire развивает позиции на новом рынке.</p>
+    <dl><dt>Компании</dt><dd>Крупные клиенты и контракты. Увеличивают постоянный доход.</dd><dt>Аудитория</dt><dd>Рост количества пользователей. Увеличивает постоянный доход.</dd><dt>Партнёрства</dt><dd>Партнёры и интеграции. Помогают сдерживать влияние Nexora.</dd></dl>
+    <h3>Как проходит квартал</h3><p>Один квартал состоит из 5 Round. В каждом Round появляется несколько возможностей, но выбрать можно только одну.</p>
+    <p>Перед началом выберите стратегию: она даёт +20% позиции выбранному направлению только в этом квартале. Другие направления всё равно можно развивать.</p>
+    <h3>Как сдерживать Nexora</h3><p>Некоторые возможности интересуют Nexora — они помечены «Цель Nexora».</p><p>Если забрать её цель, влияние Nexora снизится на 5. Если выбрать другую возможность или пропустить Round, конкурент получит цель, и его влияние вырастет.</p>
+    <p>Чем выше влияние Nexora, тем меньше позиции на рынке приносят следующие решения. Рост рынка показывает текущий множитель: например, ×0.85 означает сниженный рост.</p>
+    <p>Развивайте рынок, увеличивайте доход и не позволяйте Nexora получить слишком большое влияние.</p><button class="corp-primary" data-na-action="intro">Понятно</button></section>`;
 }
 
 export function northAmericaPanelMarkup(view, ui = {}) {
-  const header = '<div class="corp-side-head"><div><div class="corp-kicker">Corporation · постоянный рынок</div><h2>🌎 Северная Америка</h2></div><button class="corp-close" data-na-action="close" aria-label="Закрыть">✕</button></div>';
-  if (!view.unlocked) return `<section class="na-panel" data-na-view="locked">${header}<div class="corp-locked-panel">🔒<p>Нужно: репутация Code Empire 40 и две успешные кампании в Европе.</p></div></section>`;
   let mode = ui.mode || 'overview', body;
-  if (!view.introSeen) mode = 'intro';
-  else if (view.result && mode !== 'milestone') mode = 'result';
-  if (mode === 'strategy') body = `<h3>Стратегия квартала</h3><p class="corp-note">Бонус действует только в этом квартале. Все три сегмента остаются доступны.</p><div class="na-strategies">${Object.entries(view.strategies).map(([id, strategy]) => `<button class="na-strategy ${ui.selectedStrategy === id ? 'selected' : ''}" data-na-action="select-strategy" data-na-strategy="${id}" aria-pressed="${ui.selectedStrategy === id}"><b>${strategy.name}</b><small>Рост ${SEGMENT_LABELS[strategy.segment]} +20%</small></button>`).join('')}</div><button class="corp-primary" data-na-action="start" ${ui.selectedStrategy ? '' : 'disabled'}>Начать квартал</button>`;
+  if (view.unlocked && view.introSeenVersion < CURRENT_NORTH_AMERICA_INTRO_VERSION) mode = 'help';
+  else if (view.result && !['milestone', 'help'].includes(mode)) mode = 'result';
+  if (!view.unlocked) mode = 'locked';
+  const header = `<div class="corp-side-head na-header"><div><div class="corp-kicker">CORPORATION · РЫНОК</div><h2>🌎 Северная Америка</h2></div><div class="na-header-actions">${mode !== 'help' && mode !== 'locked' ? '<button class="na-help-button" data-na-action="help" aria-label="? Как играть" title="Как играть">?</button>' : ''}<button class="corp-close" data-na-action="close" aria-label="Закрыть">✕</button></div></div>`;
+  if (mode === 'locked') body = '<div class="corp-locked-panel">🔒<p>Нужно: репутация Code Empire 40 и две успешные кампании в Европе.</p></div>';
+  else if (mode === 'help') body = helpMarkup();
+  else if (mode === 'strategy') body = `<h3>Стратегия квартала</h3><div class="na-strategies">${Object.entries(view.strategies).map(([id, strategy]) => `<button class="na-strategy ${ui.selectedStrategy === id ? 'selected' : ''}" data-na-action="select-strategy" data-na-strategy="${id}" aria-pressed="${ui.selectedStrategy === id}"><b>${STRATEGY_LABELS[id]}</b><small>Все возможности направления «${SEGMENT_LABELS[strategy.segment]}» дают +20% позиции в этом квартале.</small></button>`).join('')}</div><p class="corp-note">Стратегия действует только в этом квартале.<br>Другие направления всё равно можно развивать.</p><button class="corp-primary" data-na-action="start" ${ui.selectedStrategy ? '' : 'disabled'}>Начать квартал</button>`;
   else if (mode === 'quarter') body = quarterMarkup(view, ui);
   else if (mode === 'result') body = resultMarkup(view.result);
+  else if (mode === 'milestone') body = '<div class="na-status-reveal"><h3>Крупный игрок</h3><p>Code Empire закрепилась в Северной Америке и стала крупным участником рынка.</p><button class="corp-primary" data-na-action="milestone-close">Продолжить</button></div>';
   else body = overviewMarkup(view);
-  if (mode === 'intro') body += '<div class="na-overlay" role="dialog" aria-modal="true" aria-label="Знакомство с Северной Америкой"><div><small>NORTH AMERICA</small><h3>Высокая конкуренция</h3><p>Code Empire выходит на новый рынок. Развивайте позиции в трёх сегментах и не позволяйте Nexora забирать самые сильные возможности.</p><button class="corp-primary" data-na-action="intro">Продолжить</button></div></div>';
-  if (mode === 'milestone') body += '<div class="na-overlay na-status-reveal" role="dialog" aria-modal="true" aria-label="Major Player"><div><small>NORTH AMERICA</small><h3>MAJOR PLAYER</h3><p>Code Empire закрепилась в Северной Америке и стала крупным участником рынка.</p><button class="corp-primary" data-na-action="milestone-close">Продолжить</button></div></div>';
-  return `<section class="na-panel" data-na-view="${mode}">${header}${body}<p class="na-error" role="alert">${ui.error || ''}</p></section>`;
+  return `<section class="na-panel" data-na-view="${mode}">${header}<div class="na-body">${body}<p class="na-error" role="alert">${ui.error || ''}</p></div></section>`;
 }
 
 export function createNorthAmericaPanel(state, { onClose }) {
   let host = null, mode = 'overview', selectedStrategy = null, selectedCard = null, skipConfirm = false, feedback = null, error = '', busy = false;
-  let signature = '';
+  let signature = '', helpReturnMode = 'overview';
   let animatedFeedback = null;
   const bound = new WeakSet();
   const style = document.createElement('style');
   style.textContent = `
-    .na-panel{min-height:100%;position:relative}.na-total{font-size:30px!important}.na-status{display:block;margin-top:5px;color:#7ddfa7}.na-segments,.na-opportunities,.na-strategies{display:grid;gap:10px;margin:16px 0}.na-segments .corp-info{padding:13px}.na-segments .corp-bar{margin:9px 0}.na-advantages{margin-top:20px;padding:15px;border:1px solid rgba(132,180,220,.16);border-radius:14px}.na-advantages>small{color:#8fa6bd;font-weight:900;letter-spacing:.08em}.na-advantages p{font-size:11px;color:#a1b8cc;line-height:1.6}.na-quarter-head{display:flex;justify-content:space-between;gap:12px;margin:12px 0}.na-quarter-head small{color:#9aafc3}.na-strategy,.na-opportunity{width:100%;min-width:0;text-align:left;padding:15px;border:1px solid rgba(132,180,220,.2);border-radius:14px;background:rgba(255,255,255,.035);color:#edf5ff;transition:border-color .18s,background .18s,transform .18s}.na-strategy small,.na-opportunity small{display:block;margin-top:6px;color:#a4b9cd;line-height:1.45;font-size:11px}.na-strategy.selected,.na-opportunity.selected{border-color:#75bfff;background:rgba(75,160,225,.15);box-shadow:0 0 0 1px rgba(117,191,255,.18);transform:translateY(-1px)}.na-opportunity:disabled{opacity:.6;cursor:not-allowed}.na-reward{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;color:#88e3ad;font-size:15px;font-weight:900}.na-reward em{font-size:9px;font-style:normal;color:#f4ca78}.na-target{display:inline-block;margin:10px 0 0;padding:4px 7px;border-radius:6px;background:rgba(241,179,83,.13);color:#f1c77f;font-size:9px;font-weight:900;letter-spacing:.06em}.na-opportunity .na-shortage,.na-capacity{color:#edbd7d;font-size:11px}.na-actions{display:flex;gap:9px;margin-top:14px}.na-actions button{flex:1;min-width:0;margin-top:0}.na-momentum{margin:12px 0;background:rgba(255,255,255,.06)}.na-momentum i{background:#dba86b!important;transition:width .32s ease!important}.na-feedback{padding:10px 12px;border:1px solid rgba(109,187,240,.18);border-radius:11px;color:#a6d3ef;font-size:11px;line-height:1.6;animation:naFeedback .3s ease both}.na-result-growth{display:grid;gap:9px;margin:20px 0;text-align:left;animation:naReveal .4s ease both}.na-result-growth div{display:flex;justify-content:space-between;gap:10px;padding:9px;border-radius:9px;background:rgba(255,255,255,.04)}.na-result-growth b{color:#88e3ad}.na-status-reveal{color:#8ee8b5;text-align:center;font-weight:900;animation:naReveal .4s ease both}.na-overlay{position:fixed;z-index:35;inset:0;display:grid;place-items:center;background:rgba(2,9,17,.82);padding:24px}.na-overlay>div{width:min(440px,100%);padding:26px;border:1px solid rgba(132,180,220,.3);border-radius:19px;background:#0b2031;box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center;animation:naReveal .3s ease both}.na-overlay p{color:#a3b8ca;font-size:13px;line-height:1.65}.na-overlay h3{font-size:23px}.na-error{color:#ffad9f;font-size:11px;min-height:14px}
+    /* The existing game-shell is bounded by HUD and bottom navigation. Reserve
+       its top navigation band for every North America view, including Help. */
+    .corp-world:has(>#corp-side:not(.hidden)>.na-panel){overflow:clip}
+    #corp-side:has(>.na-panel){top:78px;bottom:12px;padding:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-behavior:auto}
+    .na-panel{min-height:100%;position:relative}
+    .na-header{position:sticky;top:0;z-index:2;margin:0;padding:14px;background:#091a2b;border-bottom:1px solid rgba(132,180,220,.16);align-items:center}
+    .na-header h2{font-size:21px;margin:3px 0 0}.na-header .corp-kicker{font-size:9px;letter-spacing:.08em}
+    .na-header-actions button{color:#edf5ff}.na-header-actions{display:flex;gap:6px;flex:none}.na-help-button{width:32px;min-width:32px;height:38px;padding:0;border:1px solid rgba(132,180,220,.3);border-radius:11px;background:#132940}
+    .na-body{padding:14px}.na-body h3{margin:8px 0 12px}.na-total{display:block;font-size:27px!important;margin:4px 0}
+    .na-status{display:block;margin-top:6px;color:#7ddfa7}.na-overview-stats{display:flex;align-items:center;justify-content:space-between;gap:12px}.na-overview-stats small,.na-income small{display:block;color:#91a6ba;font-size:11px}
+    .na-income strong{display:block;margin-top:4px}.na-segments,.na-opportunities,.na-strategies{display:grid;gap:8px;margin:12px 0}
+    .na-segments .corp-info{padding:10px 12px}.na-segments .corp-bar{margin:7px 0}.na-segment-head{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px}.na-segment-head b{margin:0}.na-segment-head span{color:#a9bdd0}
+    .na-info{margin-top:5px;color:#91a6ba;font-size:11px}.na-info summary{cursor:pointer}.na-info p{line-height:1.5;margin:8px 0}
+    .na-advantages{margin-top:14px;padding:12px;border:1px solid rgba(132,180,220,.16);border-radius:14px}.na-advantages>b{color:#8fa6bd}.na-advantages p{font-size:12px;color:#a1b8cc;line-height:1.5;margin:8px 0}
+    .na-quarter-head{display:flex;justify-content:space-between;gap:12px;margin:0 0 12px}.na-quarter-head small{color:#9aafc3;text-align:right}
+    .na-strategy,.na-opportunity{width:100%;min-width:0;text-align:left;padding:13px;border:1px solid rgba(132,180,220,.2);border-radius:14px;background:rgba(255,255,255,.035);color:#edf5ff;transition:border-color .18s,background .18s,transform .18s}
+    .na-strategy small,.na-opportunity small{display:block;margin-top:6px;color:#a4b9cd;line-height:1.45;font-size:12px}
+    .na-strategy.selected,.na-opportunity.selected{border-color:#75bfff;background:rgba(75,160,225,.15);box-shadow:0 0 0 1px rgba(117,191,255,.18);transform:translateY(-1px)}.na-opportunity:disabled{opacity:.6;cursor:not-allowed}
+    .na-reward{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;color:#88e3ad;font-size:15px;font-weight:900}.na-reward em{font-size:10px;font-style:normal;color:#f4ca78}
+    .na-target{display:inline-block;margin:10px 0 0;padding:4px 7px;border-radius:6px;background:rgba(241,179,83,.13);color:#f1c77f;font-size:11px;font-weight:900}
+    .na-opportunity .na-shortage,.na-capacity{color:#edbd7d;font-size:11px}.na-shortage:empty{display:none}
+    .na-actions{display:flex;gap:9px;margin-top:14px}.na-actions button{flex:1;min-width:0;margin-top:0;padding:12px;font-size:13px}
+    .na-momentum{margin:12px 0;background:rgba(255,255,255,.06)}.na-momentum i{background:#dba86b!important;transition:width .32s ease!important}
+    .na-feedback{padding:10px 12px;border:1px solid rgba(109,187,240,.18);border-radius:11px;color:#a6d3ef;font-size:12px;line-height:1.6;animation:naFeedback .3s ease both}
+    .na-result-growth{display:grid;gap:7px;margin:14px 0;text-align:left;animation:naReveal .4s ease both}.na-result-growth div{display:flex;justify-content:space-between;gap:10px;padding:9px;border-radius:9px;background:rgba(255,255,255,.04)}.na-result-growth b{color:#88e3ad}
+    .na-result{padding:0}.na-result p{font-size:13px}.na-status-reveal{color:#8ee8b5;text-align:center;font-weight:900;animation:naReveal .4s ease both}
+    .na-help,.na-confirm{color:#a3b8ca;font-size:13px;line-height:1.6}.na-help h3,.na-help dt{color:#edf5ff;font-weight:800}.na-help dt{margin-top:12px}.na-help dd{margin:3px 0 0}.na-help dl{margin:12px 0}.na-help p{margin:10px 0}.na-error{color:#ffad9f;font-size:11px}.na-error:empty{display:none}
     @keyframes naFeedback{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}@keyframes naReveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+    @media(max-width:640px){#corp-side:has(>.na-panel){left:8px;right:8px;width:auto;top:74px;bottom:8px}.na-header h2{font-size:19px}.na-body{padding:12px}.na-overview-stats{gap:8px}.na-status{font-size:13px}}
     @media(prefers-reduced-motion:reduce){.na-panel *{animation:none!important;transition:none!important;transform:none!important}}
   `;
-  style.textContent += '.na-panel>.corp-side-head{padding-top:26px}.na-panel .corp-region-hero>small,.na-panel .corp-region-hero>strong{display:block}.na-total{margin:5px 0}.na-panel .corp-region-hero>strong:not(.na-total){margin-top:5px}';
   document.head.appendChild(style);
 
   function visible() { return state.stage === 'corporation' && host?.isConnected && !host.classList.contains('hidden') && host.querySelector('.na-panel'); }
@@ -107,8 +159,18 @@ export function createNorthAmericaPanel(state, { onClose }) {
     if (!button || !host.contains(button) || button.disabled) return;
     const action = button.dataset.naAction;
     const previousMode = mode;
+    const view = state.corporationNorthAmericaView;
+    const showingHelp = mode === 'help' || view.unlocked && view.introSeenVersion < CURRENT_NORTH_AMERICA_INTRO_VERSION;
+    if (action === 'intro' || action === 'close' && showingHelp) {
+      const acknowledged = view.introSeenVersion >= CURRENT_NORTH_AMERICA_INTRO_VERSION
+        || mutate(() => state.markCorporationNorthAmericaIntroSeen()).ok;
+      if (acknowledged) mode = helpReturnMode;
+      host.scrollTop = 0;
+      render();
+      return;
+    }
     if (action === 'close') { onClose(); return; }
-    if (action === 'intro') mutate(() => state.markCorporationNorthAmericaIntroSeen());
+    if (action === 'help') { helpReturnMode = mode; mode = 'help'; skipConfirm = false; }
     if (action === 'strategy') { mode = 'strategy'; selectedStrategy = null; }
     if (action === 'select-strategy') selectedStrategy = button.dataset.naStrategy;
     if (action === 'continue') { mode = 'quarter'; selectedCard = null; feedback = null; skipConfirm = false; }
@@ -117,8 +179,8 @@ export function createNorthAmericaPanel(state, { onClose }) {
     }
     if (action === 'card') selectedCard = Number(button.dataset.naCard);
     if (action === 'confirm' && selectedCard != null) confirm(selectedCard);
-    if (action === 'skip-prompt') skipConfirm = true;
-    if (action === 'skip-cancel') skipConfirm = false;
+    if (action === 'skip-prompt') { skipConfirm = true; host.scrollTop = 0; }
+    if (action === 'skip-cancel') { skipConfirm = false; host.scrollTop = 0; }
     if (action === 'skip' && skipConfirm) confirm('skip');
     if (action === 'result-continue') {
       const result = state.corporationNorthAmericaView.result;
@@ -147,7 +209,7 @@ export function createNorthAmericaPanel(state, { onClose }) {
     if (confirmButton) confirmButton.disabled = selectedCard == null || !view.quarter.cards[selectedCard]?.affordable;
   });
   return { open(nextHost) {
-    host = nextHost; mode = 'overview'; selectedStrategy = null; selectedCard = null; skipConfirm = false; feedback = null; error = '';
+    host = nextHost; mode = 'overview'; helpReturnMode = 'overview'; selectedStrategy = null; selectedCard = null; skipConfirm = false; feedback = null; error = '';
     if (!bound.has(host)) { host.addEventListener('click', click); bound.add(host); }
     host.scrollTop = 0;
     render();

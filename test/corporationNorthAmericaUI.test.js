@@ -25,14 +25,14 @@ test('Locked, onboarding and overview show existing prerequisites and permanent 
   state.corporationNorthAmerica.unlocked = false;
   assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /data-na-view="locked"/);
   state.corporationNorthAmerica.unlocked = true;
-  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /data-na-view="intro"/);
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /data-na-view="help"/);
   assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /data-na-action="intro"/);
   state.markCorporationNorthAmericaIntroSeen();
   const markup = northAmericaPanelMarkup(state.corporationNorthAmericaView);
   assert.match(markup, /data-na-view="overview"/);
   assert.match(markup, /0 \/ 300/);
-  assert.match(markup, /Market Entry/);
-  assert.match(markup, /Нет активных преимуществ/);
+  assert.match(markup, /Старт/);
+  assert.doesNotMatch(markup, /na-advantages/);
   assert.match(markup, /data-na-action="strategy"/);
 });
 
@@ -40,48 +40,49 @@ test('Strategy selection and quarter cards present final values, target, Counter
   const state = quarterState();
   assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'strategy', selectedStrategy: 'consumer' }), /aria-pressed="true"/);
   const quarter = northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'quarter', selectedCard: 0 });
-  assert.match(quarter, /Раунд 1\/5/);
-  assert.match(quarter, /Enterprise \+11/);
-  assert.match(quarter, /NEXORA TARGET/);
-  assert.match(quarter, /Momentum \+16/);
-  assert.match(quarter, /Nexora Momentum −20/);
-  assert.match(quarter, /Enterprise \+3/);
+  assert.match(quarter, /Round 1 \/ 5/);
+  assert.match(quarter, /Компании \+11/);
+  assert.match(quarter, /Цель Nexora/);
+  assert.match(quarter, /Пропустить: влияние Nexora \+16/);
+  assert.match(quarter, /Влияние Nexora -20/);
+  assert.match(quarter, /Компании \+3/);
   assert.match(quarter, /data-na-action="confirm" >Подтвердить/);
   state.corporationNorthAmerica.positions.enterprise = 98;
   const limited = northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'quarter' });
-  assert.match(limited, /Enterprise \+2/);
-  assert.match(limited, /MAX/);
+  assert.match(limited, /Компании \+2/);
+  assert.match(limited, /Предел/);
   assert.match(limited, /Ограничено ёмкостью рынка/);
 });
 
 test('Unaffordable cards remain visible with shortage and Skip has explicit confirmation', () => {
   const state = quarterState(); state.money = 0;
-  const markup = northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'quarter', skipConfirm: true });
+  const markup = northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'quarter' });
   assert.match(markup, /data-na-card="0"[^>]*disabled/);
   assert.match(markup, /Не хватает/);
-  assert.match(markup, /Nexora получит \+16 Momentum/);
-  assert.match(markup, /data-na-action="skip-cancel"/);
-  assert.match(markup, /data-na-action="skip"/);
+  const confirmation = northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'quarter', skipConfirm: true });
+  assert.match(confirmation, /Nexora получит \+16 влияния/);
+  assert.match(confirmation, /data-na-action="skip-cancel"/);
+  assert.match(confirmation, /data-na-action="skip"/);
 });
 
 test('Continue, threshold feedback, result and milestone states match permanent progression', () => {
   const state = quarterState();
-  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /Продолжить квартал · Раунд 1\/5/);
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /Продолжить квартал · Round 1 \/ 5/);
   assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'quarter', feedback: {
     gains: { enterprise: 7 }, cost: 1800000, beforePressure: 1, pressure: .85
-  } }), /Давление рынка усилилось/);
+  } }), /Влияние Nexora выросло/);
   state.corporationNorthAmerica.positions = { enterprise: 100, consumer: 49, ecosystem: 11 };
-  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /хотя бы два сегмента рынка до 50/);
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /доведите ещё одно направление до 50/);
   state.corporationNorthAmerica.majorPlayerReached = true;
-  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /Major Player/);
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /Крупный игрок/);
   state.corporationNorthAmerica.positions = { enterprise: 100, consumer: 70, ecosystem: 50 };
-  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /Market Leader/);
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /Лидер рынка/);
   state.corporationNorthAmerica.positions = { enterprise: 100, consumer: 100, ecosystem: 100 };
   state.corporationNorthAmerica.activeQuarter = null;
   const full = northAmericaPanelMarkup(state.corporationNorthAmericaView);
   assert.match(full, /300 \/ 300/);
   assert.match(full, /46[\s\u00a0]000/);
-  assert.match(full, /MARKET FULLY DEVELOPED/);
+  assert.match(full, /РЫНОК ПОЛНОСТЬЮ ОСВОЕН/);
   assert.doesNotMatch(full, /data-na-action="strategy"/);
   state.corporationNorthAmerica.lastResult = { quarterId: 'na-quarter-1', before: { enterprise: 90, consumer: 95, ecosystem: 95 },
     after: { enterprise: 100, consumer: 100, ecosystem: 100 }, gains: { enterprise: 10, consumer: 5, ecosystem: 5 },
@@ -90,9 +91,9 @@ test('Continue, threshold feedback, result and milestone states match permanent 
   const result = northAmericaPanelMarkup(state.corporationNorthAmericaView);
   assert.match(result, /data-na-view="result"/);
   assert.match(result, /280 → 300/);
-  assert.match(result, /MARKET LEADER/);
-  assert.doesNotMatch(result, /Репутация/);
-  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'milestone' }), /MAJOR PLAYER/);
+  assert.match(result, /Лидер рынка/);
+  assert.match(result, /Репутация<br><b>0<\/b>/);
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'milestone' }), /Крупный игрок/);
 });
 
 // Small event/element fixture exercises the real controller without introducing a DOM dependency.
@@ -150,7 +151,7 @@ test('Controller requires selection then Confirm, permits reselection, and persi
   click('confirm');
   assert.equal(state.money, before - cost);
   assert.equal(state.corporationNorthAmerica.activeQuarter.roundIndex, 1);
-  assert.match(host.innerHTML, /Раунд 2\/5/);
+  assert.match(host.innerHTML, /Round 2 \/ 5/);
 });
 
 test('Controller keeps Skip free and confirmed, updates cash availability, and resumes an unchanged quarter', t => {
@@ -185,7 +186,7 @@ test('Controller applies Counteroffer and displays result; Major Player reveal a
   assert.equal(state.corporationNorthAmerica.activeQuarter, null);
   state.corporationNorthAmerica.lastResult.majorPlayerNew = true;
   click('result-continue');
-  assert.match(host.innerHTML, /MAJOR PLAYER/);
+  assert.match(host.innerHTML, /Крупный игрок/);
   click('milestone-close');
   assert.equal(state.corporationNorthAmerica.lastResult, null);
   panel.open(host);
@@ -200,4 +201,120 @@ test('Region integration uses the existing owner and UI has no RNG, timer or can
   assert.match(tabs, /data-corp-market="north-america"/);
   assert.match(ui, /prefers-reduced-motion/);
   for (const forbidden of ['Math.random', 'setInterval', 'localStorage', 'state.money +=', 'state.money -=', 'state.reputation =']) assert.equal(ui.includes(forbidden), false);
+});
+
+test('Overview localizes directions/status, explains partnerships and uses remaining positions', () => {
+  const state = stateForUI(); state.markCorporationNorthAmericaIntroSeen();
+  const initial = northAmericaPanelMarkup(state.corporationNorthAmericaView);
+  for (const label of ['Позиция на рынке', 'Статус', 'Старт', 'Компании', 'Аудитория', 'Партнёрства', 'Снижает стартовое влияние Nexora', 'Как помогают партнёрства?', 'Каждые 25 позиций', '0–24 → 20', '100 → 12', 'Начать квартал', '? Как играть']) assert.ok(initial.includes(label), label);
+  for (const label of ['MARKET POSITION', 'STATUS', 'Market Entry', 'Enterprise', 'Consumer', 'Ecosystem', 'MARKET ADVANTAGES']) assert.equal(initial.includes(label), false, label);
+  assert.match(initial, /До статуса «Закрепление»: ещё 40 позиций/);
+  state.corporationNorthAmerica.positions = { enterprise: 6, consumer: 21, ecosystem: 11 };
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /До статуса «Закрепление»: ещё 2 позиции/);
+  state.corporationNorthAmerica.positions.consumer++;
+  assert.match(northAmericaPanelMarkup(state.corporationNorthAmericaView), /ещё 1 позиция/);
+});
+
+test('Bonus block is absent when empty and shows only real localized advantages', () => {
+  const state = stateForUI(); state.markCorporationNorthAmericaIntroSeen();
+  assert.doesNotMatch(northAmericaPanelMarkup(state.corporationNorthAmericaView), /na-advantages/);
+  state.corporationProducts.codeCloud = { developmentStage: 3, specialization: 'enterprise' };
+  state.corporationAssets = [{ acquired: true, upgradeLevel: 2 }, { acquired: true, upgradeLevel: 2 }];
+  const markup = northAmericaPanelMarkup(state.corporationNorthAmericaView);
+  assert.match(markup, /na-advantages/);
+  assert.match(markup, /Бонусы/);
+  assert.match(markup, /Code Cloud<\/b><br>Компании \+2/);
+  assert.match(markup, /Развитые SaaS<\/b><br>Партнёрства \+2/);
+  assert.doesNotMatch(markup, /Нет активных|Enterprise Platform|Scale/);
+});
+
+test('Major Player missing-direction hints do not display a meaningless zero/progress', () => {
+  const state = stateForUI(); state.markCorporationNorthAmericaIntroSeen();
+  state.corporationNorthAmerica.positions = { enterprise: 100, consumer: 49, ecosystem: 11 };
+  const markup = northAmericaPanelMarkup(state.corporationNorthAmericaView);
+  assert.match(markup, /Для статуса «Крупный игрок» доведите ещё одно направление до 50/);
+  assert.doesNotMatch(markup, /ещё 0|Следующий этап|160 \/ 160/);
+  // Covers the generic hint with a presentation fixture (no alternative domain rules).
+  const view = state.corporationNorthAmericaView;
+  view.segments.forEach(segment => { segment.position = 49; });
+  assert.match(northAmericaPanelMarkup(view), /доведите минимум два направления до 50/);
+});
+
+test('Target, Counteroffer, strategies and pressure feedback use player-facing Russian labels', () => {
+  const state = quarterState(); const view = state.corporationNorthAmericaView;
+  const quarter = northAmericaPanelMarkup(view, { mode: 'quarter' });
+  for (const label of ['Цель Nexora', 'Забрать: влияние Nexora -5', 'Пропустить: влияние Nexora +16', 'Крупный контракт', 'Контрпредложение', 'Перехватить цель Nexora', 'Компании +3', 'Влияние Nexora -20', 'Влияние Nexora', 'Рост рынка', 'С учётом бонусов']) assert.ok(quarter.includes(label), label);
+  for (const label of ['Enterprise', 'Consumer', 'Ecosystem', 'NEXORA', 'MOMENTUM', 'MARKET PRESSURE', 'Counteroffer', 'Momentum']) assert.equal(quarter.includes(label), false, label);
+  const strategy = northAmericaPanelMarkup(view, { mode: 'strategy' });
+  for (const label of ['Фокус на компаниях', 'Фокус на аудитории', 'Фокус на партнёрствах', 'Стратегия действует только в этом квартале', 'Другие направления всё равно можно развивать']) assert.ok(strategy.includes(label), label);
+  state.corporationNorthAmerica.activeQuarter.momentum = 67;
+  const reduced = northAmericaPanelMarkup(state.corporationNorthAmericaView, { mode: 'quarter', feedback: { gains: {}, beforePressure: 1, pressure: .85 } });
+  assert.match(reduced, /Рост рынка снижен/); assert.match(reduced, /×1.00 → ×0.85/); assert.match(reduced, /Влияние Nexora выросло/);
+  const increased = northAmericaPanelMarkup(view, { mode: 'quarter', feedback: { gains: {}, beforePressure: 1, pressure: 1.1 } });
+  assert.match(increased, /Влияние Nexora снизилось/); assert.match(increased, /×1.00 → ×1.10/);
+});
+
+test('Every opportunity, including major variants, is localized without altering canonical data', async () => {
+  const { NORTH_AMERICA_CARDS } = await import('../src/game/northAmericaRules.js');
+  const { northAmericaCardLabel } = await import('../src/ui/northAmericaPresentation.js');
+  const labels = ['Крупный контракт', 'Облачный контракт', 'Массовый запуск', 'Рекламная кампания', 'Партнёрство с платформой', 'Сообщество разработчиков', 'Совместный проект', 'Партнёрская акция', 'Контрпредложение'];
+  Object.keys(NORTH_AMERICA_CARDS).filter(id => id !== 'major_opportunity').forEach((id, index) => assert.equal(northAmericaCardLabel({ templateId: id }), labels[index]));
+  for (const [segment, label] of Object.entries({ enterprise: 'Очень крупный контракт', consumer: 'Большой запуск', ecosystem: 'Крупное партнёрство' })) assert.equal(northAmericaCardLabel({ templateId: 'major_opportunity', rewards: { [segment]: 11 } }), label);
+});
+
+test('Help v2 acknowledges once, reopens on demand, restores the previous screen and resets scroll', t => {
+  const state = stateForUI(); const { host, panel, click } = controllerFixture(t, state);
+  assert.match(host.innerHTML, /data-na-view="help"/);
+  for (const label of ['Крупные клиенты и контракты', 'Рост количества пользователей', 'Партнёры и интеграции', '5 Round', 'выбрать можно только одну', 'снизится на 5', 'конкурент получит цель', 'тем меньше позиции', '+20%', 'Понятно']) assert.ok(host.innerHTML.includes(label), label);
+  host.scrollTop = 300; click('intro');
+  assert.equal(host.scrollTop, 0); assert.equal(state.corporationNorthAmerica.introSeenVersion, 2);
+  host.scrollTop = 200; panel.open(host);
+  assert.equal(host.scrollTop, 0); assert.match(host.innerHTML, /data-na-view="overview"/);
+  click('help'); assert.match(host.innerHTML, /data-na-view="help"/);
+  host.scrollTop = 200; click('intro'); assert.equal(host.scrollTop, 0); assert.match(host.innerHTML, /data-na-view="overview"/);
+  click('strategy'); click('select-strategy', 'consumer');
+  click('help'); click('close');
+  assert.match(host.innerHTML, /data-na-view="strategy"/); assert.match(host.innerHTML, /aria-pressed="true"/);
+  assert.equal(host.classList.contains('hidden'), false);
+  click('close'); assert.equal(host.classList.contains('hidden'), true);
+});
+
+test('Legacy introSeen save sees Help v2 once without changing its generated quarter', t => {
+  const state = quarterState(); const old = state.corporationSaveSnapshot();
+  delete old.corporationNorthAmerica.introSeenVersion;
+  old.corporationNorthAmerica.introSeen = true;
+  localStorage.setItem('code-empire-corporation-v1', JSON.stringify(old));
+  const restored = new GameState(); const quarter = JSON.stringify(restored.corporationNorthAmerica.activeQuarter);
+  const { host, click, panel } = controllerFixture(t, restored);
+  assert.equal(restored.corporationNorthAmerica.introSeenVersion, 1);
+  assert.match(host.innerHTML, /data-na-view="help"/);
+  click('close');
+  assert.equal(restored.corporationNorthAmerica.introSeenVersion, 2);
+  assert.equal(JSON.stringify(restored.corporationNorthAmerica.activeQuarter), quarter);
+  panel.open(host); assert.match(host.innerHTML, /data-na-view="overview"/);
+  assert.equal(new GameState().corporationNorthAmerica.introSeenVersion, 2);
+  click('continue'); click('card', 0); click('help'); click('intro');
+  assert.match(host.innerHTML, /data-na-view="quarter"/);
+  assert.equal(JSON.stringify(restored.corporationNorthAmerica.activeQuarter), quarter);
+  assert.equal(host.querySelector('[data-na-action="confirm"]').disabled, false);
+});
+
+test('Help remains available while a result is pending, without acknowledging its receipt', t => {
+  const state = quarterState();
+  for (let i = 0; i < 5; i++) { const q = state.corporationNorthAmerica.activeQuarter; state.confirmCorporationNorthAmericaRound(q.id, q.roundIndex, 'skip'); }
+  const result = JSON.stringify(state.corporationNorthAmerica.lastResult);
+  const { host, click } = controllerFixture(t, state);
+  click('help'); assert.match(host.innerHTML, /data-na-view="help"/);
+  click('intro'); assert.match(host.innerHTML, /data-na-view="result"/);
+  assert.equal(JSON.stringify(state.corporationNorthAmerica.lastResult), result);
+  for (const label of ['Квартал завершён', 'Расходы за квартал', 'Рост позиции', 'Влияние Nexora', 'Позиция на рынке', 'Доход региона', 'Репутация']) assert.ok(host.innerHTML.includes(label), label);
+});
+
+test('Layout bounds all views within the existing shell and uses a sticky close header', () => {
+  const ui = readFileSync(new URL('../src/ui/corporationNorthAmericaUI.js', import.meta.url), 'utf8');
+  assert.match(ui, /#corp-side:has\(>\.na-panel\)\{top:78px;bottom:12px;padding:0;overflow:auto/);
+  assert.match(ui, /\.na-header\{position:sticky;top:0/);
+  assert.match(ui, /overscroll-behavior:contain/);
+  assert.match(ui, /\.corp-world:has\(>#corp-side:not\(\.hidden\)>\.na-panel\)\{overflow:clip\}/);
+  assert.doesNotMatch(ui, /position:fixed|padding-top:26px/);
 });

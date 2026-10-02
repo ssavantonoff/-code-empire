@@ -257,3 +257,37 @@ test('Intro is persistent and a full progress reset clears North America', () =>
   assert.equal(state.corporationNorthAmerica.lastResult, null);
   assert.equal(localStorage.getItem(SAVE_KEY), null);
 });
+
+test('Intro version migration accepts old saves, preserves future versions and changes only acknowledgement', () => {
+  const state = stateForQuarter();
+  startFixture(state);
+  resolve(state);
+  const legacy = state.corporationSaveSnapshot();
+  delete legacy.corporationNorthAmerica.introSeenVersion;
+  legacy.corporationNorthAmerica.introSeen = true;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(legacy));
+  const restored = new GameState();
+  assert.equal(restored.corporationNorthAmerica.introSeenVersion, 1);
+  const before = restored.corporationSaveSnapshot();
+  assert.equal(restored.markCorporationNorthAmericaIntroSeen().ok, true);
+  const after = restored.corporationSaveSnapshot();
+  delete before.savedAt; delete after.savedAt;
+  before.corporationNorthAmerica.introSeenVersion = 2;
+  assert.deepEqual(after, before);
+  assert.equal(new GameState().corporationNorthAmerica.introSeenVersion, 2);
+  assert.equal(restored.markCorporationNorthAmericaIntroSeen().ok, false);
+  const future = restored.corporationSaveSnapshot(); future.corporationNorthAmerica.introSeenVersion = 3;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(future));
+  assert.equal(new GameState().corporationNorthAmerica.introSeenVersion, 3);
+});
+
+test('Help v2 storage failure can retry without marking the version as seen', () => {
+  const state = stateForQuarter(); const before = JSON.stringify(state.corporationNorthAmerica);
+  localStorage.fail = true;
+  assert.equal(state.markCorporationNorthAmericaIntroSeen().error, 'storage');
+  assert.equal(JSON.stringify(state.corporationNorthAmerica), before);
+  localStorage.fail = false;
+  assert.equal(state.markCorporationNorthAmericaIntroSeen().ok, true);
+  assert.equal(new GameState().corporationNorthAmerica.introSeenVersion, 2);
+  state.resetCompanyProgress(); assert.equal(state.corporationNorthAmerica.introSeenVersion, 0);
+});

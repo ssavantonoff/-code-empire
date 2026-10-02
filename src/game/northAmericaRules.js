@@ -1,5 +1,6 @@
 export const NORTH_AMERICA_SEGMENTS = ['enterprise', 'consumer', 'ecosystem'];
 export const NORTH_AMERICA_ROUNDS = 5;
+export const CURRENT_NORTH_AMERICA_INTRO_VERSION = 2;
 export const NORTH_AMERICA_STRATEGIES = {
   enterprise: { name: 'Enterprise Expansion', segment: 'enterprise' },
   consumer: { name: 'Mass Expansion', segment: 'consumer' },
@@ -36,7 +37,7 @@ export const northAmericaPressure = momentum => momentum < 30 ? 1.10 : momentum 
 export const northAmericaReputation = gain => gain < 20 ? -1 : gain < 30 ? 0 : gain < 40 ? 1 : gain < 50 ? 2 : 3;
 
 export function createNorthAmericaState() {
-  return { unlocked: false, introSeen: false, positions: zeroPositions(), majorPlayerReached: false,
+  return { unlocked: false, introSeen: false, introSeenVersion: 0, positions: zeroPositions(), majorPlayerReached: false,
     marketLeaderReached: false, activeQuarter: null, nextQuarterId: 1, lastResult: null };
 }
 
@@ -50,6 +51,9 @@ export function normalizeNorthAmericaState(raw) {
   if (!raw || typeof raw !== 'object') return state;
   state.unlocked = Boolean(raw.unlocked);
   state.introSeen = Boolean(raw.introSeen);
+  // Existing introSeen saves have seen v1. Keep future versions intact.
+  state.introSeenVersion = raw.introSeenVersion == null ? Number(state.introSeen)
+    : Math.max(0, Math.floor(finite(raw.introSeenVersion)));
   state.positions = normalizeNorthAmericaPositions(raw.positions);
   state.majorPlayerReached = Boolean(raw.majorPlayerReached) || hasNorthAmericaMajorPlayer(state.positions);
   state.marketLeaderReached = Boolean(raw.marketLeaderReached) || state.majorPlayerReached && totalNorthAmericaPosition(state.positions) >= 220;
