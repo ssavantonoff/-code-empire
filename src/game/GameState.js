@@ -60,11 +60,27 @@ import {
   normalizeSaasAssetState
 } from './corporationAssetRules.js';
 
-const CORPORATION_SAVE_KEY = 'code-empire-corporation-v1';
+import {
+  GAME_SAVE_KEY, GAME_SAVE_VERSION, LEGACY_CORPORATION_SAVE_KEY,
+  earlySaveFields, parseGameSave, restoreEarlyFields, restoreRegionLevels, numberInRange
+} from './gameSaveFormat.js';
 
 export class GameState extends EventTarget {
-  constructor() {
+  #baseline;
+  #legacyBaseline;
+  #writeBlock;
+  #saveIssue = null;
+  #dirty = false;
+  #committing = false;
+
+  constructor({ writeBlock = () => null } = {}) {
     super();
+    this.#writeBlock = writeBlock;
+    this.#initializeState();
+    this.#restoreProgress();
+  }
+
+  #initializeState() {
     this.money = 0;
     this.reputation = 12;
     this.completedProjects = 0;
@@ -98,6 +114,8 @@ export class GameState extends EventTarget {
     this.companyTaskExpenseReduction = 0;
     this.companyTaskExpenseReductionUntil = 0;
     this.companyBusinessCenterUnlocked = false;
+    this.companyCompletedTasks = 0;
+    this.companyBusinessTutorialSeen = false;
     this.companyBusinesses = this.createEmptyCompanyBusinesses();
 
     this.companyCorporationCreated = false;
@@ -123,7 +141,6 @@ export class GameState extends EventTarget {
     this.corporationAssets = [];
     this.corporationAssetNextUpgradeId = 1;
     this.corporationNorthAmerica = createNorthAmericaState();
-    this.restoreCorporationProgress();
   }
 
   createEmptyCompanyBusinesses() {
@@ -132,7 +149,39 @@ export class GameState extends EventTarget {
   }
 
   addMoney(value) { this.money = Math.max(0, Math.round(this.money + value)); this.emitChange(); }
-  spendMoney(value) { if (this.money < value) return false; this.money -= value; this.emitChange(); return true; }
+  accruePassiveIncome(value) {
+    if (!Number.isFinite(value) || value <= 0) return;
+    this.money = Math.round(this.money + value);
+    this.emitChange({ deferSave: true });
+  }
+  spendMoney(value) { return this.commitAction(value, () => {}); }
+
+  // All paid actions finish their mutation before storage or change listeners see it.
+  commitAction(cost, apply) {
+    if (this.#committing || !Number.isFinite(cost) || cost < 0 || this.money < cost) return false;
+    const before = structuredClone(Object.fromEntries(Object.entries(this)));
+    const restore = () => {
+      for (const key of Object.keys(this)) if (!Object.hasOwn(before, key)) delete this[key];
+      Object.assign(this, before);
+    };
+    this.#committing = true;
+    let result;
+    try {
+      this.money -= cost;
+      result = apply(this);
+      if (result === false || !this.#writeProgress()) {
+        restore();
+        return false;
+      }
+    } catch (error) {
+      restore();
+      throw error;
+    } finally {
+      this.#committing = false;
+    }
+    this.#notifyChange();
+    return result ?? true;
+  }
   setReputation(value, emit = true) {
     const normalized = Number.isFinite(Number(value)) ? Number(value) : 0;
     this.reputation = Math.max(0, Math.min(100, Math.round(normalized)));
@@ -177,63 +226,86 @@ export class GameState extends EventTarget {
     }
     return value;
   }
-  completeProject(reward, reputation, rewardMultiplier = 1) { this.money += Math.round(reward * this.rewardMultiplier * rewardMultiplier); this.changeReputation(reputation, false); this.completedProjects += 1; this.emitChange(); }
-  buy(id, price, effect) { if (this.purchases.has(id) || !this.spendMoney(price)) return false; this.purchases.add(id); effect(this); this.emitChange(); return true; }
+  completeProject(reward, reputation, rewardMultiplier = 1) {
+    this.money += Math.round(reward * this.rewardMultiplier * rewardMultiplier);
+    this.changeReputation(reputation, false);
+    this.completedProjects += 1;
+    this.emitChange();
+  }
+  buy(id, price, effect) {
+    if (this.purchases.has(id)) return false;
+    return this.commitAction(price, () => { this.purchases.add(id); effect(this); });
+  }
   get canOpenStudio() { return this.stage === 'freelancer' && this.completedProjects >= 10 && this.automation && this.reputation >= 60; }
   openStudio(price = 0, force = false) {
     if (this.stage !== 'freelancer' || !force && !this.canOpenStudio) return false;
-    if (price > 0 && !this.spendMoney(price)) return false;
-    this.setReputation(this.nextStageReputation('freelancer'), false);
-    this.stage = 'studio'; this.emitChange(); return true;
+    return this.commitAction(price, () => {
+      this.setReputation(this.nextStageReputation('freelancer'), false);
+      this.stage = 'studio';
+    });
   }
 
   get employeeCount() { return Object.values(this.staff).reduce((sum, count) => sum + count, 0); }
   get canManageStaff() { return this.stage === 'studio' || this.stage === 'startup'; }
 
   hireEmployee({ role, price, income = 0, speedBonus = 0, rewardBonus = 0 }) {
-    if (!this.canManageStaff || !(role in this.staff) || this.employeeCount >= this.employeeLimit || !this.spendMoney(price)) return false;
-    this.staff[role] += 1; this.juniors = this.staff.junior; this.teamIncomePerSecond += income;
-    if (speedBonus > 0) this.speedMultiplier *= 1 + speedBonus;
-    if (rewardBonus > 0) this.rewardMultiplier *= 1 + rewardBonus;
-    this.emitChange(); return true;
+    if (!this.canManageStaff || !Object.hasOwn(this.staff, role) || this.employeeCount >= this.employeeLimit) return false;
+    return this.commitAction(price, () => {
+      this.staff[role] += 1; this.juniors = this.staff.junior; this.teamIncomePerSecond += income;
+      if (speedBonus > 0) this.speedMultiplier *= 1 + speedBonus;
+      if (rewardBonus > 0) this.rewardMultiplier *= 1 + rewardBonus;
+    });
   }
 
   fireEmployee({ role, severance, income = 0, speedBonus = 0, rewardBonus = 0 }) {
-    if (!this.canManageStaff || !(role in this.staff) || this.staff[role] <= 0 || !this.spendMoney(severance)) return false;
-    this.staff[role] -= 1; this.juniors = this.staff.junior; this.teamIncomePerSecond = Math.max(0, this.teamIncomePerSecond - income);
-    if (speedBonus > 0) this.speedMultiplier /= 1 + speedBonus;
-    if (rewardBonus > 0) this.rewardMultiplier /= 1 + rewardBonus;
-    this.emitChange(); return true;
+    if (!this.canManageStaff || !Object.hasOwn(this.staff, role) || this.staff[role] <= 0) return false;
+    return this.commitAction(severance, () => {
+      this.staff[role] -= 1; this.juniors = this.staff.junior; this.teamIncomePerSecond = Math.max(0, this.teamIncomePerSecond - income);
+      if (speedBonus > 0) this.speedMultiplier /= 1 + speedBonus;
+      if (rewardBonus > 0) this.rewardMultiplier /= 1 + rewardBonus;
+    });
   }
 
   hireJunior(price) { return this.hireEmployee({ role: 'junior', price, income: 100 }); }
 
   get canFundStartup() { return this.stage === 'studio' && this.juniors >= 3 && this.reputation >= 65 && this.money >= 500_000 && this.purchases.has('studio-sales'); }
   fundStartup(price, force = false) {
-    if (this.stage !== 'studio' || this.startupFunded || !force && !this.canFundStartup || !this.spendMoney(price)) return false;
-    this.setReputation(this.nextStageReputation('studio'), false);
-    this.startupFunded = true; this.stage = 'startup'; this.employeeLimit = 12; this.productLevel = 1; this.productUsers = 100;
-    this.productIncomePerSecond = 250; this.serverCapacity = 1000; this.serverLevel = 1; this.marketingLevel = 0; this.emitChange(); return true;
+    if (this.stage !== 'studio' || this.startupFunded || !force && !this.canFundStartup) return false;
+    return this.commitAction(price, () => {
+      this.setReputation(this.nextStageReputation('studio'), false);
+      this.startupFunded = true; this.stage = 'startup'; this.employeeLimit = 12; this.productLevel = 1; this.productUsers = 100;
+      this.productIncomePerSecond = 250; this.serverCapacity = 1000; this.serverLevel = 1; this.marketingLevel = 0;
+    });
   }
 
   upgradeProduct({ price, users, income }) {
-    if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel || this.productUsers + users > this.serverCapacity || !this.spendMoney(price)) return false;
-    this.productLevel += 1; this.productUsers += users; this.productIncomePerSecond += income; this.emitChange(); return true;
+    if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel || this.productUsers + users > this.serverCapacity) return false;
+    return this.commitAction(price, () => {
+      this.productLevel += 1; this.productUsers += users; this.productIncomePerSecond += income;
+    });
   }
   upgradeServers(price, capacity) {
-    if (this.stage !== 'startup' || this.serverLevel >= this.maxServerLevel || !this.spendMoney(price)) return false;
-    this.serverLevel += 1; this.serverCapacity += capacity; this.emitChange(); return true;
+    if (this.stage !== 'startup' || this.serverLevel >= this.maxServerLevel) return false;
+    return this.commitAction(price, () => {
+      this.serverLevel += 1; this.serverCapacity += capacity;
+    });
   }
   runMarketing(price, users, income) {
-    if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel || this.productUsers + users > this.serverCapacity || !this.spendMoney(price)) return false;
-    this.marketingLevel += 1; this.productUsers += users; this.productIncomePerSecond += income; this.emitChange(); return true;
+    if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel || this.productUsers + users > this.serverCapacity) return false;
+    return this.commitAction(price, () => {
+      this.marketingLevel += 1; this.productUsers += users; this.productIncomePerSecond += income;
+    });
   }
 
   get canOpenCompany() { return this.stage === 'startup' && this.productLevel >= 4 && this.productUsers >= 3000 && this.productIncomePerSecond >= 2000 && this.serverCapacity >= 5000 && this.reputation >= 70; }
   openCompany(price, force = false) {
-    if (this.stage !== 'startup' || this.companyOpened || !force && !this.canOpenCompany || !this.spendMoney(price)) return false;
-    this.setReputation(this.nextStageReputation('startup'), false);
-    this.companyOpened = true; this.stage = 'company'; this.employeeLimit = 0; this.emitChange(); return true;
+    if (this.stage !== 'startup' || this.companyOpened || !force && !this.canOpenCompany) return false;
+    return this.commitAction(price, () => {
+      this.setReputation(this.nextStageReputation('startup'), false);
+      this.companyOpened = true; this.stage = 'company'; this.employeeLimit = 0;
+      if (this.purchases.has('startup-click-tools')) this.purchases.add('company-click-3');
+      if (this.purchases.has('startup-click-tools') || this.purchases.has('studio-hotkeys')) this.purchases.add('company-click-2');
+    });
   }
 
   get canCreateCorporation() {
@@ -248,24 +320,19 @@ export class GameState extends EventTarget {
   createCorporation(price, startingCapital = 0, force = false) {
     if (this.stage !== 'company' || this.companyCorporationCreated || !force && !this.canCreateCorporation) return false;
     const foundationIncome = this.companyNetIncomePerSecond;
-    if (price > 0 && !this.spendMoney(price)) return false;
-    this.setReputation(this.nextStageReputation('company'), false);
-    this.companyCorporationCreated = true;
-    this.corporationOnboardingShown = false;
-    this.corporationBaseIncomePerSecond = foundationIncome;
-    this.money += Math.max(0, Math.round(startingCapital));
-    this.stage = 'corporation';
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(price, () => {
+      this.setReputation(this.nextStageReputation('company'), false);
+      this.companyCorporationCreated = true;
+      this.corporationOnboardingShown = false;
+      this.corporationBaseIncomePerSecond = foundationIncome;
+      this.money += Math.max(0, Math.round(startingCapital));
+      this.stage = 'corporation';
+    });
   }
 
   markCorporationOnboardingShown() {
     if (this.corporationOnboardingShown) return false;
-    this.corporationOnboardingShown = true;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => { this.corporationOnboardingShown = true; });
   }
 
   get departmentLevelTotal() { return Object.values(this.departments).reduce((sum, level) => sum + level, 0); }
@@ -450,7 +517,7 @@ export class GameState extends EventTarget {
     return true;
   }
   get corporationNorthAmericaUnlocked() {
-    if (this.refreshCorporationNorthAmericaUnlock()) this.saveCorporationProgress();
+    if (this.refreshCorporationNorthAmericaUnlock()) this.saveProgress();
     return this.corporationNorthAmerica.unlocked;
   }
   get corporationNorthAmericaIncomePerSecond() {
@@ -473,19 +540,10 @@ export class GameState extends EventTarget {
     this.corporationNorthAmerica = createNorthAmericaState();
   }
   #commitCorporationNorthAmerica(region, cost = 0, reputationDelta = 0) {
-    const before = { region: this.corporationNorthAmerica, money: this.money, reputation: this.reputation };
-    this.corporationNorthAmerica = region;
-    this.money -= cost;
-    this.changeReputation(reputationDelta, false);
-    if (typeof localStorage !== 'undefined' && !this.saveCorporationProgress()) {
-      this.corporationNorthAmerica = before.region;
-      this.money = before.money;
-      this.reputation = before.reputation;
-      return { ok: false, error: 'storage' };
-    }
-    // One save contains cash, temporary gains, positions, reputation and the completion receipt.
-    this.dispatchEvent(new CustomEvent('change', { detail: this }));
-    return { ok: true };
+    return this.commitAction(cost, () => {
+      this.corporationNorthAmerica = region;
+      this.changeReputation(reputationDelta, false);
+    }) ? { ok: true } : { ok: false, error: 'storage' };
   }
   markCorporationNorthAmericaIntroSeen() {
     if (this.stage !== 'corporation' || !this.corporationNorthAmericaUnlocked
@@ -554,107 +612,85 @@ export class GameState extends EventTarget {
   }
 
   upgradeCorporationHome(branch, price) {
-    if (this.stage !== 'corporation' || !this.corporationHomeDevelopment || !(branch in this.corporationHomeDevelopment) || this.corporationHomeDevelopment[branch] >= 3 || !this.spendMoney(price)) return false;
-    this.corporationHomeDevelopment[branch] += 1;
-    this.activateCorporationDeals(Math.random, false);
-    this.emitChange();
-    return true;
+    if (this.stage !== 'corporation' || !this.corporationHomeDevelopment || !Object.hasOwn(this.corporationHomeDevelopment, branch) || this.corporationHomeDevelopment[branch] >= 3) return false;
+    return this.commitAction(price, () => {
+      this.corporationHomeDevelopment[branch] += 1;
+      this.activateCorporationDeals(Math.random, false);
+    });
   }
 
   upgradeCorporationEurope(branch, price) {
-    if (this.stage !== 'corporation' || this.corporationEuropeShare <= 0 || !this.corporationEuropeDevelopment || !(branch in this.corporationEuropeDevelopment) || this.corporationEuropeDevelopment[branch] >= 3 || this.money < price) return false;
-    this.money -= price;
-    this.corporationEuropeDevelopment[branch] += 1;
-    this.activateCorporationDeals(Math.random, false);
-    this.emitChange();
-    return true;
+    if (this.stage !== 'corporation' || this.corporationEuropeShare <= 0 || !this.corporationEuropeDevelopment || !Object.hasOwn(this.corporationEuropeDevelopment, branch) || this.corporationEuropeDevelopment[branch] >= 3) return false;
+    return this.commitAction(price, () => {
+      this.corporationEuropeDevelopment[branch] += 1;
+      this.activateCorporationDeals(Math.random, false);
+    });
   }
 
   startCorporateProject(strategy, rng = Math.random) {
     if (this.stage !== 'corporation' || !strategy || this.corporationProducts?.codeCloud || this.corporateProject && this.corporateProject.status !== 'cancelled' || this.money < CORPORATE_PROJECT_CONFIG.investment) return false;
     const project = createCodeCloudProject(rng);
     if (!chooseProjectStrategy(project, strategy)) return false;
-    this.money -= CORPORATE_PROJECT_CONFIG.investment;
-    this.corporateProject = project;
-    this.activateCorporationDeals(rng, false);
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(CORPORATE_PROJECT_CONFIG.investment, () => {
+      this.corporateProject = project;
+      this.activateCorporationDeals(rng, false);
+    });
   }
 
   chooseCorporateProjectStrategy(strategy) {
-    if (!chooseProjectStrategy(this.corporateProject, strategy)) return false;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => chooseProjectStrategy(this.corporateProject, strategy));
   }
 
   assignCorporateEmployeeRole(employeeId, role) {
-    if (!setEmployeeRole(this.corporateProject, employeeId, role)) return false;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => setEmployeeRole(this.corporateProject, employeeId, role));
   }
 
   confirmCorporateProjectDistribution(rng = Math.random) {
-    if (!confirmPhaseAssignment(this.corporateProject, rng)) return false;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => confirmPhaseAssignment(this.corporateProject, rng));
   }
 
   redistributeCorporateProjectTeam() {
-    if (!requestFinalRedistribution(this.corporateProject)) return false;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => requestFinalRedistribution(this.corporateProject));
   }
 
   assignCorporateEmployeeToTask(employeeId, kind, id) {
-    if (!assignEmployeeToTask(this.corporateProject, employeeId, kind, id)) return false;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => assignEmployeeToTask(this.corporateProject, employeeId, kind, id));
   }
 
   releaseCorporateEmployee(employeeId) {
-    if (!releaseEmployeeFromTask(this.corporateProject, employeeId)) return false;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => releaseEmployeeFromTask(this.corporateProject, employeeId));
   }
 
   resolveCorporateMajorEvent(choiceId, rng = Math.random) {
-    if (!resolveMajorEvent(this.corporateProject, choiceId, rng)) return false;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => resolveMajorEvent(this.corporateProject, choiceId, rng));
   }
 
   tickCorporateProject(seconds, rng = Math.random) {
-    return tickCorporateProject(this.corporateProject, seconds, rng);
+    const events = tickCorporateProject(this.corporateProject, seconds, rng);
+    if (events.length) this.emitChange();
+    else if (seconds > 0 && this.corporateProject?.status === 'active') this.#dirty = true;
+    return events;
   }
 
   releaseCorporateProject(rng = Math.random) {
     if (this.corporationProducts?.codeCloud) return null;
-    const product = releaseCodeCloud(this.corporateProject, rng);
-    if (!product) return null;
-    this.corporationProducts.codeCloud = normalizeCodeCloudAssetState(product);
-    this.startCorporationDealEligibilityGrace('codeCloud');
-    this.changeReputation(product.reputationChange, false);
-    this.saveCorporationProgress();
-    this.emitChange();
-    return product;
+    return this.commitAction(0, () => {
+      const product = releaseCodeCloud(this.corporateProject, rng);
+      if (!product) return false;
+      this.corporationProducts.codeCloud = normalizeCodeCloudAssetState(product);
+      this.startCorporationDealEligibilityGrace('codeCloud');
+      this.changeReputation(product.reputationChange, false);
+      return product;
+    }) || null;
   }
 
   cancelCorporateProject() {
     const project = this.corporateProject;
     if (!project || project.releaseApplied || project.status === 'released') return false;
-    this.changeReputation(cancellationPenalty(project.phase), false);
-    this.corporateProject = null;
-    this.saveCorporationProgress();
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => {
+      this.changeReputation(cancellationPenalty(project.phase), false);
+      this.corporateProject = null;
+    });
   }
 
   startCorporationAssetUpgrade(assetId, upgradeId, rng = Math.random) {
@@ -665,36 +701,34 @@ export class GameState extends EventTarget {
     if (assetId === CODE_CLOUD_ASSET_ID) {
       target = this.corporationProducts?.codeCloud;
       if (!target) return { ok: false, error: 'asset' };
-      normalizeCodeCloudAssetState(target);
       rule = getCodeCloudUpgrade(upgradeId);
       kind = 'code-cloud';
       if (!rule || !canStartCodeCloudUpgrade(target, upgradeId)) return { ok: false, error: target.runningUpgrade ? 'running' : 'prerequisite' };
     } else {
       target = (this.corporationAssets || []).find(asset => asset.assetId === assetId);
       if (!target) return { ok: false, error: 'asset' };
-      normalizeSaasAssetState(target);
       rule = getSaasNextUpgrade(target);
       kind = 'saas';
       if (!rule || !canStartSaasUpgrade(target, upgradeId)) return { ok: false, error: target.runningUpgrade ? 'running' : 'prerequisite' };
     }
     if (this.money < rule.price) return { ok: false, error: 'money' };
-    const runningUpgrade = {
-      id: `asset-upgrade-${this.corporationAssetNextUpgradeId++}`,
-      assetId,
-      kind,
-      upgradeId: rule.id,
-      name: rule.name,
-      targetLevel: kind === 'code-cloud' ? rule.stage : rule.level,
-      specialization: rule.specialization || null,
-      duration: rule.duration,
-      remainingTime: rule.duration
-    };
-    this.money -= rule.price;
-    if (kind === 'code-cloud' && rule.stage === 2) target.specialization = rule.specialization;
-    target.runningUpgrade = runningUpgrade;
-    this.activateCorporationDeals(rng, false);
-    this.emitChange();
-    return { ok: true, runningUpgrade: { ...runningUpgrade } };
+    return this.commitAction(rule.price, () => {
+      const runningUpgrade = {
+        id: `asset-upgrade-${this.corporationAssetNextUpgradeId++}`,
+        assetId,
+        kind,
+        upgradeId: rule.id,
+        name: rule.name,
+        targetLevel: kind === 'code-cloud' ? rule.stage : rule.level,
+        specialization: rule.specialization || null,
+        duration: rule.duration,
+        remainingTime: rule.duration
+      };
+      if (kind === 'code-cloud' && rule.stage === 2) target.specialization = rule.specialization;
+      target.runningUpgrade = runningUpgrade;
+      this.activateCorporationDeals(rng, false);
+      return { ok: true, runningUpgrade: { ...runningUpgrade } };
+    }) || { ok: false, error: 'storage' };
   }
 
   tickCorporationAssets(seconds) {
@@ -702,6 +736,7 @@ export class GameState extends EventTarget {
     const delta = Number.isFinite(Number(seconds)) ? Math.max(0, Number(seconds)) : 0;
     const events = [];
     const product = this.corporationProducts?.codeCloud;
+    if (delta > 0 && this.corporationRunningAssetDevelopmentCount) this.#dirty = true;
     if (product?.runningUpgrade) {
       const running = product.runningUpgrade;
       running.remainingTime = Math.max(0, Number(running.remainingTime || 0) - delta);
@@ -903,24 +938,24 @@ export class GameState extends EventTarget {
     if (offer.templateId === 'saas_acquisition' && this.corporationAssets.some(asset => asset.companyId === option.asset?.id)) return { ok: false, error: 'prerequisite' };
     const cost = Number(option.cost || 0);
     if (this.money < cost) return { ok: false, error: 'money' };
-    const wasFull = this.corporationDeals.pendingOffers.length >= MAX_PENDING_DEALS;
-    this.money -= cost;
-    this.corporationDeals.pendingOffers.splice(index, 1);
-    offer.selectedOptionId = option.id;
-    offer.cost = cost;
-    offer.status = offer.instant ? 'completed' : 'running';
-    if (offer.templateId === 'startup_investment') offer.outcome = Number(rng()) < Number(option.successChance || 0) ? 'success' : 'failure';
-    else offer.outcome = 'success';
-    this._scheduleAfterCorporationDealRemoval(wasFull, rng);
-    let completion = null;
-    if (offer.instant) completion = this._completeCorporationDeal(offer);
-    else {
-      offer.remainingExecution = Number(offer.executionDuration || 0);
-      offer.rewardApplied = false;
-      this.corporationDeals.runningDeals.push(offer);
-    }
-    this.emitChange();
-    return { ok: true, instant: Boolean(offer.instant), deal: offer, completion };
+    return this.commitAction(cost, () => {
+      const wasFull = this.corporationDeals.pendingOffers.length >= MAX_PENDING_DEALS;
+      this.corporationDeals.pendingOffers.splice(index, 1);
+      offer.selectedOptionId = option.id;
+      offer.cost = cost;
+      offer.status = offer.instant ? 'completed' : 'running';
+      if (offer.templateId === 'startup_investment') offer.outcome = Number(rng()) < Number(option.successChance || 0) ? 'success' : 'failure';
+      else offer.outcome = 'success';
+      this._scheduleAfterCorporationDealRemoval(wasFull, rng);
+      let completion = null;
+      if (offer.instant) completion = this._completeCorporationDeal(offer);
+      else {
+        offer.remainingExecution = Number(offer.executionDuration || 0);
+        offer.rewardApplied = false;
+        this.corporationDeals.runningDeals.push(offer);
+      }
+      return { ok: true, instant: Boolean(offer.instant), deal: offer, completion };
+    }) || { ok: false, error: 'storage' };
   }
 
   rejectCorporationDeal(offerId, rng = Math.random) {
@@ -942,6 +977,7 @@ export class GameState extends EventTarget {
     const events = [];
     let materialChange = false;
     const deals = this.corporationDeals;
+    if (delta > 0 && deals.activated) this.#dirty = true;
     const startedFull = deals.pendingOffers.length >= MAX_PENDING_DEALS;
 
     deals.acquisitionCooldown = Math.max(0, Number(deals.acquisitionCooldown || 0) - delta);
@@ -1005,7 +1041,6 @@ export class GameState extends EventTarget {
   }
 
   corporationSaveSnapshot() {
-    this.refreshCorporationNorthAmericaUnlock();
     return {
       version: 1,
       stage: 'corporation',
@@ -1039,71 +1074,138 @@ export class GameState extends EventTarget {
     };
   }
 
-  saveCorporationProgress() {
-    if (typeof localStorage === 'undefined') return false;
+  saveSnapshot() {
+    const snapshot = this.corporationSaveSnapshot();
+    return { ...snapshot, ...earlySaveFields(this, snapshot.savedAt), version: GAME_SAVE_VERSION, stage: this.stage };
+  }
+
+  get saveIssue() { return this.#saveIssue; }
+
+  #setSaveIssue(issue) {
+    if (issue === this.#saveIssue) return;
+    this.#saveIssue = issue;
+    this.dispatchEvent(new Event('save-status'));
+  }
+
+  checkSaveAccess() {
+    if (['invalid', 'version', 'conflict'].includes(this.#saveIssue)) return false;
+    const blocked = this.#writeBlock();
+    if (blocked) { this.#setSaveIssue(blocked); return false; }
     try {
-      if (!this.companyCorporationCreated
-        && !this.corporateProject
-        && !Object.keys(this.corporationProducts || {}).length
-        && !this.hasMeaningfulCorporationProgress()
-        && !this.corporationDeals.activated) localStorage.removeItem(CORPORATION_SAVE_KEY);
-      else localStorage.setItem(CORPORATION_SAVE_KEY, JSON.stringify(this.corporationSaveSnapshot()));
+      const storage = globalThis.localStorage;
+      const current = storage.getItem(GAME_SAVE_KEY);
+      const legacy = current === null ? storage.getItem(LEGACY_CORPORATION_SAVE_KEY) : null;
+      if (this.#baseline === undefined && current === null && legacy === null) {
+        this.#baseline = null;
+        this.#legacyBaseline = null;
+      }
+      if (current !== this.#baseline || current === null && legacy !== this.#legacyBaseline) {
+        this.#setSaveIssue('conflict');
+        return false;
+      }
       return true;
     } catch {
+      this.#setSaveIssue('storage');
       return false;
     }
   }
 
-  restoreCorporationProgress() {
-    if (typeof localStorage === 'undefined') return false;
+  #writeProgress() {
+    if (!this.checkSaveAccess()) return false;
     try {
-      const raw = JSON.parse(localStorage.getItem(CORPORATION_SAVE_KEY) || 'null');
-      if (!raw || raw.version !== 1 || !raw.companyCorporationCreated && !raw.corporateProject && !raw.corporationProducts?.codeCloud && !raw.corporationDeals && !(raw.corporationAssets || []).length && !Number(raw.corporationEuropeCampaignsWon || 0)) return false;
-      const numeric = ['money', 'reputation', 'corporationBaseIncomePerSecond', 'corporationEuropeShare', 'corporationEuropeIncomePerSecond', 'corporationEuropeProspects', 'corporationEuropeCompetition', 'corporationEuropeSetback', 'corporationEuropeCampaignsWon', 'corporationEuropeNexoraShare', 'corporationEuropeVeltrixShare', 'corporationEuropeOtherShare'];
-      numeric.forEach(key => { if (Number.isFinite(Number(raw[key]))) this[key] = Number(raw[key]); });
-      if (!Number.isFinite(Number(raw.corporationEuropeCampaignsWon)) && Number(raw.corporationEuropeShare || 0) > 0) {
-        this.corporationEuropeCampaignsWon = 1;
-      }
-      if (raw.corporationEuropeIncomeCurveVersion !== 1) {
-        this.corporationEuropeIncomePerSecond = getEuropeCampaignIncomePerSecond(this.corporationEuropeCampaignsWon);
-      }
-      this.stage = 'corporation';
-      this.companyCorporationCreated = true;
-      this.corporationOnboardingShown = Object.prototype.hasOwnProperty.call(raw, 'corporationOnboardingShown')
-        ? Boolean(raw.corporationOnboardingShown)
-        : true;
-      this.corporationEuropeLastOutcome = raw.corporationEuropeLastOutcome || this.corporationEuropeLastOutcome;
-      this.corporationEuropeLastCampaignStrategy = raw.corporationEuropeLastCampaignStrategy || this.corporationEuropeLastCampaignStrategy;
-      this.corporationEuropeLastShareLosses = { ...this.corporationEuropeLastShareLosses, ...(raw.corporationEuropeLastShareLosses || {}) };
-      this.corporationHomeDevelopment = { ...this.corporationHomeDevelopment, ...(raw.corporationHomeDevelopment || {}) };
-      this.corporationEuropeDevelopment = { ...this.corporationEuropeDevelopment, ...(raw.corporationEuropeDevelopment || {}) };
-      this.corporateProject = restoreCorporateProject(raw.corporateProject);
-      this.corporationProducts = raw.corporationProducts && typeof raw.corporationProducts === 'object' ? raw.corporationProducts : {};
-      if (this.corporationProducts.codeCloud) normalizeCodeCloudAssetState(this.corporationProducts.codeCloud);
-      this.corporationAssets = Array.isArray(raw.corporationAssets)
-        ? JSON.parse(JSON.stringify(raw.corporationAssets)).map(normalizeSaasAssetState)
-        : [];
-      const runningIds = [this.corporationProducts.codeCloud?.runningUpgrade, ...this.corporationAssets.map(asset => asset.runningUpgrade)]
-        .filter(Boolean)
-        .map(upgrade => Number(String(upgrade.id || '').match(/(\d+)$/)?.[1] || 0));
-      this.corporationAssetNextUpgradeId = Math.max(1, Math.floor(Number(raw.corporationAssetNextUpgradeId) || 1), ...runningIds.map(id => id + 1));
-      this.corporationDeals = normalizeCorporationDealsState(raw.corporationDeals);
-      this.corporationNorthAmerica = normalizeNorthAmericaState(raw.corporationNorthAmerica);
-      const northAmericaUnlockedNow = this.refreshCorporationNorthAmericaUnlock();
-      if (!raw.corporationDeals && this.hasMeaningfulCorporationProgress()) {
-        this.corporationDeals.activated = true;
-        this.corporationDeals.nextOfferTimer = randomDealInterval(DEAL_FIRST_INTERVAL);
-      }
-      if (northAmericaUnlockedNow || !raw.corporationNorthAmerica) this.saveCorporationProgress();
+      this.refreshCorporationNorthAmericaUnlock();
+      const serialized = JSON.stringify(this.saveSnapshot());
+      globalThis.localStorage.setItem(GAME_SAVE_KEY, serialized);
+      this.#baseline = serialized;
+      this.#dirty = false;
+      this.#setSaveIssue(null);
       return true;
     } catch {
+      this.#setSaveIssue('storage');
       return false;
     }
   }
 
-  clearCorporationProgressSave() {
-    if (typeof localStorage === 'undefined') return;
-    try { localStorage.removeItem(CORPORATION_SAVE_KEY); } catch { /* storage may be unavailable */ }
+  saveProgress({ pendingOnly = false } = {}) {
+    if (this.#committing) return false;
+    if (pendingOnly && !this.#dirty) return true;
+    this.#dirty = true;
+    return this.#writeProgress();
+  }
+
+  #restoreProgress() {
+    let text, legacy;
+    try {
+      const storage = globalThis.localStorage;
+      this.#baseline = storage.getItem(GAME_SAVE_KEY);
+      legacy = this.#baseline === null;
+      this.#legacyBaseline = legacy ? storage.getItem(LEGACY_CORPORATION_SAVE_KEY) : null;
+      text = legacy ? this.#legacyBaseline : this.#baseline;
+    } catch {
+      this.#baseline = undefined;
+      this.#setSaveIssue('storage');
+      return;
+    }
+    if (text !== null) {
+      try {
+        const raw = parseGameSave(text, legacy);
+        if (legacy) this.stage = 'corporation';
+        else restoreEarlyFields(this, raw);
+        this.money = Math.round(numberInRange(raw.money));
+        this.setReputation(numberInRange(raw.reputation, this.reputation, 100), false);
+        if (this.stage === 'corporation') this.#restoreCorporationFields(raw);
+        if (legacy) this.saveProgress();
+      } catch (error) {
+        this.#initializeState();
+        this.#setSaveIssue(error.message === 'version' ? 'version' : 'invalid');
+      }
+    }
+    this.checkSaveAccess();
+  }
+
+  #restoreCorporationFields(raw) {
+    const bounds = { corporationEuropeShare: 60, corporationEuropeProspects: 100, corporationEuropeCompetition: 100,
+      corporationEuropeSetback: 3, corporationEuropeNexoraShare: 100, corporationEuropeVeltrixShare: 100, corporationEuropeOtherShare: 100 };
+    for (const key of ['corporationBaseIncomePerSecond', 'corporationEuropeIncomePerSecond', 'corporationEuropeCampaignsWon', ...Object.keys(bounds)]) {
+      this[key] = numberInRange(raw[key], this[key], bounds[key]);
+    }
+    this.corporationEuropeSetback = Math.floor(this.corporationEuropeSetback);
+    this.corporationEuropeCampaignsWon = Math.floor(numberInRange(raw.corporationEuropeCampaignsWon, this.corporationEuropeShare > 0 ? 1 : 0));
+    if (raw.corporationEuropeIncomeCurveVersion !== 1) {
+      this.corporationEuropeIncomePerSecond = getEuropeCampaignIncomePerSecond(this.corporationEuropeCampaignsWon);
+    }
+    this.companyCorporationCreated = true;
+    this.corporationOnboardingShown = raw.corporationOnboardingShown !== false;
+    if (['major', 'success', 'partial', 'failure', 'abort'].includes(raw.corporationEuropeLastOutcome)) this.corporationEuropeLastOutcome = raw.corporationEuropeLastOutcome;
+    if (['quality', 'ads', 'price'].includes(raw.corporationEuropeLastCampaignStrategy)) this.corporationEuropeLastCampaignStrategy = raw.corporationEuropeLastCampaignStrategy;
+    for (const rival of Object.keys(this.corporationEuropeLastShareLosses)) {
+      this.corporationEuropeLastShareLosses[rival] = numberInRange(raw.corporationEuropeLastShareLosses?.[rival], 0, 100, -100);
+    }
+    restoreRegionLevels(this, raw);
+    this.corporateProject = restoreCorporateProject(raw.corporateProject);
+    if (raw.corporateProject && !this.corporateProject) throw new Error('invalid');
+    this.corporationProducts = raw.corporationProducts || {};
+    for (const product of Object.values(this.corporationProducts)) {
+      product.incomePerSecond = numberInRange(product.incomePerSecond);
+      if (product.productValue != null) product.productValue = numberInRange(product.productValue);
+    }
+    if (this.corporationProducts.codeCloud) normalizeCodeCloudAssetState(this.corporationProducts.codeCloud);
+    this.corporationAssets = (raw.corporationAssets || []).map(asset => {
+      if (asset.passiveIncome != null) asset.passiveIncome = numberInRange(asset.passiveIncome);
+      if (asset.assetValue != null) asset.assetValue = numberInRange(asset.assetValue);
+      return normalizeSaasAssetState(asset);
+    });
+    const runningIds = [this.corporationProducts.codeCloud?.runningUpgrade, ...this.corporationAssets.map(asset => asset.runningUpgrade)]
+      .filter(Boolean).map(upgrade => Number(String(upgrade.id || '').match(/(\d+)$/)?.[1] || 0));
+    this.corporationAssetNextUpgradeId = Math.max(1, Math.floor(numberInRange(raw.corporationAssetNextUpgradeId, 1)), ...runningIds.map(id => id + 1));
+    this.corporationDeals = normalizeCorporationDealsState(raw.corporationDeals);
+    this.corporationNorthAmerica = normalizeNorthAmericaState(raw.corporationNorthAmerica);
+    if (raw.corporationNorthAmerica?.activeQuarter && !this.corporationNorthAmerica.activeQuarter) throw new Error('invalid');
+    if (this.refreshCorporationNorthAmericaUnlock()) this.#dirty = true;
+    if (!raw.corporationDeals && this.hasMeaningfulCorporationProgress()) {
+      this.corporationDeals.activated = true;
+      this.corporationDeals.nextOfferTimer = randomDealInterval(DEAL_FIRST_INTERVAL);
+    }
   }
 
   activateCompanyTaskExpenseReduction(reduction, durationMs) {
@@ -1114,63 +1216,50 @@ export class GameState extends EventTarget {
     this.emitChange();
   }
 
+  completeCompanyTask(role, correct) {
+    if (this.stage !== 'company' || !Object.hasOwn(this.departments, role)) return false;
+    return this.commitAction(0, () => {
+      this.companyCompletedTasks += 1;
+      if (role === 'operations') this.activateCompanyTaskExpenseReduction(correct ? 0.08 : 0.03, 90_000);
+    });
+  }
+
+  markCompanyBusinessTutorialSeen() {
+    return this.commitAction(0, () => { this.companyBusinessTutorialSeen = true; });
+  }
+
   upgradeDepartment(role, price) {
-    if (this.stage !== 'company' || !(role in this.departments) || this.departments[role] >= this.maxDepartmentLevel || !this.spendMoney(price)) return false;
-    this.departments[role] += 1; this.emitChange(); return true;
+    if (this.stage !== 'company' || !Object.hasOwn(this.departments, role) || this.departments[role] >= this.maxDepartmentLevel) return false;
+    return this.commitAction(price, () => {
+      this.departments[role] += 1;
+    });
   }
 
   unlockCompanyBusinessCenter() {
     if (this.stage !== 'company' || this.companyBusinessCenterUnlocked) return false;
-    this.companyBusinessCenterUnlocked = true;
-    this.emitChange();
-    return true;
+    return this.commitAction(0, () => { this.companyBusinessCenterUnlocked = true; });
   }
 
-  saveCompanyBusinessResult(id, stageIndex, efficiency, income, advance = false) {
-    if (this.stage !== 'company' || !this.companyBusinessCenterUnlocked || !(id in this.companyBusinesses) || stageIndex < 0 || stageIndex > 2) return false;
+  completeCompanyBusiness(id, stageIndex, efficiency, income, advance, cost) {
+    if (this.stage !== 'company' || !this.companyBusinessCenterUnlocked || !Object.hasOwn(this.companyBusinesses, id)
+      || !Number.isInteger(stageIndex) || stageIndex < 0 || stageIndex > 2 || !Number.isFinite(efficiency)
+      || efficiency < 0 || efficiency > 100 || !Number.isFinite(income) || income < 0) return { ok: false };
     const business = this.companyBusinesses[id];
-    if (advance && stageIndex !== business.level) return false;
-    if (!advance && stageIndex >= business.level) return false;
-    if (efficiency <= business.efficiencies[stageIndex]) return false;
-    business.efficiencies[stageIndex] = efficiency;
-    business.incomes[stageIndex] = income;
-    if (advance) business.level += 1;
-    this.emitChange();
-    return true;
+    if (advance ? stageIndex !== business.level : stageIndex >= business.level) return { ok: false };
+    const improved = efficiency > business.efficiencies[stageIndex];
+    if (!improved && advance) return { ok: false };
+    // A completed optimization attempt still costs money if it doesn't beat the record.
+    return this.commitAction(cost, () => {
+      if (improved) {
+        business.efficiencies[stageIndex] = efficiency;
+        business.incomes[stageIndex] = income;
+        if (advance) business.level += 1;
+      }
+      return { ok: true, improved };
+    }) || { ok: false };
   }
 
-  resetCompanyProgress() {
-    this.companyOpened = false;
-    this.departments = { engineering: 1, sales: 1, operations: 1 };
-    this.companyTaskExpenseReduction = 0;
-    this.companyTaskExpenseReductionUntil = 0;
-    this.companyBusinessCenterUnlocked = false;
-    this.companyBusinesses = this.createEmptyCompanyBusinesses();
-    this.companyCorporationCreated = false;
-    this.corporationOnboardingShown = false;
-    this.corporationBaseIncomePerSecond = 0;
-    this.corporationEuropeShare = 0;
-    this.corporationEuropeIncomePerSecond = 0;
-    this.corporationEuropeProspects = 80;
-    this.corporationEuropeCompetition = 70;
-    this.corporationEuropeSetback = 0;
-    this.corporationEuropeLastOutcome = 'none';
-    this.corporationEuropeCampaignsWon = 0;
-    this.corporationEuropeLastCampaignStrategy = 'none';
-    this.corporationEuropeNexoraShare = 45;
-    this.corporationEuropeVeltrixShare = 30;
-    this.corporationEuropeOtherShare = 25;
-    this.corporationEuropeLastShareLosses = { nexora: 0, veltrix: 0, other: 0 };
-    this.corporationHomeDevelopment = { development: 0, brand: 0, scale: 0 };
-    this.corporationEuropeDevelopment = { product: 0, promotion: 0, presence: 0 };
-    this.corporateProject = null;
-    this.corporationProducts = {};
-    this.corporationDeals = createDefaultCorporationDealsState();
-    this.corporationAssets = [];
-    this.corporationAssetNextUpgradeId = 1;
-    this.resetCorporationNorthAmericaState();
-    this.clearCorporationProgressSave();
-  }
+  resetProgress() { return this.commitAction(0, () => this.#initializeState()); }
 
   get totalStudioIncomePerSecond() { return this.teamIncomePerSecond + this.studioIncomePerSecond; }
   get totalIncomePerSecond() {
@@ -1180,9 +1269,14 @@ export class GameState extends EventTarget {
     if (this.stage === 'studio') return this.totalStudioIncomePerSecond;
     return this.automation ? 50 : 0;
   }
-  emitChange() {
-    this.refreshCorporationNorthAmericaUnlock();
-    if (this.stage === 'corporation' && (this.corporateProject || this.corporationProducts?.codeCloud || this.corporationDeals.activated || this.hasMeaningfulCorporationProgress())) this.saveCorporationProgress();
+  #notifyChange() {
     this.dispatchEvent(new CustomEvent('change', { detail: this }));
+  }
+
+  emitChange({ deferSave = false } = {}) {
+    if (this.#committing) return;
+    this.#dirty = true;
+    if (!deferSave) this.#writeProgress();
+    this.#notifyChange();
   }
 }

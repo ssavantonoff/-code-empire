@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { GameState } from '../src/game/GameState.js';
 import { getCorporationDealTier, dealGenerationContext, createCorporationDealOffer } from '../src/game/corporationDealRules.js';
 
-const SAVE_KEY = 'code-empire-corporation-v1';
+const SAVE_KEY = 'code-empire-save-v2';
+const LEGACY_KEY = 'code-empire-corporation-v1';
 class MemoryStorage {
   constructor() { this.values = new Map(); this.fail = false; this.writes = 0; }
   getItem(key) { return this.values.get(key) || null; }
@@ -23,7 +24,7 @@ function startFixture(state, templateId = 'corporate_tender', strategy = 'enterp
   assert.equal(state.startCorporationNorthAmericaQuarter(strategy, () => .5).ok, true);
   const quarter = state.corporationNorthAmerica.activeQuarter;
   quarter.rounds = Array.from({ length: 5 }, () => ({ cards: [{ templateId }, { templateId: 'developer_network' }, { templateId: 'counteroffer' }], targetIndex: 0 }));
-  state.saveCorporationProgress();
+  state.saveProgress();
   return quarter.id;
 }
 function resolve(state, choice = 0) {
@@ -60,7 +61,8 @@ test('Legacy saves migrate safely and persist eligible unlock without resetting 
   previous.corporationEuropeDevelopment = { product: 1, promotion: 2, presence: 3 };
   const legacy = previous.corporationSaveSnapshot();
   delete legacy.corporationNorthAmerica;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(legacy));
+  localStorage.removeItem(SAVE_KEY);
+  localStorage.setItem(LEGACY_KEY, JSON.stringify(legacy));
   const state = new GameState();
   assert.equal(state.corporationNorthAmerica.unlocked, true);
   assert.deepEqual(state.corporationNorthAmerica.positions, { enterprise: 0, consumer: 0, ecosystem: 0 });
@@ -71,7 +73,8 @@ test('Legacy saves migrate safely and persist eligible unlock without resetting 
   assert.equal(state.corporationAssets[0].upgradeLevel, 2);
   assert.equal(JSON.parse(localStorage.getItem(SAVE_KEY)).corporationNorthAmerica.unlocked, true);
   legacy.reputation = 39;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(legacy));
+  localStorage.removeItem(SAVE_KEY);
+  localStorage.setItem(LEGACY_KEY, JSON.stringify(legacy));
   assert.equal(new GameState().corporationNorthAmericaUnlocked, false);
 });
 
@@ -146,7 +149,7 @@ test('Round 3 serialize/reload preserves the full generated quarter and never co
   assert.equal(restored.corporationNorthAmericaIncomePerSecond, 0);
   restored.tickCorporation(86400, () => 0);
   assert.deepEqual(restored.corporationNorthAmerica.activeQuarter, before.activeQuarter);
-  restored.saveCorporationProgress();
+  restored.saveProgress();
   assert.deepEqual(new GameState().corporationNorthAmerica.activeQuarter, before.activeQuarter);
 });
 
@@ -251,11 +254,11 @@ test('Intro is persistent and a full progress reset clears North America', () =>
   assert.equal(state.markCorporationNorthAmericaIntroSeen().ok, false);
   assert.equal(new GameState().corporationNorthAmerica.introSeen, true);
   startFixture(state);
-  state.resetCompanyProgress();
+  state.resetProgress();
   assert.equal(state.corporationNorthAmerica.unlocked, false);
   assert.equal(state.corporationNorthAmerica.activeQuarter, null);
   assert.equal(state.corporationNorthAmerica.lastResult, null);
-  assert.equal(localStorage.getItem(SAVE_KEY), null);
+  assert.equal(JSON.parse(localStorage.getItem(SAVE_KEY)).stage, 'freelancer');
 });
 
 test('Intro version migration accepts old saves, preserves future versions and changes only acknowledgement', () => {
@@ -265,7 +268,8 @@ test('Intro version migration accepts old saves, preserves future versions and c
   const legacy = state.corporationSaveSnapshot();
   delete legacy.corporationNorthAmerica.introSeenVersion;
   legacy.corporationNorthAmerica.introSeen = true;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(legacy));
+  localStorage.removeItem(SAVE_KEY);
+  localStorage.setItem(LEGACY_KEY, JSON.stringify(legacy));
   const restored = new GameState();
   assert.equal(restored.corporationNorthAmerica.introSeenVersion, 1);
   const before = restored.corporationSaveSnapshot();
@@ -277,7 +281,7 @@ test('Intro version migration accepts old saves, preserves future versions and c
   assert.equal(new GameState().corporationNorthAmerica.introSeenVersion, 2);
   assert.equal(restored.markCorporationNorthAmericaIntroSeen().ok, false);
   const future = restored.corporationSaveSnapshot(); future.corporationNorthAmerica.introSeenVersion = 3;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(future));
+  localStorage.setItem(SAVE_KEY, JSON.stringify({ ...future, version: 2 }));
   assert.equal(new GameState().corporationNorthAmerica.introSeenVersion, 3);
 });
 
@@ -289,5 +293,5 @@ test('Help v2 storage failure can retry without marking the version as seen', ()
   localStorage.fail = false;
   assert.equal(state.markCorporationNorthAmericaIntroSeen().ok, true);
   assert.equal(new GameState().corporationNorthAmerica.introSeenVersion, 2);
-  state.resetCompanyProgress(); assert.equal(state.corporationNorthAmerica.introSeenVersion, 0);
+  state.resetProgress(); assert.equal(state.corporationNorthAmerica.introSeenVersion, 0);
 });

@@ -75,7 +75,7 @@ test('Enterprise specialization is fixed on Start and survives reload without br
   assert.equal(state.corporationProducts.codeCloud.specialization, 'enterprise');
   assert.equal(state.startCorporationAssetUpgrade('code-cloud', 'scale-2').ok, false);
   state.tickCorporationAssets(17.5);
-  state.saveCorporationProgress();
+  state.saveProgress();
   const restored = new GameState();
   assert.equal(restored.corporationProducts.codeCloud.specialization, 'enterprise');
   assert.equal(restored.corporationProducts.codeCloud.runningUpgrade.remainingTime, 42.5);
@@ -165,16 +165,16 @@ test('save/load preserves remaining time, levels and temporary effects without o
   state.corporationDeals.temporaryEffects = [effect(DEAL_EFFECT_TYPES.integration, 'codeCloud', .5, 0, 217.5)];
   state.startCorporationAssetUpgrade('saas-invoicepilot', 'invoicepilot-1');
   state.tickCorporationAssets(12.5);
-  state.saveCorporationProgress();
-  const raw = JSON.parse(localStorage.getItem(CORPORATION_SAVE_KEY));
+  state.saveProgress();
+  const raw = JSON.parse(localStorage.getItem('code-empire-save-v2'));
   raw.savedAt = Date.now() - 86_400_000;
-  localStorage.setItem(CORPORATION_SAVE_KEY, JSON.stringify(raw));
+  localStorage.setItem('code-empire-save-v2', JSON.stringify(raw));
   const restored = new GameState();
   assert.equal(restored.corporationAssets[0].runningUpgrade.remainingTime, 27.5);
   assert.equal(restored.corporationAssetIncomePerSecond, 2_900);
   assert.equal(restored.corporationDeals.temporaryEffects[0].remainingDuration, 217.5);
   restored.tickCorporationAssets(27.5);
-  restored.saveCorporationProgress();
+  restored.saveProgress();
   const completed = new GameState();
   assert.equal(completed.corporationAssets[0].upgradeLevel, 1);
   assert.equal(completed.corporationAssets[0].runningUpgrade, null);
@@ -264,7 +264,7 @@ test('existing and reloaded pending Deals do not change after Enterprise complet
   state.corporationProducts.codeCloud.specialization = 'enterprise';
   assert.equal(before.options[0].payout, 2_400_000);
   state.corporationDeals.pendingOffers = [before];
-  state.saveCorporationProgress();
+  state.saveProgress();
   const restored = new GameState();
   assert.equal(restored.corporationDeals.pendingOffers[0].options[0].payout, 2_400_000);
   restored.corporationDeals.pendingOffers = [];

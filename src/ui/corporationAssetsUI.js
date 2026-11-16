@@ -149,7 +149,7 @@ export function bindCorporationAssetsUI(state) {
       confirmation = pendingConfirmation;
       renderManagement(modalScroll);
       const error = screen()?.querySelector('[data-asset-error]');
-      if (error) error.textContent = result.error === 'money' ? 'Недостаточно средств' : result.error === 'running' ? 'Развитие этого Asset уже выполняется' : 'Условия развития больше не выполнены';
+      if (error) error.textContent = result.error === 'storage' ? 'Не удалось сохранить прогресс. Проверьте хранилище браузера.' : result.error === 'money' ? 'Недостаточно средств' : result.error === 'running' ? 'Развитие этого Asset уже выполняется' : 'Условия развития больше не выполнены';
       return;
     }
     updateDynamic();

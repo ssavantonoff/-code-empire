@@ -272,11 +272,10 @@ export function bindCompanyBusinessCenter(state) {
   function finishSession() {
     if (!session || allocated() !== POINTS || state.money < session.cost) return;
     const result = scoreSession();
-    if (!state.spendMoney(session.cost)) return;
     const maxIncome = session.business.income[session.stageIndex];
     const newIncome = Math.round(maxIncome * result.efficiency / 100);
-    const saved = state.saveCompanyBusinessResult(session.business.id, session.stageIndex, result.efficiency, newIncome, !session.optimize);
-    renderResult(result, newIncome, saved);
+    const saved = state.completeCompanyBusiness(session.business.id, session.stageIndex, result.efficiency, newIncome, !session.optimize, session.cost);
+    if (saved.ok) renderResult(result, newIncome, saved.improved);
   }
 
   function renderResult(result, newIncome, saved) {

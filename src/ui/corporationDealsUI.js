@@ -26,7 +26,6 @@ export function bindCorporationDealsUI(state) {
   let noticeActive = false;
   const noticeQueue = [];
   let lastTick = performance.now();
-  let lastSave = 0;
   let lastSignature = '';
 
   const screen = () => document.querySelector('#corporation-screen');
@@ -223,7 +222,7 @@ export function bindCorporationDealsUI(state) {
       const result = state.acceptCorporationDeal(selectedOfferId, accept.dataset.dealAccept);
       if (!result.ok) {
         const error = screen()?.querySelector('[data-deal-error]');
-        if (error) error.textContent = result.error === 'money' ? 'Недостаточно средств' : result.error === 'expired' ? 'Предложение истекло' : result.error === 'effect-active' ? 'Такой эффект уже действует' : 'Условия сделки больше не выполнены';
+        if (error) error.textContent = result.error === 'storage' ? 'Не удалось сохранить прогресс. Проверьте хранилище браузера.' : result.error === 'money' ? 'Недостаточно средств' : result.error === 'expired' ? 'Предложение истекло' : result.error === 'effect-active' ? 'Такой эффект уже действует' : 'Условия сделки больше не выполнены';
       } else {
         if (result.completion) completionNotice(result.completion);
         selectedOfferId = null; selectedOfferSnapshot = null; renderDeals();
@@ -249,7 +248,6 @@ export function bindCorporationDealsUI(state) {
     handleEvents(events);
     updateDynamic();
     window.dispatchEvent(new CustomEvent('corporation-tick', { detail: { delta, events } }));
-    if (state.corporationDeals.activated && now - lastSave >= 1000) { lastSave = now; state.saveCorporationProgress(); }
   }, 250);
 
   window.addEventListener('stage-change', event => {

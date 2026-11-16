@@ -370,15 +370,16 @@ export function bindCompanyUI(state) {
     } else {
       setCompanyNavigation(false);
       if (state.stage === 'startup') refreshCompanyTransitionButton();
-      if (state.stage === 'freelancer' && state.companyOpened) state.resetCompanyProgress();
     }
   });
+
+  if (state.stage === 'company') { setCompanyNavigation(true); renderCompanyHud(); }
 
   setInterval(() => {
     if (state.stage !== 'company') return;
     const rate = state.companyNetIncomePerSecond;
     if (rate <= 0) return;
     passiveCarry += rate / 4;
-    if (passiveCarry >= 1) { const whole = Math.floor(passiveCarry); passiveCarry -= whole; state.addMoney(whole); }
+    if (passiveCarry >= 1) { const whole = Math.floor(passiveCarry); passiveCarry -= whole; state.accruePassiveIncome(whole); }
   }, 250);
 }

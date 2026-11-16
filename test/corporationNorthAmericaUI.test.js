@@ -283,6 +283,7 @@ test('Legacy introSeen save sees Help v2 once without changing its generated qua
   const state = quarterState(); const old = state.corporationSaveSnapshot();
   delete old.corporationNorthAmerica.introSeenVersion;
   old.corporationNorthAmerica.introSeen = true;
+  localStorage.removeItem('code-empire-save-v2');
   localStorage.setItem('code-empire-corporation-v1', JSON.stringify(old));
   const restored = new GameState(); const quarter = JSON.stringify(restored.corporationNorthAmerica.activeQuarter);
   const { host, click, panel } = controllerFixture(t, restored);

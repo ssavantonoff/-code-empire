@@ -112,10 +112,10 @@ test('Deal grace remaining time survives reload without offline progression', ()
   state.corporationDeals.nextOfferTimer = 500;
   state.startCorporationDealEligibilityGrace('codeCloud');
   state.tickCorporationDeals(27.5, () => 0);
-  state.saveCorporationProgress();
-  const raw = JSON.parse(localStorage.getItem(CORPORATION_SAVE_KEY));
+  state.saveProgress();
+  const raw = JSON.parse(localStorage.getItem('code-empire-save-v2'));
   raw.savedAt = Date.now() - 86_400_000;
-  localStorage.setItem(CORPORATION_SAVE_KEY, JSON.stringify(raw));
+  localStorage.setItem('code-empire-save-v2', JSON.stringify(raw));
 
   const restored = new GameState();
   assert.equal(restored.corporationDeals.eligibilityGrace.codeCloud, 17.5);
@@ -144,7 +144,7 @@ test('Assets represent the live Code Cloud product and SaaS without adding produ
   assert.equal(state.corporationAssetIncomePerSecond, 3_000);
   assert.equal(state.corporationIncomePerSecond, 21_000);
 
-  state.saveCorporationProgress();
+  state.saveProgress();
   const restored = new GameState();
   assert.equal(restored.corporationAssetRepresentations.filter(asset => asset.kind === 'product').length, 1);
   assert.equal(restored.corporationAssetRepresentations.filter(asset => asset.kind === 'saas').length, 1);

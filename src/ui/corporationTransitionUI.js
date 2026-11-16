@@ -79,8 +79,8 @@ export function bindCorporationTransitionUI(state) {
 
   function dismiss() {
     if (!overlay) return;
+    if (!state.corporationOnboardingShown && !state.markCorporationOnboardingShown()) return;
     clearTimeline();
-    if (!state.corporationOnboardingShown) state.markCorporationOnboardingShown();
     overlay.classList.add('dismissing');
     shell.classList.remove('corp-transition-company-fade');
     const closing = overlay;

@@ -4,6 +4,11 @@ const SPECIAL_UPGRADES = [
   { id:'company-capacity-reserve', icon:'🖥️', name:'Резерв мощностей', role:'operations', price:1_500_000, text:'Усиливает Мощности в Центре развития на 12%.' }
 ];
 
+export function companyBusinessScoringLevel(state, role) {
+  const upgrade = SPECIAL_UPGRADES.find(item => item.role === role);
+  return state.departments[role] + (upgrade && state.purchases.has(upgrade.id) ? 6 : 0);
+}
+
 export function bindCompanyV3(state) {
   const panel=document.querySelector('#panel'),title=document.querySelector('#panel-title'),content=document.querySelector('#panel-content');
   if(!panel||!title||!content)return;
@@ -36,20 +41,10 @@ export function bindCompanyV3(state) {
     refreshSpecialAvailability();
   }
 
-  function applySpecialScoringBoostForCurrentClick(){
-    const original={...state.departments};let changed=false;
-    SPECIAL_UPGRADES.forEach(upgrade=>{if(!state.purchases.has(upgrade.id))return;state.departments[upgrade.role]+=6;changed=true;});
-    if(!changed)return;
-    queueMicrotask(()=>{state.departments.engineering=original.engineering;state.departments.sales=original.sales;state.departments.operations=original.operations;});
-  }
-
   document.addEventListener('click',event=>{
     if(state.stage!=='company')return;
     const devAction=event.target?.dataset?.dev;
     if(eventWindowOpen()&&(devAction==='money'||devAction==='rep')){event.preventDefault();event.stopImmediatePropagation();if(devAction==='money')state.addMoney(100_000);else state.changeReputation(10);return;}
-    const taskAnswer=event.target.closest?.('[data-task-answer]');
-    if(taskAnswer&&panel.dataset.companyTaskActive==='true'&&taskAnswer.dataset.companyCounted!=='true'){taskAnswer.dataset.companyCounted='true';state.companyCompletedTasks+=1;state.emitChange();}
-    if(event.target.closest?.('#business-submit'))applySpecialScoringBoostForCurrentClick();
     const navButton=event.target.closest?.('.bottom-nav button');
     if(navButton?.dataset?.tab==='team'||event.target.closest?.('[data-department]'))setTimeout(injectSpecialUpgrades,0);
   },true);

@@ -180,13 +180,14 @@ export function bindCorporationUI(state){
 
   function startCampaign(plan){
     const strategy=EUROPE_CAMPAIGN_STRATEGIES[plan?.strategyId],objective=EUROPE_CAMPAIGN_OBJECTIVES[plan?.objectiveId];
-    if(!strategy||!objective||campaign||Number(state.corporationEuropeShare||0)>=60||!state.spendMoney(EUROPE_ENTRY_PRICE))return;
+    if(!strategy||!objective||campaign||Number(state.corporationEuropeShare||0)>=60||state.money<EUROPE_ENTRY_PRICE)return;
     const allocation={...plan.allocation};
     const forecast=getEuropeCampaignForecast({strategyId:plan.strategyId,objectiveId:plan.objectiveId,allocation,marketFactor:campaignFactor(),development:state.corporationEuropeDevelopment,veltrixRevealed:Number(state.corporationEuropeCampaignsWon||0)>0});
     const development=state.corporationEuropeDevelopment||{},promotionMultiplier=1+Number(development.promotion||0)*.06;
     const checkpoints=CHECKPOINT_WINDOWS.map(([from,to])=>Math.round(randomBetween(from,to)));
-    campaign={strategy:plan.strategyId,strategyConfig:strategy,objective:plan.objectiveId,objectiveConfig:objective,allocation,forecast,name:`${strategy.icon} ${strategy.name}`,base:forecast.potentialGain,income:forecast.incomeMultiplier,successChance:forecast.chance,promotionMultiplier,start:performance.now(),bonus:0,nextCheckpoint:0,activeEvent:null,log:[],checkpoints,usedEventIds:[]};
-    state.markCorporationMeaningfulAction?.();
+    const preparedCampaign={strategy:plan.strategyId,strategyConfig:strategy,objective:plan.objectiveId,objectiveConfig:objective,allocation,forecast,name:`${strategy.icon} ${strategy.name}`,base:forecast.potentialGain,income:forecast.incomeMultiplier,successChance:forecast.chance,promotionMultiplier,start:performance.now(),bonus:0,nextCheckpoint:0,activeEvent:null,log:[],checkpoints,usedEventIds:[]};
+    if(!state.commitAction(EUROPE_ENTRY_PRICE,()=>{state.activateCorporationDeals(Math.random,false);}))return;
+    campaign=preparedCampaign;
     setCampaignRegionLock();renderCampaign();timer=setInterval(tickCampaign,200);
   }
 
@@ -243,7 +244,7 @@ export function bindCorporationUI(state){
       const rawGain=Math.max(.5,Math.min(18,(activeCampaign.base+activeCampaign.bonus*activeCampaign.promotionMultiplier)*outcome.gainMultiplier));
       state.corporationEuropePendingCampaignOutcome=outcome.type;
       state.corporationEuropeShare=Math.min(60,Math.round((beforeShare+rawGain)*10)/10);
-      state.emitChange();
+      state.emitChange({deferSave:true});
     }
     const resultGain=Math.round((Number(state.corporationEuropeShare||0)-beforeShare)*10)/10;
     const resultLog=[...activeCampaign.log];
@@ -280,6 +281,6 @@ export function bindCorporationUI(state){
     setNavigation();renderWorld(null);updateHud();
   });
   state.addEventListener('change',updateHud);
-  setInterval(()=>{const now=performance.now(),dt=(now-lastPassive)/1000;lastPassive=now;if(state.stage!=='corporation')return;passiveCarry+=state.corporationIncomePerSecond*dt;const whole=Math.floor(passiveCarry);if(whole>0){passiveCarry-=whole;state.money+=whole;state.emitChange();}},250);
+  setInterval(()=>{const now=performance.now(),dt=(now-lastPassive)/1000;lastPassive=now;if(state.stage!=='corporation')return;passiveCarry+=state.corporationIncomePerSecond*dt;const whole=Math.floor(passiveCarry);if(whole>0){passiveCarry-=whole;state.accruePassiveIncome(whole);}},250);
   if(state.stage==='corporation'){setNavigation();enterCorporationView();renderWorld(null);updateHud();}
 }

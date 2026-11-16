@@ -63,16 +63,6 @@ export function bindClickProgression(state) {
     });
   }
 
-  function inheritCompanyClickPower() {
-    if (state.stage !== 'company') return;
-    if (state.purchases.has(UPGRADES.startup.id)) {
-      state.purchases.add('company-click-2');
-      state.purchases.add('company-click-3');
-    } else if (state.purchases.has(UPGRADES.studio.id)) {
-      state.purchases.add('company-click-2');
-    }
-  }
-
   document.addEventListener('click', event => {
     const nav = event.target?.closest?.('.bottom-nav button');
     if (nav?.dataset?.tab === 'growth' && (state.stage === 'studio' || state.stage === 'startup')) {
@@ -92,12 +82,8 @@ export function bindClickProgression(state) {
     }
   });
 
-  window.addEventListener('stage-change', event => {
+  window.addEventListener('stage-change', () => {
     extraCarry = 0;
     syncPower();
-    if (event.detail === 'company') inheritCompanyClickPower();
   });
-
-  syncPower();
-  if (state.stage === 'company') inheritCompanyClickPower();
 }

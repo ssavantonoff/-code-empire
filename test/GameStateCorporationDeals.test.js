@@ -280,13 +280,13 @@ test('Startup result survives reload, does not reroll and pays once', () => {
   const offer = addOffer(state, 'startup_investment');
   state.acceptCorporationDeal(offer.id, 'verified', fixed(.2));
   assert.equal(state.money, 7_500_000);
-  state.saveCorporationProgress();
+  state.saveProgress();
 
   const restored = new GameState();
   assert.equal(restored.corporationDeals.runningDeals[0].outcome, 'success');
   restored.tickCorporationDeals(60, fixed(.99));
   assert.equal(restored.money, 11_700_000);
-  restored.saveCorporationProgress();
+  restored.saveProgress();
 
   const secondReload = new GameState();
   secondReload.tickCorporationDeals(60, fixed(.99));
@@ -351,7 +351,7 @@ test('SaaS completion creates exactly one persistent Asset and permanent income 
   assert.equal(state.corporationDeals.acquisitionCooldown, ACQUISITION_COOLDOWN);
   state.tickCorporationDeals(1, fixed(0));
   assert.equal(state.corporationAssets.length, 1);
-  state.saveCorporationProgress();
+  state.saveProgress();
   const restored = new GameState();
   assert.equal(restored.corporationAssets.length, 1);
   assert.equal(restored.corporationAssetIncomePerSecond, 3_000);
@@ -371,7 +371,7 @@ test('Acquisition cooldown starts after Reject and Expire and does not tick offl
   addOffer(expired, 'saas_acquisition', { asset: SAAS_COMPANIES[2], lifetime: .1 });
   expired.tickCorporationDeals(1, fixed(0));
   assert.equal(expired.corporationDeals.acquisitionCooldown, ACQUISITION_COOLDOWN);
-  expired.saveCorporationProgress();
+  expired.saveProgress();
   const restored = new GameState();
   assert.equal(restored.corporationDeals.acquisitionCooldown, ACQUISITION_COOLDOWN);
 });
@@ -380,7 +380,7 @@ test('active temporary effects preserve remaining duration across reload', () =>
   const state = corporationState();
   state.corporationDeals.activated = true;
   state.corporationDeals.temporaryEffects = [effect(DEAL_EFFECT_TYPES.integration, 'codeCloud', .5, 0, 217.5)];
-  state.saveCorporationProgress();
+  state.saveProgress();
   const restored = new GameState();
   assert.equal(restored.corporationDeals.temporaryEffects[0].remainingDuration, 217.5);
 });
@@ -393,7 +393,7 @@ test('pending, running, scheduler and cooldown timers do not advance during relo
   state.corporationDeals.runningDeals[0].remainingExecution = 41.75;
   state.corporationDeals.nextOfferTimer = 62.5;
   state.corporationDeals.acquisitionCooldown = 333.5;
-  state.saveCorporationProgress();
+  state.saveProgress();
 
   const restored = new GameState();
   assert.equal(restored.corporationDeals.pendingOffers.find(item => item.id === pending.id).remainingLifetime, 83.25);
@@ -406,7 +406,7 @@ test('first-Deal onboarding flag persists and is not shown twice', () => {
   const state = corporationState();
   state.corporationDeals.activated = true;
   assert.equal(state.markCorporationDealsOnboardingShown(), true);
-  state.saveCorporationProgress();
+  state.saveProgress();
   const restored = new GameState();
   assert.equal(restored.corporationDeals.onboardingShown, true);
   assert.equal(restored.markCorporationDealsOnboardingShown(), false);

@@ -97,7 +97,7 @@ test('active project reload preserves progress without offline advancement', () 
   state.startCorporateProject('speed', fixed(0.5));
   state.corporateProject.readiness = 47.25;
   state.corporateProject.updatedAt = 1;
-  state.saveCorporationProgress();
+  state.saveProgress();
   const restored = new GameState();
   assert.equal(restored.stage, 'corporation');
   assert.equal(restored.corporateProject.readiness, 47.25);

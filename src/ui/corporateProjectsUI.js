@@ -67,7 +67,6 @@ export function bindCorporateProjectsUI(state) {
   let noticeTimer = null;
   let lastTick = performance.now();
   let lastRender = 0;
-  let lastSave = 0;
   let selectedStartStrategy = null;
 
   const project = () => state.corporateProject;
@@ -267,7 +266,6 @@ export function bindCorporateProjectsUI(state) {
     const nextNews = overlay.querySelector('.cp-news');
     if (nextEvents) nextEvents.scrollTop = eventsScroll;
     if (nextNews) nextNews.scrollTop = newsScroll;
-    state.saveCorporationProgress();
   }
 
   function updateActiveProjectView(current) {
@@ -361,7 +359,6 @@ export function bindCorporateProjectsUI(state) {
     selectedEmployee = null;
     overlay.classList.add('hidden');
     shell.classList.remove('cp-overlay-open');
-    state.saveCorporationProgress();
     renderHomeIntegration();
     renderMiniCard();
   }
@@ -512,7 +509,6 @@ export function bindCorporateProjectsUI(state) {
     if (state.stage !== 'corporation' || !current || current.status !== 'active') return;
     const events = state.tickCorporateProject(seconds);
     processTickEvents(events);
-    if (now - lastSave >= 1000) { lastSave = now; state.saveCorporationProgress(); state.emitChange(); }
     if (isOpen() && mode === 'project' && current.phaseState === 'active' && !current.majorEvent?.pending && !draggingEmployee && now - lastRender >= 1000) { lastRender = now; if (!updateActiveProjectView(current)) renderOverlay(); }
     else if (!isOpen()) { renderHomeIntegration(); renderMiniCard(); }
   }, 250);

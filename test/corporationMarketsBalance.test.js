@@ -66,13 +66,13 @@ test('save and repeated reload preserve Europe income without duplication', () =
   const state = corporationState(40, 6);
   state.corporationEuropeIncomePerSecond = getEuropeCampaignIncomePerSecond(6);
   state.corporationProducts = { codeCloud: { incomePerSecond: 24_000 } };
-  assert.equal(state.saveCorporationProgress(), true);
+  assert.equal(state.saveProgress(), true);
 
   const firstReload = new GameState();
   assert.equal(firstReload.corporationEuropeIncomePerSecond, 37_000);
   assert.equal(firstReload.corporationProductIncomePerSecond, 24_000);
   assert.equal(firstReload.corporationIncomePerSecond, 61_000);
-  assert.equal(firstReload.saveCorporationProgress(), true);
+  assert.equal(firstReload.saveProgress(), true);
 
   const secondReload = new GameState();
   assert.equal(secondReload.corporationEuropeIncomePerSecond, 37_000);
