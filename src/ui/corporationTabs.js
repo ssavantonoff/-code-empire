@@ -1,3 +1,4 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 import { northAmericaStatusLabel } from './northAmericaPresentation.js';
 const EUROPE_BRANCHES={
   product:{icon:'📦',name:'Товар',effect:'+8% к базовому результату кампании за уровень',prices:[2_000_000,5_000_000,9_000_000]},
@@ -55,8 +56,11 @@ export function bindCorporationTabs(state){
   function refreshDevelopmentAvailability(){
     document.querySelectorAll('#corporation-screen [data-market-eu-buy]').forEach(button=>{
       const id=button.dataset.marketEuBuy,level=Number(state.corporationEuropeDevelopment?.[id]||0),price=EUROPE_BRANCHES[id]?.prices[level];
-      button.disabled=Number(state.corporationEuropeShare||0)<=0||price==null||state.money<price;
-      if(price!=null){button.dataset.marketEuPrice=String(price);button.textContent=`${fmt(price)} ₽`;}
+      setActionAvailability(button,state.corporationEuropeShare<=0&&'Откроется после первой успешной кампании.',price==null?'Достигнут максимальный уровень.':cashReason(state,price));
+      if(price!=null){
+        const label=`${fmt(price)} ₽`;
+        if(button.textContent!==label)button.textContent=label;
+      }
     });
   }
 
@@ -77,7 +81,8 @@ export function bindCorporationTabs(state){
       else{if(description)description.textContent='Улучшения откроются после первой успешной кампании в Европе.';list?.insertAdjacentHTML('beforebegin','<div class="corp-market-dev-lock-note">🔒 Сначала закрепись на рынке и получи первую долю Европы.</div>');}
     }
     host.querySelector('[data-corp-market-back]')?.addEventListener('click',renderMarkets);
-    host.querySelectorAll('[data-market-eu-buy]').forEach(button=>button.addEventListener('click',()=>{
+    host.querySelectorAll('[data-market-eu-buy]').forEach(button=>button.addEventListener('click',event=>{
+      if(event.detail>1||!host.contains(button))return;
       const id=button.dataset.marketEuBuy,level=Number(state.corporationEuropeDevelopment?.[id]||0),price=EUROPE_BRANCHES[id]?.prices[level],scrollTop=host.querySelector('.corp-section')?.scrollTop||0;
       if(price!=null&&state.upgradeCorporationEurope(id,price)){
         renderMarket('europe');

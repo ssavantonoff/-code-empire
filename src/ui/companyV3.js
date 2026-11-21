@@ -1,3 +1,4 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 const SPECIAL_UPGRADES = [
   { id:'company-rnd-lab', icon:'🧪', name:'R&D лаборатория', role:'engineering', price:1_500_000, text:'Усиливает Продукт в Центре развития на 12%.' },
   { id:'company-promotion-department', icon:'📣', name:'Отдел продвижения', role:'sales', price:1_500_000, text:'Усиливает Рекламу в Центре развития на 12%.' },
@@ -25,7 +26,7 @@ export function bindCompanyV3(state) {
 
   function refreshSpecialAvailability(){
     const section=content.querySelector('#company-special-upgrades');if(!section)return;
-    section.querySelectorAll('[data-company-special-upgrade]').forEach(button=>{const upgrade=SPECIAL_UPGRADES.find(item=>item.id===button.dataset.companySpecialUpgrade);if(!upgrade)return;const bought=state.purchases.has(upgrade.id);button.disabled=bought||state.money<upgrade.price;button.textContent=bought?'✓':'Улучшить';const price=button.closest('.item-card')?.querySelector('[data-special-price]');if(price)price.textContent=bought?'Куплено':`${fmt(upgrade.price)} ₽`;});
+    section.querySelectorAll('[data-company-special-upgrade]').forEach(button=>{const upgrade=SPECIAL_UPGRADES.find(item=>item.id===button.dataset.companySpecialUpgrade);if(!upgrade)return;const bought=state.purchases.has(upgrade.id);setActionAvailability(button,bought?'Улучшение уже куплено.':cashReason(state,upgrade.price));const label=bought?'✓':'Улучшить';if(button.textContent!==label)button.textContent=label;const price=button.closest('.item-card')?.querySelector('[data-special-price]');const priceLabel=bought?'Куплено':`${fmt(upgrade.price)} ₽`;if(price&&price.textContent!==priceLabel)price.textContent=priceLabel;});
   }
 
   function injectSpecialUpgrades(){

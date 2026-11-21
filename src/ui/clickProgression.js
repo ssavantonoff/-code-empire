@@ -1,3 +1,5 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
+
 export function bindClickProgression(state) {
   const panel = document.querySelector('#panel');
   const panelContent = document.querySelector('#panel-content');
@@ -38,11 +40,14 @@ export function bindClickProgression(state) {
     return null;
   }
 
+  const panelTitle = () => document.querySelector('#panel-title')?.textContent;
+
   function renderUpgradeCard() {
     if (panel.classList.contains('hidden')) return;
     const upgrade = currentUpgrade();
     if (!upgrade) return;
 
+    if (panelTitle() !== 'Развитие' && panelTitle() !== 'Развитие стартапа') return;
     const list = panelContent.querySelector('.card-list');
     if (!list) return;
 
@@ -56,12 +61,21 @@ export function bindClickProgression(state) {
     list.prepend(wrapper);
 
     wrapper.querySelector('#buy-click-progression')?.addEventListener('click', () => {
-      if (state.buy(upgrade.id, upgrade.price, s => { s.clickPowerMs = Math.max(s.clickPowerMs || 300, upgrade.power); })) {
+      if (currentUpgrade() === upgrade && wrapper.isConnected && state.buy(upgrade.id, upgrade.price, s => { s.clickPowerMs = Math.max(s.clickPowerMs || 300, upgrade.power); })) {
         syncPower();
         renderUpgradeCard();
       }
     });
+    refreshAvailability();
   }
+
+  function refreshAvailability() {
+    const upgrade = currentUpgrade();
+    const button = panelContent.querySelector('#buy-click-progression');
+    if (upgrade && button) setActionAvailability(button, state.purchases.has(upgrade.id) ? 'Улучшение уже куплено.' : cashReason(state, upgrade.price));
+  }
+
+  state.addEventListener('change', refreshAvailability);
 
   document.addEventListener('click', event => {
     const nav = event.target?.closest?.('.bottom-nav button');

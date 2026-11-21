@@ -1,3 +1,4 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 const COMPANY_PRICE = 1_500_000;
 
 const DEPARTMENTS = [
@@ -32,7 +33,6 @@ export function bindCompanyUI(state) {
   const panelTitle = $('#panel-title');
   const panelContent = $('#panel-content');
   const income = $('#income');
-  const goalsShort = $('#goals-short');
   const projectCard = $('#project-card');
   const projectName = $('#project-name');
   const projectMeta = $('#project-meta');
@@ -42,6 +42,7 @@ export function bindCompanyUI(state) {
   const card = html => `<div class="item-card">${html}</div>`;
 
   let companyRunning = false;
+  let companyProjectSession = null;
   let clickBoost = 0;
   let taskTimeBoost = 0;
   let pendingTaskTimeBoost = 0;
@@ -79,23 +80,12 @@ export function bindCompanyUI(state) {
     });
   }
 
-  function companyGoals() {
-    return [
-      { ok: state.departments.engineering >= 3, text: `Разработка Lv.3 (${state.departments.engineering}/3)` },
-      { ok: state.departments.sales >= 3, text: `Продажи Lv.3 (${state.departments.sales}/3)` },
-      { ok: state.departments.operations >= 3, text: `Инфраструктура Lv.3 (${state.departments.operations}/3)` },
-      { ok: state.companyNetIncomePerSecond >= 8_000, text: `Чистая прибыль 8 000 ₽/сек (+${fmt(state.companyNetIncomePerSecond)})` }
-    ];
-  }
-
   const startupRequirementsReady = () => state.canOpenCompany;
 
   function renderCompanyHud() {
     if (state.stage !== 'company') return;
     income.classList.remove('hidden');
     income.textContent = `💵 +${fmt(state.companyNetIncomePerSecond)} ₽/сек`;
-    const goals = companyGoals();
-    goalsShort.textContent = `${goals.filter(goal => goal.ok).length}/${goals.length}`;
   }
 
   function injectCompanyTransition() {
@@ -111,6 +101,7 @@ export function bindCompanyUI(state) {
     wrapper.innerHTML = card(`<div class="item-main"><div class="item-icon">🏙️</div><div><strong>Открыть IT-компанию</strong><small>Новый офис, отделы и полноценная экономика бизнеса.</small></div></div><div class="item-actions"><b>${fmt(COMPANY_PRICE)} ₽</b><button id="open-company" ${(!ready || state.money < COMPANY_PRICE) ? 'disabled' : ''}>Открыть</button></div>`);
     panelContent.append(note, wrapper);
     $('#open-company').onclick = openCompany;
+    setActionAvailability($('#open-company'), !ready && 'Выполни условия перехода выше.', cashReason(state, COMPANY_PRICE));
   }
 
   function refreshCompanyTransitionButton() {
@@ -118,9 +109,10 @@ export function bindCompanyUI(state) {
     injectCompanyTransition();
     const ready = startupRequirementsReady();
     const button = $('#open-company');
-    if (button) button.disabled = !ready || state.money < COMPANY_PRICE;
+    if (button) setActionAvailability(button, !ready && 'Выполни условия перехода выше.', cashReason(state, COMPANY_PRICE));
     const note = $('#company-transition-note');
-    if (note) note.innerHTML = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v4 · 3 000 пользователей · 2 000 ₽/сек с продукта · серверы на 5 000 мест · репутация ${state.reputation}% / 70%.`;
+    const text = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v4 · 3 000 пользователей · 2 000 ₽/сек с продукта · серверы на 5 000 мест · репутация ${state.reputation}% / 70%.`;
+    if (note && note.textContent !== text) note.textContent = text;
   }
 
   function openCompany() {
@@ -144,29 +136,33 @@ export function bindCompanyUI(state) {
       const level = state.departments[department.role], maxed = level >= state.maxDepartmentLevel, price = departmentPrice(department);
       return card(`<div class="item-main"><div class="item-icon">${department.icon}</div><div><strong>${department.name} · Lv.${level}</strong><small>${department.text}</small></div></div><div class="item-actions"><b>${maxed ? 'MAX' : `${fmt(price)} ₽`}</b><button data-department="${department.role}" ${(maxed || state.money < price) ? 'disabled' : ''}>${maxed ? 'Готово' : 'Расширить'}</button></div>`);
     }).join('')}</div>`;
-    panelContent.querySelectorAll('[data-department]').forEach(button => button.onclick = () => {
+    panelContent.querySelectorAll('[data-department]').forEach(button => button.onclick = event => {
+      if (event.detail > 1 || !panelContent.contains(button)) return;
       const department = DEPARTMENTS.find(item => item.role === button.dataset.department);
       if (!department) return;
-      if (state.upgradeDepartment(department.role, departmentPrice(department))) renderDepartments();
+      state.upgradeDepartment(department.role, departmentPrice(department));
     });
+    refreshCompanyPurchaseAvailability();
   }
 
   function renderCompanyGrowth() {
     panelTitle.textContent = 'Финансы';
     const clickUpgrade = nextClickUpgrade();
     const clickCard = card(`<div class="item-main"><div class="item-icon">⚡</div><div><strong>Инструменты разработки · Lv.${clickLevel()}</strong><small>Сейчас один клик ускоряет контракт на ${clickPower() / 1000} сек.${clickUpgrade ? ` Следующий уровень: ${clickUpgrade.boost / 1000} сек.` : ' Максимальный уровень.'}</small></div></div><div class="item-actions"><b>${clickUpgrade ? `${fmt(clickUpgrade.price)} ₽` : 'MAX'}</b><button id="upgrade-company-click" ${(!clickUpgrade || state.money < clickUpgrade.price) ? 'disabled' : ''}>${clickUpgrade ? 'Улучшить' : 'Готово'}</button></div>`);
-    panelContent.innerHTML = `<div class="goal-hero"><span>📊</span><div><small>Экономика бизнеса</small><h3>Доходы, расходы и стратегические вложения</h3></div></div><div class="startup-stats"><span>📈 <b>+${fmt(state.companyGrossIncomePerSecond)}</b><small>валовый доход ₽/сек</small></span><span>📉 <b>−${fmt(state.companyExpensesPerSecond)}</b><small>расходы ₽/сек</small></span><span>💵 <b>+${fmt(state.companyNetIncomePerSecond)}</b><small>чистая прибыль ₽/сек</small></span></div><p class="panel-note">Стратегические вложения меняют экономику компании, а инструменты разработки усиливают ручное ускорение контрактов.</p><div class="card-list">${clickCard}${COMPANY_INVESTMENTS.map(item => {
+    panelContent.innerHTML = `<div class="goal-hero"><span>📊</span><div><small>Экономика бизнеса</small><h3>Доходы, расходы и стратегические вложения</h3></div></div><div class="startup-stats"><span>📈 <b data-company-gross>+${fmt(state.companyGrossIncomePerSecond)}</b><small>валовый доход ₽/сек</small></span><span>📉 <b data-company-expenses>−${fmt(state.companyExpensesPerSecond)}</b><small>расходы ₽/сек</small></span><span>💵 <b data-company-net>+${fmt(state.companyNetIncomePerSecond)}</b><small>чистая прибыль ₽/сек</small></span></div><p class="panel-note">Стратегические вложения меняют экономику компании, а инструменты разработки усиливают ручное ускорение контрактов.</p><div class="card-list">${clickCard}${COMPANY_INVESTMENTS.map(item => {
       const bought = state.purchases.has(item.id);
       return card(`<div class="item-main"><div class="item-icon">${item.icon}</div><div><strong>${item.name}</strong><small>${item.text}</small></div></div><div class="item-actions"><b>${bought ? 'Куплено' : `${fmt(item.price)} ₽`}</b><button data-company-investment="${item.id}" ${(bought || state.money < item.price) ? 'disabled' : ''}>${bought ? '✓' : 'Инвестировать'}</button></div>`);
     }).join('')}</div>`;
-    $('#upgrade-company-click')?.addEventListener('click', () => {
-      const upgrade = nextClickUpgrade();
-      if (upgrade && state.buy(upgrade.id, upgrade.price, () => {})) renderCompanyGrowth();
+    const clickButton = $('#upgrade-company-click');
+    clickButton?.addEventListener('click', event => {
+      if (event.detail > 1 || !panelContent.contains(clickButton)) return;
+      if (clickUpgrade && nextClickUpgrade()?.id === clickUpgrade.id && state.buy(clickUpgrade.id, clickUpgrade.price, () => {})) renderCompanyGrowth();
     });
     panelContent.querySelectorAll('[data-company-investment]').forEach(button => button.onclick = () => {
       const item = COMPANY_INVESTMENTS.find(entry => entry.id === button.dataset.companyInvestment);
       if (item && state.buy(item.id, item.price, () => {})) renderCompanyGrowth();
     });
+    refreshCompanyPurchaseAvailability();
   }
 
   const projectUnlocked = project => Object.entries(project.requirements || {}).every(([role, level]) => state.departments[role] >= level);
@@ -187,14 +183,9 @@ export function bindCompanyUI(state) {
     }).join('')}</div>`;
     panelContent.querySelectorAll('[data-company-project]').forEach(button => button.onclick = () => {
       const project = COMPANY_PROJECTS.find(item => item.id === button.dataset.companyProject);
-      if (project && projectUnlocked(project)) beginCompanyProject(project);
+      if (project && panelContent.contains(button) && projectUnlocked(project)) beginCompanyProject(project);
     });
-  }
-
-  function renderCompanyGoals() {
-    panelTitle.textContent = 'Цель главы';
-    const goals = companyGoals();
-    panelContent.innerHTML = `<div class="goal-hero"><span>🏙️</span><div><small>Глава 4</small><h3>Построить устойчивую IT-компанию</h3></div></div><div class="goal-list">${goals.map(goal => `<div class="goal ${goal.ok ? 'done' : ''}">${goal.ok ? '✅' : '⬜'} <span>${goal.text}</span></div>`).join('')}</div><p class="panel-note">Следующий этап пока не открыт: сначала проверяем, насколько хорошо работает управление компанией.</p>`;
+    refreshCompanyProjects();
   }
 
   function renderCompanyPanel(tab) {
@@ -204,7 +195,7 @@ export function bindCompanyUI(state) {
     if (tab === 'work') renderCompanyWork();
     else if (tab === 'growth') renderCompanyGrowth();
     else if (tab === 'team') renderDepartments();
-    else if (tab === 'goals') renderCompanyGoals();
+    else if (tab === 'goals') window.dispatchEvent(new CustomEvent('company-goals-open'));
   }
 
   function closeCompanyPanel() {
@@ -239,13 +230,19 @@ export function bindCompanyUI(state) {
     refreshActiveProjectMeta();
     projectProgress.style.width = '0%'; projectPercent.textContent = '0%';
     const duration = project.duration / state.speedMultiplier / state.companyContractSpeedMultiplier, startedAt = performance.now();
+    const session = {};
+    companyProjectSession = session;
     const frame = now => {
+      if (!companyRunning || companyProjectSession !== session) return;
       const value = Math.min(1, (now - startedAt + clickBoost + taskTimeBoost) / duration);
       projectProgress.style.width = `${value * 100}%`; projectPercent.textContent = `${Math.floor(value * 100)}%`;
       if (value < 1) return requestAnimationFrame(frame);
       const rewardMultiplier = currentTaskRewardMultiplier();
       const finalReward = Math.round(project.reward * state.rewardMultiplier * rewardMultiplier);
-      state.completeProject(project.reward, project.rep, rewardMultiplier);
+      if (!state.completeProject(project.reward, project.rep, rewardMultiplier)) {
+        setTimeout(() => frame(performance.now()), 500);
+        return;
+      }
       companyRunning = false;
       activeProject = null;
       taskTimeBoost = 0;
@@ -255,7 +252,10 @@ export function bindCompanyUI(state) {
       projectMeta.textContent = `+${fmt(finalReward)} ₽ · +${project.rep}% репутации`;
       window.dispatchEvent(new CustomEvent('project-complete'));
       renderCompanyHud();
-      setTimeout(() => projectCard.classList.add('hidden'), 1100);
+      setTimeout(() => {
+        if (companyProjectSession === session && projectName.textContent === `✅ ${project.name}`) projectCard.classList.add('hidden');
+      }, 1100);
+      if (!panel.classList.contains('hidden') && activeCompanyTab === 'work' && panelTitle.textContent === 'Контракты') renderCompanyWork();
     };
     requestAnimationFrame(frame);
     return true;
@@ -278,7 +278,6 @@ export function bindCompanyUI(state) {
     event.stopImmediatePropagation();
     if (action === 'money') state.addMoney(100_000);
     else state.changeReputation(10);
-    if (!panel.classList.contains('hidden') && activeCompanyTab !== 'office') renderCompanyPanel(activeCompanyTab);
   }, true);
 
   const goalsButton = $('#goals-button');
@@ -329,6 +328,11 @@ export function bindCompanyUI(state) {
   });
 
   window.addEventListener('stage-change', event => {
+    if (event.detail === 'freelancer') {
+      companyRunning = false;
+      companyProjectSession = null;
+      activeProject = null;
+    }
     if (event.detail !== 'company') return;
     setCompanyNavigation(true);
     closeCompanyPanel();
@@ -342,14 +346,23 @@ export function bindCompanyUI(state) {
     if (state.stage !== 'company' || panel.classList.contains('hidden')) return;
 
     if (activeCompanyTab === 'growth') {
+      const stats = {
+        '[data-company-gross]': `+${fmt(state.companyGrossIncomePerSecond)}`,
+        '[data-company-expenses]': `−${fmt(state.companyExpensesPerSecond)}`,
+        '[data-company-net]': `+${fmt(state.companyNetIncomePerSecond)}`,
+      };
+      for (const [selector, value] of Object.entries(stats)) {
+        const element = panelContent.querySelector(selector);
+        if (element && element.textContent !== value) element.textContent = value;
+      }
       const clickUpgrade = nextClickUpgrade();
       const clickButton = $('#upgrade-company-click');
-      if (clickButton) clickButton.disabled = !clickUpgrade || state.money < clickUpgrade.price;
+      if (clickButton) setActionAvailability(clickButton, clickUpgrade ? cashReason(state, clickUpgrade.price) : 'Достигнут максимальный уровень.');
 
       panelContent.querySelectorAll('[data-company-investment]').forEach(button => {
         const item = COMPANY_INVESTMENTS.find(entry => entry.id === button.dataset.companyInvestment);
         if (!item) return;
-        button.disabled = state.purchases.has(item.id) || state.money < item.price;
+        setActionAvailability(button, state.purchases.has(item.id) ? 'Улучшение уже куплено.' : cashReason(state, item.price));
       });
     }
 
@@ -358,15 +371,38 @@ export function bindCompanyUI(state) {
         const department = DEPARTMENTS.find(item => item.role === button.dataset.department);
         if (!department) return;
         const maxed = state.departments[department.role] >= state.maxDepartmentLevel;
-        button.disabled = maxed || state.money < departmentPrice(department);
+        const price = departmentPrice(department);
+        const label = maxed ? 'MAX' : `${fmt(price)} ₽`;
+        if (button.previousElementSibling.textContent !== label) button.previousElementSibling.textContent = label;
+        const name = button.closest('.item-card').querySelector('.item-main strong');
+        const title = `${department.name} · Lv.${state.departments[department.role]}`;
+        if (name.textContent !== title) name.textContent = title;
+        if (button.textContent !== (maxed ? 'Готово' : 'Расширить')) button.textContent = maxed ? 'Готово' : 'Расширить';
+        setActionAvailability(button, maxed ? 'Достигнут максимальный уровень.' : cashReason(state, price));
       });
     }
+  }
+
+  function refreshCompanyProjects() {
+    if (panel.classList.contains('hidden') || activeCompanyTab !== 'work') return;
+    panelContent.querySelectorAll('[data-company-project]').forEach(button => {
+      const project = COMPANY_PROJECTS.find(item => item.id === button.dataset.companyProject);
+      const reasons = projectRequirement(project);
+      const reward = `${fmt(Math.round(project.reward * state.rewardMultiplier * state.companyContractRewardMultiplier))} ₽`;
+      const info = `${Math.round(project.duration / 1000 / state.companyContractSpeedMultiplier)} сек · +${project.rep}% репутации`;
+      const details = button.closest('.item-card').querySelector('.item-main small');
+      if (details.textContent !== info) details.textContent = info;
+      if (button.previousElementSibling.textContent !== reward) button.previousElementSibling.textContent = reward;
+      if (button.textContent !== 'Взять') button.textContent = 'Взять';
+      setActionAvailability(button, reasons && `Требуется ${reasons}.`);
+    });
   }
 
   state.addEventListener('change', () => {
     if (state.stage === 'company') {
       renderCompanyHud();
       refreshCompanyPurchaseAvailability();
+      refreshCompanyProjects();
     } else {
       setCompanyNavigation(false);
       if (state.stage === 'startup') refreshCompanyTransitionButton();

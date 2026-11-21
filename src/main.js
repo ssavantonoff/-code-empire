@@ -14,7 +14,6 @@ import { bindCompanyTasks } from './ui/companyTasks.js';
 import { bindCompanyTaskProgress } from './ui/companyTaskProgress.js';
 import { bindCompanyBusinessCenter } from './ui/companyBusinessCenterV2.js';
 import { bindCompanyBusinessMilestone } from './ui/companyBusinessMilestone.js';
-import { bindCompanyBusinessAvailability } from './ui/companyBusinessAvailability.js';
 import { bindCorporationNavigationGuard } from './ui/corporationNavigationGuard.js';
 import { bindCorporationTabs } from './ui/corporationTabs.js';
 import { bindCorporationUI } from './ui/corporationUI.js';
@@ -44,7 +43,6 @@ async function boot() {
   bindCompanyTaskProgress(gameState);
   bindCompanyBusinessCenter(gameState);
   bindCompanyBusinessMilestone(gameState);
-  bindCompanyBusinessAvailability(gameState);
   bindCorporationNavigationGuard(gameState);
   bindCorporationTabs(gameState);
   bindCorporationEuropeMarket(gameState);

@@ -1,3 +1,4 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 const BRANCHES={
   product:{icon:'📦',name:'Товар',desc:'Улучшает предложение Code Empire на европейском рынке.',effect:'+8% к базовому результату кампании за уровень',prices:[2_000_000,5_000_000,9_000_000]},
   promotion:{icon:'📣',name:'Продвижение',desc:'Помогает быстрее привлекать покупателей и наращивать долю.',effect:'+6% к положительным решениям за уровень',prices:[1_800_000,4_500_000,8_000_000]},
@@ -52,12 +53,12 @@ export function bindCorporationEuropeDevelopment(state){
     const host=start.parentElement;if(!host)return;
     const unlocked=Number(state.corporationEuropeShare||0)>0,currentState=host.querySelector('.corp-eu-dev')?.dataset.corpEuDevState;
     if(!currentState||currentState!==(unlocked?'unlocked':'locked')){render();return;}
-    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];button.disabled=price==null||state.money<price;});
+    host.querySelectorAll('[data-corp-eu-buy]').forEach(button=>{const id=button.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];setActionAvailability(button,price==null?'Достигнут максимальный уровень.':cashReason(state,price));});
     if(state.corporationEuropeShare>0){const regionIncome=host.querySelectorAll('.corp-info-grid .corp-info')[2]?.querySelector('b');if(regionIncome)regionIncome.textContent=`+${fmt(state.corporationEuropeCurrentIncomePerSecond)} ₽/сек`;}
   }
 
   document.addEventListener('click',event=>{
-    const buy=event.target.closest?.('[data-corp-eu-buy]');if(!buy)return;
+    const buy=event.target.closest?.('[data-corp-eu-buy]');if(!buy||event.detail>1)return;
     event.preventDefault();event.stopPropagation();
     const id=buy.dataset.corpEuBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
     if(price!=null&&state.upgradeCorporationEurope(id,price))render();

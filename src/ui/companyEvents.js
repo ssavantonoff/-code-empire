@@ -1,3 +1,4 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 const COMPANY_EVENTS = [
   { id:'company-big-client',icon:'🏢',title:'Крупный корпоративный клиент',type:'positive',text:'Международная компания готова быстро заключить крупный контракт с вашей IT-компанией.',choices:[{label:'Заключить контракт',project:{id:'event-company-big-client',name:'🏢 Международный корпоративный контракт',duration:150000,reward:1800000,rep:4}},{label:'Отказаться',result:'Компания сохранила ресурсы для текущих задач.'}] },
   { id:'company-outage',icon:'🚨',title:'Сбой инфраструктуры',type:'negative',text:'Часть корпоративной инфраструктуры вышла из строя. Нужно решить, как реагировать.',choices:[{label:'Срочное восстановление · 350 000 ₽',cost:350000,result:'−350 000 ₽ · репутация без изменений'},{label:'Переждать сбой',delta:-700000,rep:-4,confirm:true,result:'−700 000 ₽ · −4% репутации'}] },
@@ -26,7 +27,7 @@ export function bindCompanyEvents(state){
 `;
   document.head.appendChild(style);
 
-  let timer=null,countdownTimer=null,current=null,deadline=0,deck=[],lastId=null,firstInStage=true,confirming=false;
+  let timer=null,countdownTimer=null,current=null,deadline=0,deck=[],lastId=null,firstInStage=true,confirmedChoice=null;
   const randomDelay=(min,max)=>Math.round(min+Math.random()*(max-min));
   const projectRunning=()=>projectCard&&!projectCard.classList.contains('hidden');
   const taskBeingSolved=()=>panel.dataset.companyTaskActive==='true';
@@ -43,12 +44,20 @@ export function bindCompanyEvents(state){
   function countdownMarkup(){return '<div class="company-event-countdown">Решение нужно принять за <b>15</b> сек<div class="company-event-countdown-track"><div class="company-event-countdown-bar"></div></div></div>'}
   function updateCountdown(){if(!current)return;const left=Math.max(0,deadline-performance.now()),seconds=Math.ceil(left/1000);content.querySelectorAll('.company-event-countdown').forEach(box=>{const num=box.querySelector('b'),bar=box.querySelector('.company-event-countdown-bar');if(num)num.textContent=String(seconds);if(bar)bar.style.transform=`scaleX(${left/EVENT_DURATION})`});if(left<=0)choose(Math.min(1,current.choices.length-1),true)}
   function startCountdown(){clearCountdown();countdownTimer=setInterval(updateCountdown,100);updateCountdown()}
-  function refreshChoiceAvailability(){if(!current||confirming)return;content.querySelectorAll('[data-event-choice]').forEach(button=>{const choice=current.choices[Number(button.dataset.eventChoice)];if(choice)button.disabled=Boolean(choice.cost&&state.money<choice.cost)})}
-  function finishEvent(){clearCountdown();confirming=false;current=null;closeWindow();schedule()}
-  function applyChoice(choice){if(!current||choice.cost&&state.money<choice.cost)return;if(choice.project){const project={...choice.project};clearCountdown();confirming=false;current=null;closeWindow();setTimeout(()=>window.dispatchEvent(new CustomEvent('company-event-project',{detail:project})),65);schedule();return}if(!state.commitAction(choice.cost||0,()=>{if(choice.delta)state.money=Math.max(0,state.money+choice.delta);if(choice.rep)state.changeReputation(choice.rep,false);}))return;finishEvent()}
-  function showConfirm(choice,decline=false){confirming=true;const loss=choice.delta<0?`Это решение приведёт к потере ${money(choice.delta)}.`:decline?'После подтверждения возможность будет упущена.':'Подтверди выбранное решение.';content.innerHTML=`<div class="confirm-card"><div class="confirm-icon">⚠️</div><h3>${decline?'Отказаться от возможности?':'Подтвердить решение?'}</h3><p>${choice.label}</p>${countdownMarkup()}<small>${loss}</small><div class="confirm-actions"><button id="event-confirm-back">Назад</button><button id="confirm-event-choice" class="danger-action">Подтвердить</button></div></div>`;content.querySelector('#event-confirm-back')?.addEventListener('click',()=>{confirming=false;renderCurrent()},{once:true});content.querySelector('#confirm-event-choice')?.addEventListener('click',()=>applyChoice(choice));updateCountdown()}
-  function choose(index,bypass=false){const choice=current?.choices[index];if(!choice||choice.cost&&state.money<choice.cost)return;const decline=!bypass&&index>0&&(current.type==='positive'||current.type==='warning');if(choice.confirm&&!bypass)showConfirm(choice,false);else if(decline)showConfirm(choice,true);else applyChoice(choice)}
-  function renderCurrent(){if(!current)return;confirming=false;title.textContent='Событие';content.innerHTML=`<div class="event-card"><div class="event-icon">${current.icon}</div><small>СЛУЧАЙНОЕ СОБЫТИЕ</small><h3>${current.title}</h3><p>${current.text}</p>${countdownMarkup()}<div class="event-actions">${current.choices.map((choice,index)=>`<button data-event-choice="${index}" ${(choice.cost&&state.money<choice.cost)?'disabled':''}>${choice.label}</button>`).join('')}</div></div>`;content.querySelectorAll('[data-event-choice]').forEach(button=>button.addEventListener('click',()=>choose(Number(button.dataset.eventChoice))));updateCountdown()}
+  function refreshChoiceAvailability(){
+    if(!current)return;
+    const confirm=content.querySelector('#confirm-event-choice');
+    if(confirmedChoice&&confirm) setActionAvailability(confirm,cashReason(state,confirmedChoice.cost));
+    content.querySelectorAll('[data-event-choice]').forEach(button=>{
+      const choice=current.choices[Number(button.dataset.eventChoice)];
+      if(choice) setActionAvailability(button,cashReason(state,choice.cost));
+    });
+  }
+  function finishEvent(){clearCountdown();confirmedChoice=null;current=null;closeWindow();schedule()}
+  function applyChoice(choice){if(!current?.choices.includes(choice)||cashReason(state,choice.cost))return;if(choice.project){const project={...choice.project};clearCountdown();confirmedChoice=null;current=null;closeWindow();setTimeout(()=>window.dispatchEvent(new CustomEvent('company-event-project',{detail:project})),65);schedule();return}if(!state.commitAction(choice.cost||0,()=>{if(choice.delta)state.money=Math.max(0,state.money+choice.delta);if(choice.rep)state.changeReputation(choice.rep,false);}))return;finishEvent()}
+  function showConfirm(choice,decline=false){confirmedChoice=choice;const loss=choice.delta<0?`Это решение приведёт к потере ${money(choice.delta)}.`:decline?'После подтверждения возможность будет упущена.':'Подтверди выбранное решение.';content.innerHTML=`<div class="confirm-card"><div class="confirm-icon">⚠️</div><h3>${decline?'Отказаться от возможности?':'Подтвердить решение?'}</h3><p>${choice.label}</p>${countdownMarkup()}<small>${loss}</small><div class="confirm-actions"><button id="event-confirm-back">Назад</button><button id="confirm-event-choice" class="danger-action">Подтвердить</button></div></div>`;content.querySelector('#event-confirm-back')?.addEventListener('click',()=>{confirmedChoice=null;renderCurrent()},{once:true});const button=content.querySelector('#confirm-event-choice');button.onclick=()=>{if(content.contains(button))applyChoice(choice);};refreshChoiceAvailability();updateCountdown()}
+  function choose(index,bypass=false){const choice=current?.choices[index];if(!choice||cashReason(state,choice.cost))return;const decline=!bypass&&index>0&&(current.type==='positive'||current.type==='warning');if(choice.confirm&&!bypass)showConfirm(choice,false);else if(decline)showConfirm(choice,true);else applyChoice(choice)}
+  function renderCurrent(){if(!current)return;confirmedChoice=null;title.textContent='Событие';content.innerHTML=`<div class="event-card"><div class="event-icon">${current.icon}</div><small>СЛУЧАЙНОЕ СОБЫТИЕ</small><h3>${current.title}</h3><p>${current.text}</p>${countdownMarkup()}<div class="event-actions">${current.choices.map((choice,index)=>`<button data-event-choice="${index}" ${(choice.cost&&state.money<choice.cost)?'disabled':''}>${choice.label}</button>`).join('')}</div></div>`;content.querySelectorAll('[data-event-choice]').forEach(button=>button.addEventListener('click',()=>{if(content.contains(button))choose(Number(button.dataset.eventChoice));}));refreshChoiceAvailability();updateCountdown()}
   function openEvent(event){if(state.stage!=='company'||!event||busy())return;current=event;deadline=performance.now()+EVENT_DURATION;clearEventClasses();panel.classList.add('company-event-window',`company-event-${event.type}`);panel.classList.remove('hidden');renderCurrent();startCountdown()}
 
   document.addEventListener('click',event=>{
@@ -61,6 +70,6 @@ export function bindCompanyEvents(state){
 
   document.addEventListener('click',event=>{if(state.stage!=='company'||event.target?.dataset?.dev!=='event')return;event.preventDefault();event.stopImmediatePropagation();if(!busy())openEvent(nextEvent())},true);
   state.addEventListener('change',refreshChoiceAvailability);
-  window.addEventListener('stage-change',event=>{clearTimeout(timer);clearCountdown();current=null;confirming=false;deck=[];lastId=null;firstInStage=true;panel.classList.add('hidden');clearEventClasses();if(event.detail==='company')schedule()});
+  window.addEventListener('stage-change',event=>{clearTimeout(timer);clearCountdown();current=null;confirmedChoice=null;deck=[];lastId=null;firstInStage=true;panel.classList.add('hidden');clearEventClasses();if(event.detail==='company')schedule()});
   if(state.stage==='company')schedule();
 }

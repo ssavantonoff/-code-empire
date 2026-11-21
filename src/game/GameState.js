@@ -1,3 +1,4 @@
+import { missingServerCapacity, staffOffer, startupOffer } from './earlyActions.js';
 import {
   CURRENT_NORTH_AMERICA_INTRO_VERSION, NORTH_AMERICA_STRATEGIES, canUnlockNorthAmerica, createNorthAmericaState,
   normalizeNorthAmericaState, northAmericaAssetSnapshot, northAmericaIncome,
@@ -227,10 +228,11 @@ export class GameState extends EventTarget {
     return value;
   }
   completeProject(reward, reputation, rewardMultiplier = 1) {
-    this.money += Math.round(reward * this.rewardMultiplier * rewardMultiplier);
-    this.changeReputation(reputation, false);
-    this.completedProjects += 1;
-    this.emitChange();
+    return this.commitAction(0, () => {
+      this.money += Math.round(reward * this.rewardMultiplier * rewardMultiplier);
+      this.changeReputation(reputation, false);
+      this.completedProjects += 1;
+    });
   }
   buy(id, price, effect) {
     if (this.purchases.has(id)) return false;
@@ -266,6 +268,22 @@ export class GameState extends EventTarget {
     });
   }
 
+  changeEarlyTeam(role, expectedCount, firing = false) {
+    const offer = staffOffer(this, role, firing);
+    if (!offer || offer.count !== expectedCount || offer.full || offer.requiredReputation || firing && !offer.count) return false;
+    return firing
+      ? this.fireEmployee({ ...offer.member, severance: offer.price })
+      : this.hireEmployee({ ...offer.member, price: offer.price });
+  }
+
+  buyStartupGrowth(kind, expectedLevel) {
+    const offer = startupOffer(this, kind);
+    if (!offer || offer.level !== expectedLevel) return false;
+    if (kind === 'product') return this.upgradeProduct(offer);
+    if (kind === 'servers') return this.upgradeServers(offer.price, offer.capacity);
+    return this.runMarketing(offer.price, offer.users, offer.income);
+  }
+
   hireJunior(price) { return this.hireEmployee({ role: 'junior', price, income: 100 }); }
 
   get canFundStartup() { return this.stage === 'studio' && this.juniors >= 3 && this.reputation >= 65 && this.money >= 500_000 && this.purchases.has('studio-sales'); }
@@ -279,7 +297,7 @@ export class GameState extends EventTarget {
   }
 
   upgradeProduct({ price, users, income }) {
-    if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel || this.productUsers + users > this.serverCapacity) return false;
+    if (this.stage !== 'startup' || this.productLevel >= this.maxProductLevel || missingServerCapacity(this, users) > 0) return false;
     return this.commitAction(price, () => {
       this.productLevel += 1; this.productUsers += users; this.productIncomePerSecond += income;
     });
@@ -291,7 +309,7 @@ export class GameState extends EventTarget {
     });
   }
   runMarketing(price, users, income) {
-    if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel || this.productUsers + users > this.serverCapacity) return false;
+    if (this.stage !== 'startup' || this.marketingLevel >= this.maxMarketingLevel || missingServerCapacity(this, users) > 0) return false;
     return this.commitAction(price, () => {
       this.marketingLevel += 1; this.productUsers += users; this.productIncomePerSecond += income;
     });

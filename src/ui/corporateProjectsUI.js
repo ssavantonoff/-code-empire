@@ -1,3 +1,4 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 import {
   CORPORATE_PROJECT_CONFIG,
   LAUNCH_RESULTS,
@@ -217,6 +218,11 @@ export function bindCorporateProjectsUI(state) {
     return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Code Cloud требует решения</div><h1>${event.title}</h1><p>${event.text}</p><div class="cp-strategies">${event.choices.map(choice => `<button class="cp-strategy" data-cp-major-choice="${choice.id}"><strong>${choice.label}</strong><small>${choice.hint}</small></button>`).join('')}</div><p>Внутренняя работа проекта ожидает решения. Рыночное время Nexora продолжает идти.</p></div></div>`;
   }
 
+  function refreshStartConfirm() {
+    const button = overlay.querySelector('[data-cp-start]');
+    if (button) setActionAvailability(button, !selectedStartStrategy && 'Выберите подход к разработке.', cashReason(state, CORPORATE_PROJECT_CONFIG.investment));
+  }
+
   function startConfirmScreen() {
     return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Новый продукт</div><h1>Создать Code Cloud?</h1><div class="cp-start-price"><span>Инвестиция при запуске</span><b>2 500 000 ₽</b></div><p>Сначала выберите подход. До нажатия кнопки запуска деньги не списываются, а проект не создаётся.</p><div class="cp-strategies">${Object.entries(PROJECT_STRATEGIES).map(([id, strategy]) => `<button class="cp-strategy ${selectedStartStrategy === id ? 'selected' : ''}" data-cp-start-strategy="${id}"><span>${strategy.icon}</span><strong>${strategy.name}</strong><small>${strategy.description}</small></button>`).join('')}</div><div class="cp-actions"><button data-cp-close>Отмена</button><button class="cp-primary" data-cp-start ${!selectedStartStrategy || state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Начать разработку — 2.5m</button></div></div></div>`;
   }
@@ -250,7 +256,10 @@ export function bindCorporateProjectsUI(state) {
     const eventsScroll = overlay.querySelector('.cp-events')?.scrollTop || 0;
     const newsScroll = overlay.querySelector('.cp-news')?.scrollTop || 0;
     const current = project();
-    if (mode === 'start-confirm') overlay.innerHTML = startConfirmScreen();
+    if (mode === 'start-confirm') {
+      overlay.innerHTML = startConfirmScreen();
+      refreshStartConfirm();
+    }
     else if (mode === 'product') overlay.innerHTML = productDetailsScreen(product());
     else if (!current) { overlay.classList.add('hidden'); shell.classList.remove('cp-overlay-open'); return; }
     else if (mode === 'cancel') overlay.innerHTML = cancelConfirmScreen(current);
@@ -388,7 +397,7 @@ export function bindCorporateProjectsUI(state) {
       if (modeKey === 'project' && details) details.textContent = current.status === 'strategy' ? 'Ожидает выбора стратегии' : `${PROJECT_PHASES[current.phase]?.name || 'Разработка'} · ${current.readiness.toFixed(1)}%`;
       if (modeKey === 'create') {
         const createButton = existing.querySelector('[data-cp-create]');
-        if (createButton) createButton.disabled = state.money < CORPORATE_PROJECT_CONFIG.investment;
+        if (createButton) setActionAvailability(createButton, cashReason(state, CORPORATE_PROJECT_CONFIG.investment));
       }
       return;
     }
@@ -402,6 +411,8 @@ export function bindCorporateProjectsUI(state) {
       content = `<h3>Новый продукт</h3><p>Создайте первый постоянный продукт Code Empire.</p><div class="corp-product-entry"><strong>☁️ Code Cloud</strong><small>Облачная платформа · инвестиция 2 500 000 ₽</small><button data-cp-create ${state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Создать продукт</button></div>`;
     }
     host.insertAdjacentHTML('beforeend', `<section class="corp-products-block" data-cp-mode="${modeKey}">${content}</section>`);
+    const createButton = host.querySelector('[data-cp-create]');
+    if (createButton) setActionAvailability(createButton, cashReason(state, CORPORATE_PROJECT_CONFIG.investment));
   }
 
   function moveEmployeeToTask(employeeId, encoded) {
@@ -514,6 +525,7 @@ export function bindCorporateProjectsUI(state) {
   }, 250);
 
   state.addEventListener('change', () => {
+    if (mode === 'start-confirm') refreshStartConfirm();
     renderHomeIntegration();
     renderMiniCard();
   });
