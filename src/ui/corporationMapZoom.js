@@ -1,5 +1,5 @@
 export function bindCorporationMapZoom(state){
-  const REGIONS=['home','europe','north-america','asia','south'];
+  const REGIONS=['north-america','europe','home','asia','south'];
   const REGION_LABELS={home:'Code Empire',europe:'Европа','north-america':'Северная Америка',asia:'Азия',south:'Новые рынки'};
   const REGION_VIEW={
     europe:{x:.475,y:.34,scale:2.15,screenY:.55},
@@ -12,7 +12,7 @@ export function bindCorporationMapZoom(state){
   const style=document.createElement('style');
   style.textContent=`
     .corp-map-stage{position:absolute;inset:0;transform-origin:0 0;transform:translate3d(0,0,0) scale(1);transition:transform 1.8s cubic-bezier(.52,0,.18,1);will-change:transform}
-    .corp-marker.europe{left:47.5%;top:34%}.corp-marker.home{left:73.5%;top:30%}
+    .corp-marker.north-america{left:19%;top:34%}.corp-marker.europe{left:47.5%;top:34%}.corp-marker.home{left:73.5%;top:30%}
     .corp-marker-card{transition:transform 1.25s cubic-bezier(.45,0,.2,1)!important;transform:scale(1);transform-origin:center}
     .corp-side{transition:opacity .35s ease,transform .35s ease}.corp-side.corp-region-exiting{opacity:0;transform:translateX(18px);pointer-events:none}
     .corp-world.region-zoomed .corp-world-top,.corp-world.region-zoomed .corp-map-label{opacity:0;transition:opacity .8s ease;pointer-events:none}
@@ -34,23 +34,31 @@ export function bindCorporationMapZoom(state){
   document.head.appendChild(style);
 
   const screen=()=>document.querySelector('#corporation-screen');
-  let currentWorld=null,currentRegion=null,resizeTimer=null,exitTimer=null;
+  let currentWorld=null,currentRegion=null,resizeTimer=null,exitTimer=null,lastNorthAmericaUnlocked=Boolean(state.corporationNorthAmericaUnlocked);
 
-  function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe';}
+  function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe'&&(region!=='north-america'||!state.corporationNorthAmericaUnlocked);}
   function regionIndex(region){const i=REGIONS.indexOf(region);return i>=0?i:0;}
   function campaignActive(){return Boolean(currentWorld?.querySelector('.corp-campaign-progress,.corp-abort-confirm'));}
 
   function makeSwitcher(world){
-    let switcher=world.querySelector(':scope > .corp-region-switcher');if(switcher)return switcher;
+    const host=screen()||world;let switcher=host.querySelector(':scope > .corp-region-switcher');if(switcher)return switcher;
     switcher=document.createElement('div');switcher.className='corp-region-switcher';
     switcher.innerHTML=`<button class="corp-region-arrow" data-region-step="-1">‹</button><div class="corp-region-dots">${REGIONS.map(region=>`<button class="corp-region-dot ${isLocked(region)?'locked':''}" data-region-switch="${region}" aria-label="${REGION_LABELS[region]}"></button>`).join('')}</div><button class="corp-region-arrow" data-region-step="1">›</button>`;
-    world.appendChild(switcher);
+    host.appendChild(switcher);
     switcher.querySelectorAll('[data-region-switch]').forEach(button=>button.addEventListener('click',()=>selectRegion(button.dataset.regionSwitch)));
     switcher.querySelectorAll('[data-region-step]').forEach(button=>button.addEventListener('click',()=>{const next=(regionIndex(currentRegion)+Number(button.dataset.regionStep)+REGIONS.length)%REGIONS.length;selectRegion(REGIONS[next]);}));
     return switcher;
   }
 
-  function makeLockedCard(world){let card=world.querySelector(':scope > .corp-locked-region-card');if(card)return card;card=document.createElement('div');card.className='corp-locked-region-card';world.appendChild(card);return card;}
+  function makeLockedCard(world){const host=screen()||world;let card=host.querySelector(':scope > .corp-locked-region-card');if(card)return card;card=document.createElement('div');card.className='corp-locked-region-card';host.appendChild(card);return card;}
+
+  function syncNorthAmericaMarker(){
+    if(!currentWorld||!state.corporationNorthAmericaUnlocked)return;
+    const lock=currentWorld.querySelector('.corp-lock.na');if(!lock)return;
+    const marker=document.createElement('button');marker.type='button';marker.className='corp-marker north-america';marker.dataset.corpRegion='north-america';marker.innerHTML='<span class="corp-marker-card"><span class="icon">🌎</span><span><b>Северная Америка</b><small>Доступна · следующий регион</small></span></span>';
+    marker.addEventListener('click',()=>selectRegion('north-america'));
+    lock.replaceWith(marker);
+  }
 
   function ensureStage(){
     if(state.stage!=='corporation')return false;
@@ -65,6 +73,7 @@ export function bindCorporationMapZoom(state){
       }
       makeSwitcher(world);makeLockedCard(world);
     }
+    syncNorthAmericaMarker();
     return true;
   }
 
@@ -72,16 +81,16 @@ export function bindCorporationMapZoom(state){
     if(!currentWorld)return;
     const switcher=makeSwitcher(currentWorld),locked=isLocked(currentRegion),activeCampaign=campaignActive();
     switcher.classList.toggle('visible',Boolean(currentRegion));
-    switcher.querySelectorAll('[data-region-switch]').forEach(button=>{button.classList.toggle('active',button.dataset.regionSwitch===currentRegion);button.disabled=activeCampaign;});
+    switcher.querySelectorAll('[data-region-switch]').forEach(button=>{button.classList.toggle('active',button.dataset.regionSwitch===currentRegion);button.classList.toggle('locked',isLocked(button.dataset.regionSwitch));button.disabled=activeCampaign;});
     switcher.querySelectorAll('[data-region-step]').forEach(button=>button.disabled=activeCampaign);
     currentWorld.querySelectorAll('.corp-marker').forEach(marker=>marker.classList.remove('is-selected-region'));
     currentWorld.querySelectorAll('.corp-lock').forEach(lock=>lock.classList.remove('is-selected-lock'));
-    if(currentRegion==='europe')currentWorld.querySelector('.corp-marker.europe')?.classList.add('is-selected-region');
-    if(currentRegion==='home')currentWorld.querySelector('.corp-marker.home')?.classList.add('is-selected-region');
+    currentWorld.querySelector(`.corp-marker[data-corp-region="${currentRegion}"]`)?.classList.add('is-selected-region');
     const lockClass=currentRegion==='north-america'?'na':currentRegion==='asia'?'asia':currentRegion==='south'?'south':null;
     if(lockClass)currentWorld.querySelector(`.corp-lock.${lockClass}`)?.classList.add('is-selected-lock');
     const card=makeLockedCard(currentWorld);card.classList.toggle('visible',locked);
-    card.innerHTML=locked?`<b>🔒</b><strong>${REGION_LABELS[currentRegion]}</strong><small>Регион пока закрыт.<br>Условия открытия добавим вместе с прогрессией.</small>`:'';
+    const northAmericaGoal=currentRegion==='north-america'?`<small>${state.corporationNorthAmericaReputationReady?'✅':'⬜'} Репутация Code Empire 40%<br>${state.corporationNorthAmericaEuropeReady?'✅':'⬜'} Две успешные кампании в Европе</small>`:'<small>Регион пока закрыт.<br>Сначала развивай доступные рынки.</small>';
+    card.innerHTML=locked?`<b>🔒</b><strong>${REGION_LABELS[currentRegion]}</strong>${northAmericaGoal}`:'';
   }
 
   function applyTransform(region){
@@ -120,10 +129,12 @@ export function bindCorporationMapZoom(state){
   }
 
   window.addEventListener('corporation-region-opened',event=>{if(state.stage==='corporation'&&REGIONS.includes(event.detail))setZoom(event.detail);});
+  window.addEventListener('corporation-campaign-state-changed',updateVisuals);
   window.addEventListener('corporation-world-rendered',()=>{if(state.stage==='corporation'){ensureStage();if(!currentRegion)setZoom(null);}});
   window.addEventListener('corporation-world-overview',()=>{if(state.stage==='corporation')smoothExit();});
   window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>applyTransform(currentRegion),120);});
   window.addEventListener('stage-change',event=>{if(event.detail!=='corporation'){currentWorld=null;currentRegion=null;}else setTimeout(ensureStage,0);});
+  state.addEventListener('change',()=>{const unlocked=Boolean(state.corporationNorthAmericaUnlocked);if(unlocked===lastNorthAmericaUnlocked)return;lastNorthAmericaUnlocked=unlocked;if(ensureStage()){syncNorthAmericaMarker();updateVisuals();}});
   setInterval(()=>{if(state.stage==='corporation'&&campaignActive())updateVisuals();},500);
   ensureStage();
 }

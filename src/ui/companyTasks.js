@@ -248,9 +248,7 @@ export function bindCompanyTasks(state) {
 
   function grantReward(task, correct) {
     const quality = correct ? 'full' : 'partial';
-    if (task.template.role === 'operations') {
-      state.activateCompanyTaskExpenseReduction(correct ? 0.08 : 0.03, 90_000);
-    } else {
+    if (task.template.role !== 'operations') {
       window.dispatchEvent(new CustomEvent('company-task-reward', { detail: { role: task.template.role, correct } }));
     }
     return rewardText(task.template.role, quality);
@@ -260,6 +258,7 @@ export function bindCompanyTasks(state) {
     const task = taskById(uid);
     if (!task) return;
     const correct = optionIndex === task.variant.correct;
+    if (!state.completeCompanyTask(task.template.role, correct)) return;
     const reward = grantReward(task, correct);
     const category = CATEGORY[task.template.role];
     tasks.splice(tasks.indexOf(task), 1);

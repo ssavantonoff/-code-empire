@@ -1,8 +1,14 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 const SPECIAL_UPGRADES = [
   { id:'company-rnd-lab', icon:'🧪', name:'R&D лаборатория', role:'engineering', price:1_500_000, text:'Усиливает Продукт в Центре развития на 12%.' },
   { id:'company-promotion-department', icon:'📣', name:'Отдел продвижения', role:'sales', price:1_500_000, text:'Усиливает Рекламу в Центре развития на 12%.' },
   { id:'company-capacity-reserve', icon:'🖥️', name:'Резерв мощностей', role:'operations', price:1_500_000, text:'Усиливает Мощности в Центре развития на 12%.' }
 ];
+
+export function companyBusinessScoringLevel(state, role) {
+  const upgrade = SPECIAL_UPGRADES.find(item => item.role === role);
+  return state.departments[role] + (upgrade && state.purchases.has(upgrade.id) ? 6 : 0);
+}
 
 export function bindCompanyV3(state) {
   const panel=document.querySelector('#panel'),title=document.querySelector('#panel-title'),content=document.querySelector('#panel-content');
@@ -20,7 +26,7 @@ export function bindCompanyV3(state) {
 
   function refreshSpecialAvailability(){
     const section=content.querySelector('#company-special-upgrades');if(!section)return;
-    section.querySelectorAll('[data-company-special-upgrade]').forEach(button=>{const upgrade=SPECIAL_UPGRADES.find(item=>item.id===button.dataset.companySpecialUpgrade);if(!upgrade)return;const bought=state.purchases.has(upgrade.id);button.disabled=bought||state.money<upgrade.price;button.textContent=bought?'✓':'Улучшить';const price=button.closest('.item-card')?.querySelector('[data-special-price]');if(price)price.textContent=bought?'Куплено':`${fmt(upgrade.price)} ₽`;});
+    section.querySelectorAll('[data-company-special-upgrade]').forEach(button=>{const upgrade=SPECIAL_UPGRADES.find(item=>item.id===button.dataset.companySpecialUpgrade);if(!upgrade)return;const bought=state.purchases.has(upgrade.id);setActionAvailability(button,bought?'Улучшение уже куплено.':cashReason(state,upgrade.price));const label=bought?'✓':'Улучшить';if(button.textContent!==label)button.textContent=label;const price=button.closest('.item-card')?.querySelector('[data-special-price]');const priceLabel=bought?'Куплено':`${fmt(upgrade.price)} ₽`;if(price&&price.textContent!==priceLabel)price.textContent=priceLabel;});
   }
 
   function injectSpecialUpgrades(){
@@ -36,20 +42,10 @@ export function bindCompanyV3(state) {
     refreshSpecialAvailability();
   }
 
-  function applySpecialScoringBoostForCurrentClick(){
-    const original={...state.departments};let changed=false;
-    SPECIAL_UPGRADES.forEach(upgrade=>{if(!state.purchases.has(upgrade.id))return;state.departments[upgrade.role]+=6;changed=true;});
-    if(!changed)return;
-    queueMicrotask(()=>{state.departments.engineering=original.engineering;state.departments.sales=original.sales;state.departments.operations=original.operations;});
-  }
-
   document.addEventListener('click',event=>{
     if(state.stage!=='company')return;
     const devAction=event.target?.dataset?.dev;
-    if(eventWindowOpen()&&(devAction==='money'||devAction==='rep')){event.preventDefault();event.stopImmediatePropagation();if(devAction==='money')state.addMoney(100_000);else{state.reputation+=100;state.emitChange();}return;}
-    const taskAnswer=event.target.closest?.('[data-task-answer]');
-    if(taskAnswer&&panel.dataset.companyTaskActive==='true'&&taskAnswer.dataset.companyCounted!=='true'){taskAnswer.dataset.companyCounted='true';state.companyCompletedTasks+=1;state.emitChange();}
-    if(event.target.closest?.('#business-submit'))applySpecialScoringBoostForCurrentClick();
+    if(eventWindowOpen()&&(devAction==='money'||devAction==='rep')){event.preventDefault();event.stopImmediatePropagation();if(devAction==='money')state.addMoney(100_000);else state.changeReputation(10);return;}
     const navButton=event.target.closest?.('.bottom-nav button');
     if(navButton?.dataset?.tab==='team'||event.target.closest?.('[data-department]'))setTimeout(injectSpecialUpgrades,0);
   },true);

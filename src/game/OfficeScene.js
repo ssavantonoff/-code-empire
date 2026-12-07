@@ -3,6 +3,8 @@ import * as Phaser from 'phaser';
 export class OfficeScene extends Phaser.Scene {
   constructor() { super('office'); this.stage = 'freelancer'; this.employeeCount = 0; this.lastUpgrade = null; }
   create() {
+    const state = this.registry.get('state');
+    if (state) { this.stage = state.stage; this.employeeCount = state.employeeCount; }
     this.drawRoom(); this.scale.on('resize', () => this.drawRoom());
     window.addEventListener('project-complete', () => this.completeFx());
     window.addEventListener('office-upgrade', e => { this.lastUpgrade = e.detail; this.drawRoom(); });

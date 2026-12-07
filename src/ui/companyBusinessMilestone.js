@@ -1,3 +1,5 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
+
 const PROFIT_TARGET = 6_000;
 const FINAL_PROFIT_TARGET = 20_000;
 const FINAL_TASK_TARGET = 30;
@@ -25,10 +27,11 @@ export function bindCompanyBusinessMilestone(state) {
     {ok:progress.stages>=12,text:`Центр развития 12/12 (${Math.min(progress.stages,12)}/12)`},
     {ok:state.companyNetIncomePerSecond>=FINAL_PROFIT_TARGET,text:`Чистая прибыль 20 000 ₽/сек (+${fmt(state.companyNetIncomePerSecond)})`},
     {ok:lv5===3&&special===3,text:`Компания полностью развита · отделы Lv.5 ${lv5}/3 · специализации ${special}/3`},
-    {ok:state.companyCompletedTasks>=FINAL_TASK_TARGET,text:`Выполнить 30 задач (${Math.min(state.companyCompletedTasks,FINAL_TASK_TARGET)}/${FINAL_TASK_TARGET})`}
+    {ok:state.companyCompletedTasks>=FINAL_TASK_TARGET,text:`Выполнить 30 задач (${Math.min(state.companyCompletedTasks,FINAL_TASK_TARGET)}/${FINAL_TASK_TARGET})`},
+    {ok:state.reputation>=75,text:`Репутация ${state.reputation}% / 75%`}
   ];};
   const activeGoals=()=>state.companyBusinessCenterUnlocked?afterUnlockGoals():beforeUnlockGoals();
-  const finalGoalsReady=()=>state.companyBusinessCenterUnlocked&&afterUnlockGoals().every(g=>g.ok);
+  const finalGoalsReady=()=>state.canCreateCorporation;
 
   function corporationMarkup(){
     if(!state.companyBusinessCenterUnlocked||!finalGoalsReady())return'';
@@ -36,21 +39,26 @@ export function bindCompanyBusinessMilestone(state) {
   }
   function bindCorporationButton(){content.querySelector('#create-corporation')?.addEventListener('click',()=>{
     if(!finalGoalsReady()||state.companyCorporationCreated||state.money<CORPORATION_PRICE)return;
-    const foundationIncome=state.companyNetIncomePerSecond;
-    if(!state.spendMoney(CORPORATION_PRICE))return;
-    state.companyCorporationCreated=true;
-    state.corporationBaseIncomePerSecond=foundationIncome;
-    state.money+=CORPORATION_STARTING_CAPITAL;
-    state.stage='corporation';
-    state.emitChange();
+    if(!state.createCorporation(CORPORATION_PRICE,CORPORATION_STARTING_CAPITAL))return;
     panel.classList.add('hidden');
-    window.dispatchEvent(new CustomEvent('stage-change',{detail:'corporation'}));
-  },{once:true});}
-  function renderGoalsPanel(){const goals=activeGoals(),second=state.companyBusinessCenterUnlocked;title.textContent='Цель главы';content.innerHTML=`<div class="goal-hero"><span>${second?'📡':'🏙️'}</span><div><small>Глава 4</small><h3>${second?'Подготовить IT-компанию к Corporation':'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((g,i)=>`<div class="goal ${g.ok?'done':''}" data-company-milestone-goal="${i}">${g.ok?'✅':'⬜'} <span>${g.text}</span></div>`).join('')}</div><p class="panel-note">${second?'15 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.':'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;bindCorporationButton();}
-  function refreshOpenGoalsPanel(goals){if(panel.classList.contains('hidden')||title.textContent!=='Цель главы'||panel.classList.contains('company-event-window'))return;goals.forEach((g,i)=>{const row=content.querySelector(`[data-company-milestone-goal="${i}"]`);if(row){row.classList.toggle('done',g.ok);row.innerHTML=`${g.ok?'✅':'⬜'} <span>${g.text}</span>`;}});const card=content.querySelector('#corporation-transition-card');if(Boolean(card)!==finalGoalsReady()){renderGoalsPanel();return;}const button=content.querySelector('#create-corporation');if(button)button.disabled=state.money<CORPORATION_PRICE||!finalGoalsReady();}
+    window.dispatchEvent(new CustomEvent('corporation-transition-start'));
+  });}
+  function renderGoalsPanel(){const goals=activeGoals(),second=state.companyBusinessCenterUnlocked;title.textContent='Цель главы';content.innerHTML=`<div class="goal-hero"><span>${second?'📡':'🏙️'}</span><div><small>Глава 4</small><h3>${second?'Подготовить IT-компанию к Corporation':'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((g,i)=>`<div class="goal ${g.ok?'done':''}" data-company-milestone-goal="${i}"><i>${g.ok?'✅':'⬜'}</i> <span>${g.text}</span></div>`).join('')}</div><p class="panel-note">${second?'15 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.':'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;bindCorporationButton();}
+  function refreshOpenGoalsPanel(goals){
+    if(panel.classList.contains('hidden')||title.textContent!=='Цель главы'||panel.classList.contains('company-event-window'))return;
+    const rows=content.querySelectorAll('[data-company-milestone-goal]');
+    if(rows.length!==goals.length||Boolean(content.querySelector('#corporation-transition-card'))!==finalGoalsReady())renderGoalsPanel();
+    content.querySelectorAll('[data-company-milestone-goal]').forEach((row,index)=>{
+      const goal=goals[index],icon=goal.ok?'✅':'⬜';
+      row.classList.toggle('done',goal.ok);
+      if(row.firstElementChild.textContent!==icon)row.firstElementChild.textContent=icon;
+      if(row.lastElementChild.textContent!==goal.text)row.lastElementChild.textContent=goal.text;
+    });
+    const button=content.querySelector('#create-corporation');
+    if(button)setActionAvailability(button,cashReason(state,CORPORATION_PRICE));
+  }
   function sync(){if(state.stage!=='company')return;const goals=activeGoals();goalsShort.textContent=`${goals.filter(g=>g.ok).length}/${goals.length}`;refreshOpenGoalsPanel(goals);}
   state.addEventListener('change',sync);
-  document.addEventListener('click',event=>{if(state.stage!=='company')return;if(event.target.closest?.('#goals-button'))setTimeout(()=>{if(!panel.classList.contains('company-event-window')){renderGoalsPanel();sync();}},0);},true);
-  window.addEventListener('company-business-center-unlocked',()=>setTimeout(()=>{if(!panel.classList.contains('company-event-window')&&title.textContent==='Цель главы')renderGoalsPanel();sync();},0));
+  window.addEventListener('company-goals-open',()=>{renderGoalsPanel();sync();});
   sync();
 }

@@ -1,3 +1,4 @@
+import { cashReason, setActionAvailability } from './actionAvailability.js';
 const BRANCHES={
   development:{icon:'🧪',name:'Разработка',desc:'Усиливает технологии и основу бизнеса.',effect:'+8% к доходу компании за уровень',prices:[2_000_000,5_000_000,10_000_000]},
   brand:{icon:'📣',name:'Бренд',desc:'Повышает узнаваемость Code Empire.',effect:'+6% к доходу компании за уровень',prices:[1_800_000,4_500_000,9_000_000]},
@@ -46,12 +47,15 @@ export function bindCorporationHomeDevelopment(state){
     const current=levels();
     host.innerHTML=`<div class="corp-side-head"><div><div class="corp-kicker">Основа корпорации</div><h2>🏢 Code Empire</h2><small>Главная компания</small></div><button class="corp-close">✕</button></div><div class="corp-home-summary"><strong>Развивай саму корпорацию</strong><p>Вложения здесь усиливают основной бизнес. Часть улучшений позже будет влиять и на борьбу за мировые рынки.</p></div><div class="corp-home-income"><div class="corp-home-stat"><small>Доход до развития</small><b>+${fmt(state.corporationBaseIncomePerSecond)} ₽/сек</b></div><div class="corp-home-stat"><small>Текущий доход компании</small><b class="good">+${fmt(state.corporationHomeIncomePerSecond)} ₽/сек</b></div></div><div class="corp-home-title"><b>Развитие компании</b><small>Три направления · по 3 уровня</small></div><div class="corp-home-branches">${Object.entries(BRANCHES).map(([id,branch])=>{const level=current[id]||0,price=branch.prices[level];return `<div class="corp-home-branch"><div class="corp-home-branch-head"><div class="corp-home-branch-name"><span class="icon">${branch.icon}</span><span><b>${branch.name}</b></span></div><span class="corp-home-level">УРОВЕНЬ ${level}/3</span></div><p>${branch.desc}</p><div class="corp-home-effect">${branch.effect}</div><div class="corp-home-levels">${[1,2,3].map(n=>`<i class="${n<=level?'on':''}"></i>`).join('')}</div>${level<3?`<button class="corp-home-buy" data-corp-home-buy="${id}" ${state.money<price?'disabled':''}>Улучшить · ${fmt(price)} ₽</button>`:'<div class="corp-home-max">✓ Максимальный уровень</div>'}</div>`;}).join('')}</div>`;
     host.querySelector('.corp-close')?.addEventListener('click',()=>host.classList.add('hidden'));
-    host.querySelectorAll('[data-corp-home-buy]').forEach(button=>button.addEventListener('click',()=>{
+    host.querySelectorAll('[data-corp-home-buy]').forEach(button=>button.addEventListener('click',event=>{
+      if(event.detail>1||!host.contains(button))return;
       const id=button.dataset.corpHomeBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
       if(price==null||!state.upgradeCorporationHome(id,price))return;
       renderHome();
       updateMarker();
     }));
+    refreshHomeAvailability();
+    window.dispatchEvent(new CustomEvent('corporation-home-rendered'));
   }
 
   function refreshHomeAvailability(){
@@ -59,7 +63,7 @@ export function bindCorporationHomeDevelopment(state){
     if(!isHomePanel(host))return;
     host.querySelectorAll('[data-corp-home-buy]').forEach(button=>{
       const id=button.dataset.corpHomeBuy,level=levels()[id]||0,price=BRANCHES[id]?.prices[level];
-      button.disabled=price==null||state.money<price;
+      setActionAvailability(button,price==null?'Достигнут максимальный уровень.':cashReason(state,price));
     });
     const currentIncome=host.querySelector('.corp-home-stat .good');
     if(currentIncome){
@@ -74,6 +78,14 @@ export function bindCorporationHomeDevelopment(state){
       updateMarker();
       renderHome();
     },0);
+  });
+
+  window.addEventListener('corporation-region-opened',event=>{
+    if(event.detail!=='home')return;
+    requestAnimationFrame(()=>{
+      updateMarker();
+      renderHome();
+    });
   });
 
   const screen=document.querySelector('#corporation-screen');
