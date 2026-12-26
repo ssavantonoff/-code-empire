@@ -1,3 +1,5 @@
+import { freelancerPose, smooth, lerp, coffeeCupPosition, mobileRoomLayout } from './freelancerAnimation.js';
+
 // A presentation-only isometric room. Nothing here changes the economy or save format.
 // Every purchased prop and working state is derived from the existing GameState.
 const project = (x, y, z = 0) => [500 + .87 * (x - y), 238 + .44 * (x + y) - z];
@@ -30,21 +32,44 @@ function oval(g,x,y,w,h,color,alpha=1) {g.fillStyle(color,alpha).fillEllipse(x,y
 function disk(g,x,y,r,color,alpha=1) {g.fillStyle(color,alpha).fillCircle(x,y,r);}
 function shadow(g,x,y,w,d) {const [px,py]=P(x+w/2,y+d/2,0);oval(g,px,py+5,(w+d)*.9,(w+d)*.28,0x151720,.24);oval(g,px,py+2,(w+d)*.72,(w+d)*.17,0x151720,.23);}
 function glow(g,x,y,r,color,strength=.16){for(let i=40;i>=1;i--)disk(g,x,y,r*i/40,color,strength/40);}
+function limb(g,a,b,width,color) {
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length;
+  disk(g,a[0],a[1],width*.49,mix(color,-18));
+  polygon(g,[[a[0]+nx*width*.5,a[1]+ny*width*.5],[b[0]+nx*width*.39,b[1]+ny*width*.39],[b[0]-nx*width*.39,b[1]-ny*width*.39],[a[0]-nx*width*.5,a[1]-ny*width*.5]],color);
+  disk(g,b[0],b[1],width*.39,color);
+  line(g,[[a[0]-nx*width*.27,a[1]-ny*width*.27],[b[0]-nx*width*.22,b[1]-ny*width*.22]],mix(color,25),1.2,.65);
+}
+function cup(g,x,y,lift) {
+  if(lift<.05)oval(g,x,y,15,6,0x372b25,.32);
+  polygon(g,[[x-7,y-13],[x+7,y-13],[x+6,y],[x-6,y]],0xb5b7a3);
+  oval(g,x,y-13,14,6,0xe4ded0);oval(g,x,y-13,10,3.5,0x72503b);
+  line(g,[[x-7,y-10],[x-11,y-9],[x-11,y-4],[x-6,y-3]],0xd7d3c4,2);
+}
+const blendPoint=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
+function softGlow(g,x,y,r,color,strength){for(let i=8;i>0;i--)disk(g,x,y,r*i/8,color,strength/8);}
 function makeLayer(scene, parent) {const g=scene.add.graphics();parent.add(g);return g;}
 
 export class FreelancerRoom {
   constructor(scene, state) {
     this.scene=scene;this.state=state;this.container=scene.add.container(0,0);
     this.motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
-    this.lastFrame=-1;this.clickUntil=0;this.completedUntil=0;
+    this.lastFrame=-1;this.clickUntil=0;this.completedUntil=0;this.idleSince=scene.time.now;this.wasActive=false;this.pose=null;this.lastPoseAt=scene.time.now;
     this.texturePrefix=`freelancer-room-${++roomSequence}`;this.cachedLayers=new Map();
     this.panel=document.querySelector('#panel');this.panelObserver=new MutationObserver(()=>this.setLayout());this.panelObserver.observe(this.panel,{attributes:true,attributeFilter:['class']});
+    this.panelResize=new ResizeObserver(()=>this.setLayout());this.panelResize.observe(this.panel);
     this.floor=makeLayer(scene,this.container);this.drawArchitecture();
     this.wallObjects=makeLayer(scene,this.container);this.drawWalls();
     this.ambient=makeLayer(scene,this.container);this.drawAmbient();
     this.furniture=makeLayer(scene,this.container);this.drawFurniture();
+    this.weather=makeLayer(scene,this.container);
+    this.seatedBase=makeLayer(scene,this.container);
     this.desk=makeLayer(scene,this.container);this.drawDesk();
+    this.screen=makeLayer(scene,this.container);
     this.character=makeLayer(scene,this.container);
+    // Independent approved character sprite, following the existing head pose.
+    // The global preloaded texture outlives the room, not its display object.
+    this.head=scene.add.image(0,0,'freelancer-head').setOrigin(.64,.5);
+    this.head.setScale(38/this.head.height);this.container.add(this.head);
     this.front=makeLayer(scene,this.container);this.drawForeground();
     // Cache separate static vector layers to individual textures. Dynamic character,
     // rain, steam, screen graphics and input remain live Phaser objects.
@@ -53,10 +78,11 @@ export class FreelancerRoom {
     this.effects=makeLayer(scene,this.container);
     this.reward=scene.add.text(0,0,'',{fontFamily:'system-ui',fontSize:'22px',fontStyle:'700',color:'#b8e3b1',backgroundColor:'#1f3a35',padding:{x:10,y:6}}).setOrigin(.5).setVisible(false);this.container.add(this.reward);
     this.caption=scene.add.text(500,676,'',{fontFamily:'system-ui',fontSize:'14px',color:'#9cb0c4',fontStyle:'500'}).setOrigin(.5);this.container.add(this.caption);
-    this.setLayout();
+    this.clickLabel=scene.add.text(0,0,'Ускорение +0,3 с',{fontFamily:'system-ui',fontSize:'19px',fontStyle:'700',color:'#b8e4ed',backgroundColor:'#1f3540',padding:{x:8,y:4}}).setOrigin(.5).setVisible(false);this.container.add(this.clickLabel);
+    this.setLayout(true);
     this.hit=scene.add.zone(0,0,1,1).setInteractive({useHandCursor:true});
     this.hit.on('pointerdown',()=>this.click());this.hit.on('pointerover',()=>{this.hover=true;}); this.hit.on('pointerout',()=>{this.hover=false;});
-    this.layoutHit();this.update(0,true);
+    this.layoutHit();this.update(scene.time.now,true);
   }
   cacheLayer(name,layers){
     const key=`${this.texturePrefix}-${name}`; const cached=this.cachedLayers.get(name);
@@ -72,24 +98,36 @@ export class FreelancerRoom {
     if(cached){cached.bitmap.setTexture(key).setPosition(x0,y0);}
     else{const bitmap=this.scene.add.image(x0,y0,key).setOrigin(0);this.container.addAt(bitmap,this.container.getIndex(layers.at(-1))+1);this.cachedLayers.set(name,{key,bitmap});}
   }
-  setLayout(){
+  setLayout(immediate=false){
     const width=this.scene.scale.width,height=this.scene.scale.height;
-    // Leave room for top HUD and the contract card below; on phones, use full width.
-    const open=!this.panel.classList.contains('hidden'), desktop=width>640;
+    const open=!this.panel.classList.contains('hidden'), desktop=width>820;
     const eventOnLeft=open&&desktop&&this.panel.classList.contains('event-window');
-    const areaW=open&&desktop?Math.max(320,width-455):width;
-    const areaH=open&&!desktop?Math.max(160,height-this.panel.getBoundingClientRect().height):height;
+    const areaW=open&&desktop?Math.max(260,width-this.panel.offsetWidth-26):width;
+    const areaH=open&&!desktop?Math.max(0,this.panel.offsetTop):height;
     const reserve=desktop?116:122;
-    const scale=Math.min((areaW-18)/840,Math.max(120,areaH-reserve)/700,1.30);
-    const safe=Math.max(.12,open&&!desktop?Math.min(scale,.145):scale);
-    const left=open&&!desktop?areaW*.78-500*safe:(areaW-1000*safe)/2+(eventOnLeft?width-areaW:0);
-    const top=open&&!desktop?57:Math.max(32,(areaH-700*safe-35)/2);
-    this.container.setScale(safe).setPosition(left,top);
+    const scale=Math.min((areaW-18)/840,Math.max(86,areaH-(open&&!desktop?52:reserve))/700,1.30);
+    const target=desktop?{x:(areaW-1000*Math.max(.12,scale))/2+(eventOnLeft?width-areaW:0),y:Math.max(32,(height-700*Math.max(.12,scale)-35)/2),scale:Math.max(.12,scale)}:mobileRoomLayout({width,height,sheetTop:open?areaH:null});
+    const {x:left,y:top,scale:safe}=target;
+    document.documentElement.classList.toggle('freelancer-compact-sheet',open&&!desktop&&areaH<200);
+    const old=this.layoutTarget;
+    if(!old||immediate||this.motion?.matches){
+      this.layoutTarget=target;this.layoutStart=null;this.container.setScale(safe).setPosition(left,top);this.layoutHit();
+    }else if(Math.abs(old.x-left)+Math.abs(old.y-top)+Math.abs(old.scale-safe)*100>.8){
+      this.layoutStart={x:this.container.x,y:this.container.y,scale:this.container.scaleX,time:this.scene.time.now};this.layoutTarget=target;
+    }
+    this.panel.inert=!open;
     this.reward.setFontSize(Math.max(22,16/safe));
     this.caption.setFontSize(Math.max(14,13/safe)).setWordWrapWidth((areaW-28)/safe,true).setAlign('center');
-    this.caption.setVisible(!(open&&!desktop));this.layoutHit();if(this.hit)this.hit.input.enabled=!(open&&!desktop);
+    this.captionAllowed=!(open&&!desktop);this.caption.setVisible(this.captionAllowed&&!this.state.activeContract);
+    if(this.hit)this.hit.input.enabled=!(open&&!desktop);
   }
-  layoutHit(){if(!this.hit)return;const [x,y]=P(329,96,98),s=this.container.scaleX;this.hit.setPosition(this.container.x+x*s,this.container.y+y*s).setSize(140*s,112*s);this.hit.input.hitArea.setTo(0,0,140*s,112*s);}
+  animateLayout(time){
+    if(!this.layoutStart)return;
+    const a=this.layoutStart,b=this.layoutTarget,p=this.motion?.matches?1:smooth((time-a.time)/260);
+    this.container.setPosition(lerp(a.x,b.x,p),lerp(a.y,b.y,p)).setScale(lerp(a.scale,b.scale,p));this.layoutHit();
+    if(p===1)this.layoutStart=null;
+  }
+  layoutHit(){if(!this.hit)return;const [x,y]=P(329,76,100),s=this.container.scaleX;this.hit.setPosition(this.container.x+x*s,this.container.y+y*s).setSize(105*s,104*s);this.hit.input.hitArea.setTo(0,0,105*s,104*s);}
   drawArchitecture(){
     const g=this.floor;
     // A very soft ambient halo behind the cutaway keeps the art separated from the HUD.
@@ -164,85 +202,192 @@ export class FreelancerRoom {
     line(g,[P(lx,ly,81),P(lx,ly,121+(laptop?7:0)),P(lx+lw,ly,121+(laptop?7:0))],laptop?0xa9b8c2:0x546574,2);
     for(let row=0;row<4;row++)for(let col=0;col<10;col++)plane(g,lx+4+col*(lw-8)/10,ly+5+row*4.5,(lw-8)/10-1,3.3,82,0x273440);
     plane(g,lx+lw*.35,ly+25,lw*.3,9,82,0x7c8990,.9);
+    if(laptop){line(g,[P(lx+3,ly+38,82),P(lx+lw-3,ly+38,82)],0xd3dadb,1.3);disk(g,...P(lx+lw-5,ly+34,82),1.6,0x9ce3b9);}
     if(monitor){box(g,366,49,33,23,77,3,0x535d62);box(g,379,53,6,6,80,17,0x3e4c54);wallX(g,350,48,68,97,46,0x152633);wallX(g,354,49,60,101,38,0x25445a);}
     // Desk lamp: a copper articulated arm, cone shade, warm luminous edge.
     const [a,b]=P(250,53,78),[c,d]=P(246,46,132),[e,f]=P(269,56,145);oval(g,a,b,24,10,0x514a44);line(g,[[a,b-2],[c,d],[e,f]],0x574839,5);line(g,[[a,b-4],[c,d-2],[e,f-2]],0xc8a36e,2);polygon(g,[[e-6,f-5],[e+9,f-1],[e+13,f+18],[e-13,f+12]],0xb18a57);oval(g,e,f+14,27,9,0xffdb94,.95);glow(g,e,f+20,72,0xffba70,.30);polygon(g,[[e-12,f+16],[e+12,f+20],P(301,108,77),P(235,100,77)],0xffc777,.08);for(let j=7;j>=1;j--){const [tx,ty]=P(268,72,77);oval(g,tx,ty,13*j,6*j,0xffc77d,.028);}
     // Mug, notebook, closed reference book and pencil.
-    const [mx,my]=P(275,106,77);oval(g,mx,my,15,6,0x372b25,.6);polygon(g,[[mx-7,my-13],[mx+7,my-13],[mx+6,my],[mx-6,my]],0xb5b7a3);oval(g,mx,my-13,14,6,0xe4ded0);oval(g,mx,my-13,10,3.5,0x72503b);line(g,[[mx+7,my-10],[mx+11,my-9],[mx+11,my-4],[mx+6,my-3]],0xd7d3c4,2);
+
     box(g,367,89,29,21,77,3,u.has('experience1')?0x769888:0x536f80);plane(g,369,91,25,17,81,0xd4c9a9);line(g,[P(371,95,82),P(392,95,82)],0x869395,1);line(g,[P(380,91,83),P(388,105,83)],0xd0a367,2);
-    if(u.has('dev1')){box(g,366,77,26,10,77,3,0x8c785f);plane(g,368,78,22,8,81,0x9fb7aa);}
+    if(u.has('dev1')){
+      // A reference book and notes visibly mark the programming skill upgrade.
+      box(g,353,98,27,17,77,5,0x50736e,true);plane(g,355,100,23,13,83,0x89b0a3);
+      line(g,[P(358,103,84),P(373,103,84)],0x355b61,1.2);
+    }
+    if(u.has('experience1')){
+      box(g,390,77,19,13,77,4,0x9c805e);plane(g,392,79,15,9,82,0xd0c49f);
+      line(g,[P(394,82,83),P(404,82,83)],0x84775f,1);
+      wallX(g,376,6,37,120,21,0xd8c39d);wallX(g,379,7,30,123,15,0x8f9c86);
+      line(g,[P(386,8,130),P(402,8,130)],0xe5d6a5,1.6);
+    }
     if(this.state.automation){box(g,423,71,29,32,0,48,0x314959,true);box(g,426,74,23,26,48,2,0x557183);for(let z=8;z<=40;z+=9){wallX(g,425,103,25,z,5,0x172b3b);wallX(g,430,104,4,z+1,2,0x78bda5);}}
     if(this.cachedLayers.has('desk'))this.cacheLayer('desk',[g]);
   }
   drawForeground(){const g=this.front;this.plant(g,385,365,23,67);}
-  click(){window.dispatchEvent(new CustomEvent('laptop-click'));this.clickUntil=this.scene.time.now+500;this.update(this.scene.time.now,true);}
-  completed(earned){this.completedUntil=this.scene.time.now+1800;this.reward.setText(Number.isFinite(earned)?`+${Number(earned).toLocaleString('ru-RU')} ₽`:'Заказ выполнен');}
+  click(){window.dispatchEvent(new CustomEvent('laptop-click'));}
+  feedback(){this.clickUntil=this.scene.time.now+500;this.clickLabel.setText('−0,3 с до завершения');this.update(this.scene.time.now,true);}
+  completed(earned){this.completedUntil=this.scene.time.now+2100;this.reward.setText(Number.isFinite(earned)?`+${Number(earned).toLocaleString('ru-RU')} ₽`:'Заказ выполнен');this.update(this.scene.time.now,true);}
   update(time,force=false){
-    const reduced=this.motion?.matches;const frame=Math.floor(time/(reduced?500:100));if(!force&&frame===this.lastFrame)return;this.lastFrame=frame;
-    const state=this.state, active=Boolean(state.activeContract), intensive=active&&time<this.clickUntil;
-    const g=this.character;g.clear();
-    const phase=reduced?0:time/1000,working=active||(!reduced&&Math.floor(phase/12)%2===0),rest=!active&&!working;
-    const breathing=reduced?0:Math.sin(phase*2)*.65;
-    const typing=reduced?0:Math.sin(phase*(intensive?22:14))*1.65;
-    // Seat and joints are expressed in the same x/y/z space as the desk, not screen offsets.
-    // Hips sit on the chair, knees bend below the worktop, shoes touch the floor, shoulders
-    // sit above the keyboard, and each elbow has a distinct bend as the forearms type.
-    const cx=322,seatY=140,seatZ=43,lean=rest?7:0;
-    const floor=P(cx,seatY,0);
+    this.animateLayout(time);
+    const reduced=Boolean(this.motion?.matches),active=Boolean(this.state.activeContract);
+    const frame=Math.floor(time/(reduced?500:50));
+    if(!force&&frame===this.lastFrame&&active===this.wasActive)return;
+    this.lastFrame=frame;
+    if(this.wasActive&&!active)this.idleSince=time;
+    this.wasActive=active;
+    const target=freelancerPose({time,idleSince:this.idleSince,active,clickUntil:this.clickUntil,completedUntil:this.completedUntil,reduced});
+    // Smoothly interrupt coffee/rest motions on a real contract start. This is only
+    // interpolation of rendered joints, never a second game state.
+    if(!this.pose||reduced)this.pose=target;
+    else{const k=Math.min(1,Math.max(.25,(time-this.lastPoseAt)/105));for(const key of Object.keys(target))this.pose[key]=typeof target[key]==='number'?lerp(this.pose[key],target[key],k):target[key];}
+    this.lastPoseAt=time;
+    const pose=this.pose,phase=reduced?0:time/1000;
+    if(!this.baseDrawn){this.drawSeatedBase();this.baseDrawn=true;}
+    this.drawScreen(time,phase,pose,reduced);
+    this.drawCharacter(pose,phase,reduced);
+    this.drawWeather(phase,reduced);
+    this.drawEffects(time,phase,pose,reduced);
+    const status=pose.finished?'Заказ выполнен':active?(pose.accelerated?'Заказ ускорен':'Работа над заказом'):(this.state.automation?'Автоматизация работает · +50 ₽/сек':'Свободное время');
+    const caption=active?`${status} · нажимайте на ноутбук`:pose.finished?status:`${status} · выберите заказ в разделе «Работа»`;
+    if(this.caption.text!==caption)this.caption.setText(caption);
+    this.caption.setVisible(this.captionAllowed&&!active&&!pose.finished);
+  }
+  drawSeatedBase(){
+    const g=this.seatedBase;g.clear();
+    const cx=322,y=139,z=39,floor=P(cx,y,0);
     oval(g,floor[0],floor[1]+4,61,23,0x151b20,.27);
-    // Five-point swivel base with caster wheels; the chair is firmly on the floor.
-    for(let i=0;i<5;i++){const angle=i*2*Math.PI/5+.3,foot=P(cx+22*Math.cos(angle),seatY+22*Math.sin(angle),4);
-      line(g,[P(cx,seatY,7),foot],0x293740,4);oval(g,foot[0],foot[1]+2,10,5,0x171f28);oval(g,foot[0]-1,foot[1]+1,5,2,0x52636c,.8);}
-    line(g,[P(cx,seatY,7),P(cx,seatY,seatZ-6)],0x3f515b,7);
-    box(g,cx-20,seatY-17,40,34,seatZ-8,8,0x394b54,true);
-    // Bent legs (hips -> knees -> ankles). Shoes point toward the desk and rest at z=0.
+    for(let i=0;i<5;i++){
+      const angle=i*2*Math.PI/5+.3,foot=P(cx+22*Math.cos(angle),y+22*Math.sin(angle),4);
+      line(g,[P(cx,y,7),foot],0x293740,4);oval(g,foot[0],foot[1]+2,10,5,0x171f28);oval(g,foot[0]-1,foot[1]+1,5,2,0x52636c,.8);
+    }
+    line(g,[P(cx,y,7),P(cx,y,z-6)],0x3f515b,7);
+    box(g,cx-19,y-17,38,34,z-8,8,0x394b54,true);
+    // Hips are on the cushion, thighs go beneath the tabletop and both soles are
+    // on the floor. Drawing under the desk layer gives the correct occlusion.
     for(const side of [-1,1]){
-      const hip=P(cx+side*10,seatY-3,seatZ+1),knee=P(cx+side*13,107,39),ankle=P(cx+side*13,111,5),toe=P(cx+side*13,97,4);
-      const contact=P(cx+side*13,103,0);oval(g,contact[0],contact[1]+1,19,7,0x211c1b,.39);
+      const hip=P(cx+side*9,y-4,z+3),knee=P(cx+side*12,113,z+1),ankle=P(cx+side*12,117,6),toe=P(cx+side*12,104,4);
       const jeans=side<0?0x344653:0x425969;
-      line(g,[hip,knee,ankle],0x22343e,15);line(g,[hip,knee,ankle],jeans,12);disk(g,knee[0],knee[1],5.5,jeans);
-      line(g,[ankle,toe],0x172531,10);oval(g,toe[0]+1,toe[1],9,6,0x263645);line(g,[[ankle[0],ankle[1]+4],[toe[0],toe[1]+4]],0x819091,2,.75);
+      limb(g,hip,knee,15,jeans);limb(g,knee,ankle,12,jeans);
+      const contact=P(cx+side*12,110,0);oval(g,contact[0],contact[1]+2,19,7,0x211c1b,.4);
+      line(g,[ankle,toe],0x172531,10);oval(g,toe[0]+1,toe[1],9,6,0x263645);
+      line(g,[[ankle[0],ankle[1]+4],[toe[0],toe[1]+4]],0x819091,2,.75);
     }
-    const neck=P(cx,seatY-13+lean,101+breathing);
-    const torso=[P(cx-13,seatY-2,seatZ+8),P(cx+13,seatY-2,seatZ+8),P(cx+22,seatY-10+lean,88+breathing),P(cx+13,seatY-12+lean,99+breathing),P(cx-14,seatY-12+lean,99+breathing),P(cx-22,seatY-10+lean,88+breathing)];
-    polygon(g,torso,0x376d78,1,0x254751);polygon(g,[torso[0],torso[4],torso[5],P(cx-7,seatY-2,seatZ+9)],0x4d8991);polygon(g,[torso[1],torso[2],torso[3],P(cx+5,seatY-8+lean,seatZ+12)],0x2a5665,.9);
-    // Hoodie hem and seam, visible below the shoulders when leaning forward.
-    line(g,[P(cx-11,seatY+2,seatZ+12),P(cx+10,seatY+2,seatZ+12)],0x264f5a,3);line(g,[P(cx,seatY+1,seatZ+13),P(cx,seatY-8+lean,89+breathing)],0x6a9ca0,1,.4);
+  }
+  drawCharacter(p,phase,reduced){
+    const g=this.character;g.clear();
+    const cx=322,y=139,z=39,sy=121-p.lean,sz=91+p.breath+p.stretch*1.5+p.celebration*2;
+    const neck=P(cx,sy-1,sz+7),head=P(cx+p.glance,sy-5,sz+24+p.nod);
+    const torso=[P(cx-12,y-3,z+10),P(cx+12,y-3,z+10),P(cx+17,sy,sz-4),P(cx+12,sy-2,sz+4),P(cx-12,sy-2,sz+4),P(cx-17,sy,sz-4)];
+    const skin=0xd7a889,mug=coffeeCupPosition(P(356,118,77),head,p.coffeeLift);
+    // Cup and steam are behind arms/head/chair, so no foreground decal can pass
+    // over the face. The right hand closes around the left-facing handle.
+    if(!reduced){const [x,y]=mug;for(let i=0;i<3;i++){const a=(phase*.43+i/3)%1;line(g,[[x+i*3-3,y-17-a*17],[x+i*3-2+Math.sin(phase*1.7+i)*2.5,y-22-a*17],[x+i*3+1,y-28-a*17]],0xdcd5c7,1.3,(1-a)*.31*(1-p.coffeeLift*.6));}}
+    cup(g,...mug,p.coffeeLift);
+    // Far arm behind the body: compact upper arm and forearm, each joint is in
+    // the same world coordinates as the keyboard and desk.
+    const handFor=side=>{
+      const tap=side<0?p.leftTap:p.rightTap;
+      let hand=P(cx+side*12,79+(side===1?2:0),82+tap);
+      let elbow=P(cx+side*20,111,76+tap*.3);
+      if(!p.active)hand=P(cx+side*13,91,82);
+      if(side===1){
+        const grip=Math.max(p.coffeeReach,p.coffeeLift);
+        hand=blendPoint(hand,[mug[0]-10,mug[1]-6],grip);
+        elbow=blendPoint(elbow,P(cx+23,118,73+p.coffeeLift*14),grip);
+      }
+      const lift=Math.max(p.stretch*.8,p.celebration*(side===1?1:.4));
+      hand=blendPoint(hand,P(cx+side*25,sy-1,sz+25),lift);
+      elbow=blendPoint(elbow,P(cx+side*27,sy+6,sz-2),lift);
+      return {hand,elbow,shoulder:P(cx+side*16,sy,sz-5)};
+    };
+    const drawArm=side=>{
+      const a=handFor(side),sleeve=side<0?0x526d7b:0x405969;
+      const wrist=blendPoint(a.elbow,a.hand,.82);
+      limb(g,a.shoulder,a.elbow,12.5,sleeve);limb(g,a.elbow,wrist,10,mix(sleeve,4));
+      // Ribbed hoodie cuffs sit just behind the articulated hand.
+      limb(g,blendPoint(a.elbow,a.hand,.72),wrist,9,0x354c5b);
+      limb(g,wrist,a.hand,6.6,side<0?0xe0b28f:skin);
+      oval(g,a.hand[0],a.hand[1],8.1,5.4,side<0?0xe4bd9b:skin);
+      line(g,[[a.hand[0]+1,a.hand[1]-1],[a.hand[0]+3,a.hand[1]-1]],0x9d715b,1,.48);
+    };
+    drawArm(-1);
+    polygon(g,torso,0x435f70,1,0x2a3e4c);
+    polygon(g,[torso[0],torso[4],torso[5],P(cx-5,y-3,z+12)],0x587787);
+    polygon(g,[torso[1],torso[2],torso[3],P(cx+4,y-8,z+14)],0x334a59,.9);
+    line(g,[P(cx-10,y+1,z+12),P(cx+10,y+1,z+12)],0x304655,3);
+    // Soft folds, without the shirt-like center seam.
+    line(g,[P(cx-7,y-1,z+18),P(cx-9,sy+8,sz-18),P(cx-12,sy+2,sz-9)],0x7893a0,1.3,.32);
+    drawArm(1);
+    // Tilt/turn subtly as the programmer watches the screen. Rear three-quarter
+    // view with a small visible ear and cheek, not a head floating above the torso.
+    // Unworn hoodie hood drapes over the upper back, with an open lining,
+    // fabric folds and a seam. It moves with the shoulders, not the head.
+    const [nx,ny]=neck,N=(x,y)=>[nx+x,ny+y];
+    polygon(g,[N(-12,-1),N(-20,5),N(-23,13),N(-17,23),N(-7,25),N(4,17),N(12,7),N(9,1),N(-2,3)],0x2e4452,1,0x283b48);
+    polygon(g,[N(-13,1),N(-18,6),N(-19,12),N(-13,20),N(-7,22),N(2,15),N(8,7),N(4,4),N(-5,7)],0x587785);
+    polygon(g,[N(-13,2),N(-7,7),N(3,5),N(7,2),N(2,0),N(-6,-1)],0x293f4d);
+    line(g,[N(-18,8),N(-14,16),N(-7,21),N(2,14)],0x819ca4,1.4,.65);
+    line(g,[N(-9,9),N(-9,17),N(-7,21)],0x3e5967,1.5,.9);
+    oval(g,neck[0]+2,neck[1]-2,10,13,0xc99675);
+    // Unified head fixes the hairline, cheek and ear as one anchored sprite.
+    this.head.setPosition(...head);
     for(const side of [-1,1]){
-      const upper=P(cx+side*19,seatY-10+lean,91+breathing),elbow=P(cx+side*21,rest?seatY+1:126,rest?68:74+typing*side*.2),wrist=rest?P(cx+side*13,seatY-15,seatZ+13):P(cx+side*13,84+(side===1?2:0),82+typing*side);
-      const sleeve=side<0?0x4a8791:0x396f7b;
-      line(g,[upper,elbow,wrist],0x254b56,12);line(g,[upper,elbow,wrist],sleeve,10);disk(g,elbow[0],elbow[1],5,sleeve);
-      const hand=rest?P(cx+side*13,seatY-17,seatZ+13):P(cx+side*13,78+(side===1?2:0),82+typing*side);
-      line(g,[wrist,hand],side<0?0xe0b28f:0xd19b79,7);oval(g,hand[0],hand[1],8,5,side<0?0xe8c0a0:0xd7a588);
-      line(g,[[hand[0]+2,hand[1]-1],[hand[0]+4,hand[1]-2]],0x9d715b,1,.65);
+      const support=P(cx+side*22,y+6,z),arm=P(cx+side*22,y+5,z+18),tip=P(cx+side*22,y-12,z+18);
+      line(g,[support,arm,tip],0x2c3c45,4);line(g,[arm,tip],0x53646c,5);
     }
-    // Neck, hood and head: a 3/4 rear view looking towards the laptop, not at the camera.
-    oval(g,neck[0],neck[1]+5,23,11,0x204c59);oval(g,neck[0]-2,neck[1]+3,21,10,0x4f8a91);oval(g,neck[0]+2,neck[1]-2,11,13,0xc99675);
-    const head=P(cx+1,seatY-15+lean,117+breathing);
-    oval(g,head[0],head[1],29,32,0xc79273);oval(g,head[0]+3,head[1]-1,25,29,0xe0b08b);
-    oval(g,head[0]-4,head[1]-4,27,29,0x483633);oval(g,head[0]-5,head[1]-9,24,17,0x654b3f);
-    polygon(g,[[head[0]-15,head[1]-3],[head[0]-8,head[1]+7],[head[0]+1,head[1]+11],[head[0]+8,head[1]+4],[head[0]+12,head[1]-6],[head[0]+4,head[1]-14]],0x493932);
-    line(g,[[head[0]-12,head[1]-7],[head[0]-6,head[1]-10],[head[0]+2,head[1]-8]],0x89654e,1.4,.75);
-    oval(g,head[0]+10,head[1]+3,7,10,0xd4a37e);line(g,[[head[0]+10,head[1]+1],[head[0]+11,head[1]+4]],0xa9765d,1.25);
-    // Side armrests and the padded backrest sit behind the lower back, not under it.
-    for(const side of [-1,1]){const support=P(cx+side*24,seatY+6,seatZ),arm=P(cx+side*24,seatY+5,seatZ+21),tip=P(cx+side*24,seatY-13,seatZ+21);line(g,[support,arm,tip],0x2c3c45,4);line(g,[arm,tip],0x53646c,5);}
-    const chairBack=[P(cx-21,seatY+19,seatZ+5),P(cx+21,seatY+19,seatZ+5),P(cx+20,seatY+17,80),P(cx+15,seatY+16,85),P(cx-15,seatY+16,85),P(cx-20,seatY+17,80)];
-    polygon(g,chairBack,0x283b45,1,0x162831);polygon(g,[P(cx-17,seatY+20,seatZ+10),P(cx+17,seatY+20,seatZ+10),P(cx+16,seatY+18,79),P(cx-16,seatY+18,79)],0x465b63);
-    line(g,[P(cx-14,seatY+18,76),P(cx+14,seatY+18,76)],0x74898b,1.5,.7);line(g,[P(cx-14,seatY+20,seatZ+14),P(cx+14,seatY+20,seatZ+14)],0x354953,1.2,.8);
-    this.drawEffects(time,phase,working,intensive,reduced);
-    const status=time<this.completedUntil?'Заказ выполнен':active?(intensive?'Интенсивная работа':'Работа над заказом'):(state.automation?'Автоматизация работает · +50 ₽/сек':'Свободное время');
-    this.caption.setText(active?`${status} · нажимайте на ноутбук`:`${status} · выберите заказ в разделе «Работа»`);
+    const back=[P(cx-19,y+17,z+5),P(cx+19,y+17,z+5),P(cx+19,y+15,78),P(cx+15,y+15,82),P(cx-15,y+15,82),P(cx-19,y+15,78)];
+    polygon(g,back,0x283b45,1,0x162831);
+    polygon(g,[P(cx-16,y+18,z+10),P(cx+16,y+18,z+10),P(cx+15,y+16,77),P(cx-15,y+16,77)],0x465b63);
+    line(g,[P(cx-13,y+16,74),P(cx+13,y+16,74)],0x74898b,1.5,.7);
+    line(g,[P(cx-13,y+18,z+14),P(cx+13,y+18,z+14)],0x354953,1.2,.8);
   }
-  drawEffects(time,phase,working,intensive,reduced){const g=this.effects;g.clear();
+  drawScreen(time,phase,p,reduced){
+    const g=this.screen;g.clear();
     const laptop=this.state.purchases.has('laptop2'),lw=laptop?67:60,lines=laptop?7:6;
-    // A code editor follows each monitor's perspective. The text is artwork, not fake game metrics.
-    const colors=[0x92c4c0,0xe2b080,0x83aacc,0xa3bd8f];for(let i=0;i<lines;i++){const shift=working?Math.floor(phase*(intensive?5:1.5)):0;const len=12+((i*17+shift*7)%Math.floor(lw-22));const z=111+(laptop?6:0)-i*4.4;wallX(g,297+(i%3)*3,60,len,z,1.6,colors[(i+shift)%4],.9);}
-    if(this.state.purchases.has('monitor')){for(let i=0;i<6;i++)wallX(g,358+(i%2)*2,50,22+((i*11+Math.floor(phase))%25),134-i*5,2,colors[i%4],.8);}
-    // Rain on glass and steam appear only when motion is enabled.
-    if(!reduced){for(let i=0;i<20;i++){const y=55+(i*37)%140,z=55+(i*31-phase*22+10000)%109;line(g,[P(10,y,z),P(10,y+2,z-9)],0x9cc8d8,.75,.32);}const [x,y]=P(275,106,77);for(let i=0;i<3;i++){let p=(phase*.52+i/3)%1;line(g,[[x+i*3-3,y-17-p*20],[x+i*3-4+Math.sin(phase*2+i)*3,y-22-p*20],[x+i*3-1,y-27-p*20]],0xdcd5c7,1.4,(1-p)*.33);}}
-    if(this.state.automation){const [x,y]=P(437,104,38);glow(g,x,y,9,0x9ae3a7,.25);disk(g,x,y,2.4,0xa2e3b2,reduced?1:.65+.35*Math.sin(phase*3));}
-    if(this.hover||time<this.clickUntil){const [x,y]=P(321,71,112);glow(g,x,y,58,0x80e0f0,time<this.clickUntil?.20:.09);}
-    this.reward.setVisible(time<this.completedUntil);if(time<this.completedUntil){const [x,y]=P(329,96,135);const p=1-(this.completedUntil-time)/1800;this.reward.setPosition(x,y-34-(reduced?0:p*25)).setAlpha(reduced?1:1-p*.4);}
+    const colors=[0x92c4c0,0xe2b080,0x83aacc,0xa3bd8f];
+    const shift=p.active?Math.floor(phase*(p.accelerated?4:1.6)):Math.floor(phase*.18);
+    for(let i=0;i<lines;i++){
+      const start=297+(i%3)*3,len=10+((i*17+shift*7)%Math.floor(lw-27)),z=111+(laptop?6:0)-i*4.4;
+      wallX(g,start,60,len,z,1.5,colors[(i+shift)%4],.88);
+      if(i===lines-1&&(reduced||Math.floor(phase*1.65)%2===0))wallX(g,start+len+2,60,2,z-.9,3.4,0xe4e9d8,.95);
+    }
+    if(this.state.purchases.has('monitor')){
+      for(let i=0;i<6;i++)wallX(g,358+(i%2)*2,50,22+((i*11+Math.floor(phase*.85))%25),134-i*5,2,colors[i%4],.8);
+    }
+    const [lx,ly]=P(269,56,145);softGlow(g,lx,ly+17,32,0xffd18a,.045+(reduced?0:.026*(1+Math.sin(phase*.62))));
+    if(this.state.automation){
+      for(let i=0;i<4;i++){const [x,y]=P(432,104,12+i*9);disk(g,x,y,1.9,0xa2e3b2,reduced?.9:.55+.45*Math.sin(phase*2.35+i*1.9));}
+      const [x,y]=P(437,104,38);softGlow(g,x,y,12,0x9ae3a7,.12);
+    }
   }
-  destroy(){this.panelObserver?.disconnect();this.hit?.destroy();this.container?.destroy(true);for(const {key} of this.cachedLayers.values())this.scene.textures.remove(key);this.cachedLayers.clear();}
+  drawWeather(phase,reduced){
+    const g=this.weather;g.clear();if(reduced)return;
+    // A few city-window lights switch on and off at different long intervals.
+    for(const [y,z,offset] of [[82,83,2],[132,95,11],[151,72,17],[176,95,27]]){
+      const on=Math.sin(phase*.16+offset)>0.25;
+      wallY(g,6,y,3,z,3,on?0xe4c18c:0x293e51,.9);
+    }
+    // Clip rain to the visible panes, including the horizontal mullion.
+    for(let i=0;i<18;i++){
+      const y=61+(i*37)%132,z=58+(((i*31-phase*(9+(i%4)*2))%104+104)%104);
+      if((y>121&&y<132)||(z>109&&z<121)||z<65)continue;
+      line(g,[P(10,y,z),P(10,y+1.5,z-7)],0xaccfe0,.7,.25+(i%3)*.07);
+    }
+  }
+  drawEffects(time,phase,p,reduced){
+    const g=this.effects;g.clear();
+    const recent=time<this.clickUntil;
+    if((this.hover&&p.active)||recent){
+      const [x,y]=P(321,71,112),p=recent?1-(this.clickUntil-time)/500:0;
+      softGlow(g,x,y,40,0x80e0f0,recent?.26*(1-p):.07);
+      if(recent&&!reduced){g.lineStyle(1.7,0xa4e3ec,.6*(1-p));g.strokeEllipse(x,y+20,28+p*36,12+p*12);}
+    }
+    this.clickLabel.setVisible(recent&&!p.finished);if(recent){const [x,y]=P(321,71,130);const progress=1-(this.clickUntil-time)/500;
+      this.clickLabel.setPosition(x,y-22-(reduced?0:progress*10)).setAlpha(reduced?1:1-progress*.55);}
+    this.reward.setVisible(time<this.completedUntil);if(time<this.completedUntil){
+      const [x,y]=P(329,96,135),progress=1-(this.completedUntil-time)/2100;
+      this.reward.setPosition(x,y-34-(reduced?0:progress*25)).setAlpha(reduced?1:1-progress*.4);
+    }
+  }
+  destroy(){document.documentElement.classList.remove('freelancer-compact-sheet');this.panelObserver?.disconnect();this.panelResize?.disconnect();if(this.panel)this.panel.inert=false;this.hit?.destroy();this.container?.destroy(true);for(const {key} of this.cachedLayers.values())this.scene.textures.remove(key);this.cachedLayers.clear();}
 }

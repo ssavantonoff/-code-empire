@@ -1,13 +1,16 @@
 import * as Phaser from 'phaser';
 import { FreelancerRoom } from './FreelancerRoom.js';
+import freelancerHeadUrl from '../assets/freelancer-head.png';
 
 export class OfficeScene extends Phaser.Scene {
   constructor() { super('office'); this.stage = 'freelancer'; this.employeeCount = 0; this.lastUpgrade = null; }
+  preload() { this.load.image('freelancer-head', freelancerHeadUrl); }
   create() {
     const state = this.registry.get('state');
     if (state) { this.stage = state.stage; this.employeeCount = state.employeeCount; }
     this.drawRoom(); this.scale.on('resize', () => this.freelancerRoom ? this.freelancerRoom.setLayout() : this.drawRoom());
     window.addEventListener('project-complete', e => this.completeFx(e.detail));
+    window.addEventListener('laptop-feedback', () => this.freelancerRoom?.feedback());
     window.addEventListener('office-upgrade', e => { this.lastUpgrade = e.detail; if (this.freelancerRoom) { this.freelancerRoom.drawDesk(); this.freelancerRoom.update(this.time.now, true); } else { this.drawRoom(); } });
     window.addEventListener('stage-change', e => { this.stage = e.detail; this.drawRoom(); this.stageFx(); });
     window.addEventListener('team-change', e => { this.employeeCount = Number(e.detail) || 0; this.drawRoom(); });

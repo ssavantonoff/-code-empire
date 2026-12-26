@@ -97,9 +97,14 @@ export function startupGoalsMet(state) {
   return Object.entries(STARTUP_GOALS).every(([key, target]) => state[key] >= target);
 }
 
+export function projectWord(count) {
+  const n = Math.abs(count) % 100, last = n % 10;
+  return n >= 11 && n <= 14 ? "проектов" : last === 1 ? "проект" : last >= 2 && last <= 4 ? "проекта" : "проектов";
+}
+
 export function projectRequirements(state, project) {
   return [
-    state.completedProjects < (project.unlock ?? 0) && `Нужно выполнить ${project.unlock} проектов.`,
+    state.completedProjects < (project.unlock ?? 0) && `Нужно выполнить ${project.unlock} ${projectWord(project.unlock)}.`,
     state.reputation < (project.minReputation ?? 0) && `Требуется ${project.minReputation}% репутации.`,
     state.productLevel < (project.minProductLevel ?? 0) && `Требуется CodeFlow v${project.minProductLevel}.`,
   ].filter(Boolean);

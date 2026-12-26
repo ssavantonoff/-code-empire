@@ -30,6 +30,14 @@ startup:[
 {id:'enterprise-demo',icon:'🎤',title:'Приглашение на демо',text:'Организаторы крупной конференции предлагают показать CodeFlow аудитории.',choices:[{label:'Участвовать · 50 000 ₽',cost:50000,users:400,effect:s=>{s.productUsers+=400;s.productIncomePerSecond+=120;s.changeReputation(4,false)},result:'−50 000 ₽ · +400 пользователей · +120 ₽/сек · +4% репутации'},{label:'Пропустить',effect:()=>{},result:'Команда не стала отвлекаться от продукта.'}]},
 {id:'integration-request',icon:'🔌',title:'Запрос на интеграцию',text:'Крупный сервис готов заплатить за специальную интеграцию с CodeFlow.',choices:[{label:'Взять проект',project:{id:'event-integration-request',name:'🔌 Специальная интеграция CodeFlow',duration:85000,reward:260000,rep:6}},{label:'Отказаться',effect:()=>{},result:'Разработка продолжилась по плану.'}]}
 ]};
+// Every two-choice early event has an explicit no-action/decline fallback at
+// index 1. Single-choice events keep their original only outcome. Never spend
+// money on behalf of an idle player if a future fallback becomes unavailable.
+export function timedOutEventChoice(choices, reasons = () => []) {
+  const choice = choices[Math.min(1,choices.length-1)];
+  return choice && !choice.cost && !choice.project && !reasons(choice).some(Boolean) ? choice : null;
+}
+
 export function bindUI(state){
 const $=s=>document.querySelector(s),money=$('#money'),rep=$('#reputation'),income=$('#income'),progress=$('#project-progress'),projectName=$('#project-name'),projectPercent=$('#project-percent'),projectMeta=$('#project-meta'),projectCard=$('#project-card'),idleBadge=$('#idle-badge'),panel=$('#panel'),panelTitle=$('#panel-title'),panelContent=$('#panel-content'),goalsShort=$('#goals-short');
 const FIRST_EVENT_MIN_DELAY=120000,FIRST_EVENT_MAX_DELAY=180000;
@@ -42,6 +50,16 @@ let activeEvent = null, projectSession = null;
 const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 const icon = (id, fallback) => state.stage === 'freelancer' ? freelancerIcon(id) : fallback;
 const setHudIcon = (node, id, label) => { if(node.dataset.ceIcon !== id){node.innerHTML=freelancerIcon(id)+'<span></span>';node.dataset.ceIcon=id;}setText(node.lastElementChild,label); };
+// Decorative emoji are detached, not just drawn at font-size zero, in Freelancer.
+const navLabels = {office:'🏠',work:'📋',growth:'⬆️',team:'👥'};
+function syncFreelancerNavigation() {
+  const freelancer=state.stage==='freelancer';
+  for(const button of document.querySelectorAll('.bottom-nav button')){
+    const leading=button.firstChild;
+    if(freelancer && leading?.nodeType===3 && leading.textContent.trim())leading.remove();
+    else if(!freelancer && button.firstChild?.nodeType!==3 && navLabels[button.dataset.tab])button.insertAdjacentText('afterbegin',navLabels[button.dataset.tab]);
+  }
+}
 const stripLeadingIcon = name => name.replace(/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\s]+/u,'');
 const currentProjects=()=>state.stage==='freelancer'?FREELANCER_PROJECTS:state.stage==='studio'?STUDIO_PROJECTS:STARTUP_PROJECTS;
 const availableStaff=()=>STAFF.filter(m=>m.stages.includes(state.stage));
@@ -62,6 +80,7 @@ function resetEventTimer(firstForStage=false){lastEventAt=Date.now();nextEventDe
 function enterStageEventCooldown(){resetEventTimer(!hasSeenEventByStage[state.stage])}
 function pickRandomEvent(){const stage=state.stage,pool=RANDOM_EVENTS[stage]||[];if(!pool.length)return null;const seen=seenEventsByStage[stage];if(seen.size>=pool.length)seen.clear();let candidates=pool.filter(e=>!seen.has(e.id));if(candidates.length>1&&lastEventByStage[stage])candidates=candidates.filter(e=>e.id!==lastEventByStage[stage]);if(!candidates.length)candidates=pool.filter(e=>e.id!==lastEventByStage[stage]);const event=candidates[Math.floor(Math.random()*candidates.length)];seen.add(event.id);lastEventByStage[stage]=event.id;return event}
 function renderHud() {
+  syncFreelancerNavigation();
   if(state.stage==='freelancer'){setHudIcon(money,'wallet',`${fmt(state.money)} ₽`);setHudIcon(rep,'reputation',`${state.reputation}%`);}
   else {delete money.dataset.ceIcon;delete rep.dataset.ceIcon;setText(money, `💰 ${fmt(state.money)} ₽`);setText(rep, `⭐ ${state.reputation}%`);}
   if (state.stage === 'company' || state.stage === 'corporation') return;
@@ -226,7 +245,8 @@ function projectReasons(project) { return projectRequirements(state, project); }
 function renderWork() {
   panelTitle.textContent = state.stage === 'freelancer' ? 'Работа' : state.stage === 'startup' ? 'Контракты стартапа' : 'Контракты студии';
   if (running) {
-    panelContent.innerHTML = '<div class="goal-hero"><span>💻</span><div><small>Проект уже выполняется</small><h3>Сначала заверши текущий заказ</h3></div></div><p class="panel-note">Нажимай на любой ноутбук в офисе, чтобы ускорять текущий проект.</p>';
+    panelContent.innerHTML = `<div class="goal-hero"><span>${icon('laptop2','💻')}</span><div><small>Проект уже выполняется</small><h3>Сначала заверши текущий заказ</h3></div></div><p class="panel-note">Нажимай на любой ноутбук в офисе, чтобы ускорять текущий проект.</p>${state.stage === 'freelancer' ? '<p class="panel-note ce-active-progress">Прогресс: <b data-active-progress></b></p>' : ''}`;
+    const activeProgress=panelContent.querySelector('[data-active-progress]');if(activeProgress)setText(activeProgress,projectPercent.textContent);
     return;
   }
   const stage = state.stage;
@@ -327,22 +347,32 @@ function closeEvent() {
 }
 
 function applyEventChoice(session, choice) {
-  if (activeEvent !== session || session.resolved || eventChoiceReasons(choice).some(Boolean)) return;
+  if (activeEvent !== session || session.resolved || eventChoiceReasons(choice).some(Boolean)) return false;
   session.resolved = true;
   if (choice.project) {
     hasSeenEventByStage[state.stage] = true;
     closeEvent();
     beginProject({ ...choice.project, eventProject: true });
-    return;
+    return true;
   }
   if (!state.commitAction(choice.cost || 0, () => { choice.effect?.(state); })) {
     session.resolved = false;
-    return;
+    return false;
   }
   hasSeenEventByStage[state.stage] = true;
   panelContent.innerHTML = `<div class="event-card result"><div class="event-icon">${icon("check","✓")}</div><small>РЕШЕНИЕ ПРИНЯТО</small><h3>${session.event.title}</h3><p>${choice.result}</p><button id="event-continue" class="primary">Продолжить</button></div>`;
   $('#event-continue').onclick = () => { if (activeEvent === session) closeEvent(); };
+  return true;
 }
+
+window.addEventListener('early-event-timeout', ({detail}) => {
+  const session=activeEvent;
+  if(!session||session.resolved||session.event.title!==detail?.eventTitle)return;
+  const fallback=timedOutEventChoice(session.event.choices,eventChoiceReasons);
+  // An expired choice never opens a confirmation. If the save is blocked,
+  // discard this transient event rather than trapping the player at zero.
+  if(!fallback||!applyEventChoice(session,fallback))closeEvent();
+});
 
 function showRandomEvent(event) {
   if (activeEvent) return;
@@ -375,6 +405,7 @@ function beginProject(project) {
     const value = Math.min(1, (now - startedAt + clickBoost) / duration);
     progress.style.width = `${value * 100}%`;
     projectPercent.textContent = `${Math.floor(value * 100)}%`;
+    if(stage==='freelancer'){const activeProgress=panelContent.querySelector('[data-active-progress]');if(activeProgress)setText(activeProgress,projectPercent.textContent);}
     if (value < 1) {
       requestAnimationFrame(frame);
       return;
