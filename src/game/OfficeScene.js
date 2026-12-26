@@ -1,7 +1,9 @@
 import * as Phaser from 'phaser';
 import { FreelancerRoom } from './FreelancerRoom.js';
 import { StudioRoom } from './StudioRoom.js';
+import { CompanyRoom } from './CompanyRoom.js';
 import { StartupRoom } from './StartupRoom.js';
+import brandUrl from '../assets/code-empire-mark.png';
 import freelancerHeadUrl from '../assets/freelancer-head.png';
 import studioHead1 from '../assets/studio-head-1.png';
 import studioHead2 from '../assets/studio-head-2.png';
@@ -12,7 +14,7 @@ import studioHead6 from '../assets/studio-head-6.png';
 
 export class OfficeScene extends Phaser.Scene {
   constructor() { super('office'); this.stage = 'freelancer'; this.employeeCount = 0; this.lastUpgrade = null; }
-  preload() { this.load.image('freelancer-head', freelancerHeadUrl); [studioHead1,studioHead2,studioHead3,studioHead4,studioHead5,studioHead6].forEach((url,i)=>this.load.image('studio-head-'+(i+1),url)); }
+  preload() { this.load.image('code-empire-brand',brandUrl); this.load.image('freelancer-head', freelancerHeadUrl); [studioHead1,studioHead2,studioHead3,studioHead4,studioHead5,studioHead6].forEach((url,i)=>this.load.image('studio-head-'+(i+1),url)); }
   create() {
     const state = this.registry.get('state');
     if (state) { this.stage = state.stage; this.employeeCount = state.employeeCount; }
@@ -27,7 +29,7 @@ export class OfficeScene extends Phaser.Scene {
   completeFx(detail) { if (this.freelancerRoom || this.studioRoom) { (this.freelancerRoom || this.studioRoom).completed(detail?.earned); return; } const { width, height }=this.scale; const t=this.add.text(width/2,height*.24,'+ проект выполнен!',{fontFamily:'system-ui',fontSize:'20px',fontStyle:'700',color:'#8fe3a8'}).setOrigin(.5); this.tweens.add({targets:t,y:t.y-40,alpha:0,duration:900,onComplete:()=>t.destroy()}); }
   stageFx() {
     if(this.stage==='freelancer')return; const {width,height}=this.scale;
-    const label=this.stage==='company'?'🏙️ IT-КОМПАНИЯ ОТКРЫТА':this.stage==='startup'?'CODEFLOW ЗАПУЩЕН':'СТУДИЯ ОТКРЫТА';
+    const label=this.stage==='company'?'IT-КОМПАНИЯ ОТКРЫТА':this.stage==='startup'?'CODEFLOW ЗАПУЩЕН':'СТУДИЯ ОТКРЫТА';
     const t=this.add.text(width/2,height*.20,label,{fontFamily:'system-ui',fontSize:'28px',fontStyle:'800',color:'#f7d67a'}).setOrigin(.5);
     this.tweens.add({targets:t,scale:1.12,yoyo:true,hold:500,duration:350,onComplete:()=>t.destroy()});
   }
@@ -39,8 +41,10 @@ export class OfficeScene extends Phaser.Scene {
     document.documentElement.classList.toggle('freelancer-visual', this.stage === 'freelancer');
     document.documentElement.classList.toggle('studio-visual', this.stage === 'studio');
     document.documentElement.classList.toggle('startup-visual', this.stage === 'startup');
+    document.documentElement.classList.toggle('company-visual', this.stage === 'company');
     if (this.stage === 'freelancer') { this.freelancerRoom = new FreelancerRoom(this, this.registry.get('state')); return; }
     if (this.stage === 'studio') { this.studioRoom = new StudioRoom(this, this.registry.get('state')); return; }
+    if (this.stage === 'company') { this.studioRoom = new CompanyRoom(this, this.registry.get('state')); return; }
     if (this.stage === 'startup') { this.studioRoom = new StartupRoom(this, this.registry.get('state')); return; }
     const g=this.add.graphics(),cx=width/2,cy=height*.50;
     const freelancer=this.stage==='freelancer',startup=this.stage==='startup',company=this.stage==='company';
@@ -56,7 +60,7 @@ export class OfficeScene extends Phaser.Scene {
       g.fillStyle(0x172235).fillRoundedRect(cx+roomW*.39,cy-roomH*.30,72,116,8);for(let i=0;i<4;i++){g.fillStyle(0x6fa8ff).fillRoundedRect(cx+roomW*.405,cy-roomH*.275+i*25,45,12,3);g.fillStyle(0x8fe3a8).fillCircle(cx+roomW*.46,cy-roomH*.269+i*25,3);}
     } else if(!startup){this.drawDesk(g,cx-roomW*.25,cy-35,0,1);const positions=[[-.05,-10],[.14,-10],[.31,-10],[.02,80],[.20,80],[.36,80]];for(let i=0;i<Math.min(this.employeeCount,6);i++){const[xo,yo]=positions[i];this.drawDesk(g,cx+roomW*xo,cy+yo,i+1,1)}g.fillStyle(0xc9d5df).fillRoundedRect(cx-roomW*.37,cy-roomH*.31,120,70,6);g.lineStyle(3,0x7191aa).strokeRoundedRect(cx-roomW*.37,cy-roomH*.31,120,70,6);}
     else{this.drawDesk(g,cx-roomW*.35,cy-20,0,.78);const positions=[[-.18,-70],[-.03,-70],[.12,-70],[.27,-70],[-.18,5],[-.03,5],[.12,5],[.27,5],[-.18,80],[-.03,80],[.12,80],[.27,80]];for(let i=0;i<Math.min(this.employeeCount,12);i++){const[xo,yo]=positions[i];this.drawDesk(g,cx+roomW*xo,cy+yo,i+1,.72)}g.fillStyle(0xc9d5df).fillRoundedRect(cx-roomW*.43,cy-roomH*.31,105,62,6);g.lineStyle(3,0x7191aa).strokeRoundedRect(cx-roomW*.43,cy-roomH*.31,105,62,6);g.fillStyle(0x172235).fillRoundedRect(cx+roomW*.39,cy-roomH*.30,72,116,8);for(let i=0;i<4;i++){g.fillStyle(0x6fa8ff).fillRoundedRect(cx+roomW*.405,cy-roomH*.275+i*25,45,12,3);g.fillStyle(0x8fe3a8).fillCircle(cx+roomW*.46,cy-roomH*.269+i*25,3)}}
-    const title=freelancer?'День 1 · Фрилансер':company?'Глава 4 · IT-компания':startup?'Глава 3 · Стартап':'Глава 2 · Маленькая студия';this.add.text(cx,cy-roomH*.56,title,{fontFamily:'system-ui',fontSize:Math.max(18,Math.min(28,width/34)),fontStyle:'600',color:'#f7fbff'}).setOrigin(.5);
+    const title=freelancer?'День 1 · Фрилансер':company?'IT-компания':startup?'Стартап':'Маленькая студия';this.add.text(cx,cy-roomH*.56,title,{fontFamily:'system-ui',fontSize:Math.max(18,Math.min(28,width/34)),fontStyle:'600',color:'#f7fbff'}).setOrigin(.5);
     const footer=freelancer?'Нажимай на ноутбук, чтобы ускорять работу':company?'Управляй отделами · контролируй доходы и расходы':startup?`Команда: ${this.employeeCount}/12 · развивай продукт и инфраструктуру`:`Команда: ${this.employeeCount}/6 · нажимай на любой ноутбук`;
     this.add.text(cx,cy+roomH*.36,footer,{fontFamily:'system-ui',fontSize:Math.max(12,Math.min(17,width/58)),color:'#bcd0e7'}).setOrigin(.5);
   }

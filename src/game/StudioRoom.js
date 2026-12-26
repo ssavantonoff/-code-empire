@@ -190,7 +190,7 @@ return class IsoOfficeRoom{
   }
   setLayout(immediate=false){
     const width=this.scene.scale.width,height=this.scene.scale.height,open=!this.panel.classList.contains('hidden'),desktop=width>820;
-    this.layoutTo=layout({width,height,panelOpen:open,panelWidth:this.panel.offsetWidth,panelTop:this.panel.offsetTop,eventOnLeft:open&&this.panel.classList.contains('event-window'),active:Boolean(this.state.activeContract)});
+    this.layoutTo=layout({width,height,panelOpen:open,panelWidth:this.panel.offsetWidth,panelTop:this.panel.offsetTop,eventOnLeft:open&&(this.panel.classList.contains('event-window')||this.panel.classList.contains('company-event-window')),active:Boolean(this.state.activeContract)});
     if(immediate||!this.layoutFrom||this.motion?.matches){this.layoutFrom={...this.layoutTo};this.layoutStart=null;this.container.setPosition(this.layoutTo.x,this.layoutTo.y).setScale(this.layoutTo.scale)}
     else{this.layoutFrom={x:this.container.x,y:this.container.y,scale:this.container.scaleX};this.layoutStart=this.scene.time.now}
     document.documentElement.classList.toggle('studio-compact-sheet',open&&!desktop&&this.panel.offsetTop<210);

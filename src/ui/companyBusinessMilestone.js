@@ -1,3 +1,4 @@
+import { freelancerIcon } from './freelancerIcons.js';
 import { cashReason, setActionAvailability } from './actionAvailability.js';
 
 const PROFIT_TARGET = 6_000;
@@ -43,15 +44,15 @@ export function bindCompanyBusinessMilestone(state) {
     panel.classList.add('hidden');
     window.dispatchEvent(new CustomEvent('corporation-transition-start'));
   });}
-  function renderGoalsPanel(){const goals=activeGoals(),second=state.companyBusinessCenterUnlocked;title.textContent='Цель главы';content.innerHTML=`<div class="goal-hero"><span>${second?'📡':'🏙️'}</span><div><small>Глава 4</small><h3>${second?'Подготовить IT-компанию к Corporation':'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((g,i)=>`<div class="goal ${g.ok?'done':''}" data-company-milestone-goal="${i}"><i>${g.ok?'✅':'⬜'}</i> <span>${g.text}</span></div>`).join('')}</div><p class="panel-note">${second?'15 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.':'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;bindCorporationButton();}
+  function renderGoalsPanel(){const goals=activeGoals(),second=state.companyBusinessCenterUnlocked;title.textContent='Цель главы';content.innerHTML=`<div class="goal-hero"><span>${second?'📡':'🏙️'}</span><div><small>IT-компания</small><h3>${second?'Подготовить IT-компанию к Corporation':'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((g,i)=>`<div class="goal ${g.ok?'done':''}" data-company-milestone-goal="${i}"><i>${freelancerIcon(g.ok?'check':'unchecked')}</i> <span>${g.text}</span></div>`).join('')}</div><p class="panel-note">${second?'15 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.':'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;bindCorporationButton();}
   function refreshOpenGoalsPanel(goals){
     if(panel.classList.contains('hidden')||title.textContent!=='Цель главы'||panel.classList.contains('company-event-window'))return;
     const rows=content.querySelectorAll('[data-company-milestone-goal]');
     if(rows.length!==goals.length||Boolean(content.querySelector('#corporation-transition-card'))!==finalGoalsReady())renderGoalsPanel();
     content.querySelectorAll('[data-company-milestone-goal]').forEach((row,index)=>{
-      const goal=goals[index],icon=goal.ok?'✅':'⬜';
+      const goal=goals[index],icon=goal.ok?'check':'unchecked';
       row.classList.toggle('done',goal.ok);
-      if(row.firstElementChild.textContent!==icon)row.firstElementChild.textContent=icon;
+      if(row.firstElementChild.dataset.ceIcon!==icon){row.firstElementChild.innerHTML=freelancerIcon(icon);row.firstElementChild.dataset.ceIcon=icon;}
       if(row.lastElementChild.textContent!==goal.text)row.lastElementChild.textContent=goal.text;
     });
     const button=content.querySelector('#create-corporation');

@@ -64,6 +64,7 @@ const shapes = {
   'security-hole':'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM12 8v5m0 3h.1"/>',
   'enterprise-demo':'<rect x="8" y="3" width="8" height="13" rx="4"/><path d="M5 12a7 7 0 0 0 14 0M12 19v3m-4 0h8"/>',
   'integration-request':'<path d="M10 7V4m4 3V4M7 7h10v4a5 5 0 0 1-10 0zm5 9v5M2 12h2m16 0h2"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
   generic: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8"/>'
 };
 export const freelancerIcon = (name) => `<svg class="ce-vector-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${shapes[name] ?? shapes.generic}</svg>`;

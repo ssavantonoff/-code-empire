@@ -1,3 +1,5 @@
+import { bindCompanyVisualIcons } from './companyVisualIcons.js';
+import { freelancerIcon } from './freelancerIcons.js';
 import { STARTUP_GOALS } from '../game/earlyActions.js';
 import { cashReason, setActionAvailability } from './actionAvailability.js';
 const COMPANY_PRICE = 1_500_000;
@@ -33,6 +35,7 @@ export function bindCompanyUI(state) {
   const panel = $('#panel');
   const panelTitle = $('#panel-title');
   const panelContent = $('#panel-content');
+  bindCompanyVisualIcons(state,panelContent);
   const income = $('#income');
   const projectCard = $('#project-card');
   const projectName = $('#project-name');
@@ -77,7 +80,8 @@ export function bindCompanyUI(state) {
     document.querySelectorAll('.bottom-nav button').forEach(button => {
       const config = labels[button.dataset.tab];
       if (!config) return;
-      button.innerHTML = `${config[0]}<span>${config[1]}</span>`;
+      const markup = `${state.stage==='corporation'?config[0]:''}<span>${config[1]}</span>`;
+      if(button.innerHTML!==markup)button.innerHTML=markup;
       if(enabled && button.dataset.tab==='team')button.classList.remove('hidden');
     });
   }
@@ -87,7 +91,8 @@ export function bindCompanyUI(state) {
   function renderCompanyHud() {
     if (state.stage !== 'company') return;
     income.classList.remove('hidden');
-    income.textContent = `💵 +${fmt(state.companyNetIncomePerSecond)} ₽/сек`;
+    if(income.dataset.ceIcon!=='income'||!income.querySelector('.ce-vector-icon')){income.innerHTML=freelancerIcon('income')+'<span></span>';income.dataset.ceIcon='income';}
+    const value=`+${fmt(state.companyNetIncomePerSecond)} ₽/сек`;if(income.lastElementChild.textContent!==value)income.lastElementChild.textContent=value;
   }
 
   function injectCompanyTransition() {
@@ -97,10 +102,10 @@ export function bindCompanyUI(state) {
     const note = document.createElement('p');
     note.className = 'panel-note';
     note.id = 'company-transition-note';
-    note.innerHTML = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v${STARTUP_GOALS.productLevel} · ${fmt(STARTUP_GOALS.productUsers)} пользователей · ${fmt(STARTUP_GOALS.productIncomePerSecond)} ₽/сек с продукта · серверы на ${fmt(STARTUP_GOALS.serverCapacity)} мест · репутация ${state.reputation}% / ${STARTUP_GOALS.reputation}%.`;
+    note.innerHTML = ready ? 'Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v${STARTUP_GOALS.productLevel} · ${fmt(STARTUP_GOALS.productUsers)} пользователей · ${fmt(STARTUP_GOALS.productIncomePerSecond)} ₽/сек с продукта · серверы на ${fmt(STARTUP_GOALS.serverCapacity)} мест · репутация ${state.reputation}% / ${STARTUP_GOALS.reputation}%.`;
     const wrapper = document.createElement('div');
     wrapper.id = 'open-company-card';
-    wrapper.innerHTML = card(`<div class="item-main"><div class="item-icon">🏙️</div><div><strong>Открыть IT-компанию</strong><small>Новый офис, отделы и полноценная экономика бизнеса.</small></div></div><div class="item-actions"><b>${fmt(COMPANY_PRICE)} ₽</b><button id="open-company" ${(!ready || state.money < COMPANY_PRICE) ? 'disabled' : ''}>Открыть</button></div>`);
+    wrapper.innerHTML = card(`<div class="item-main"><div class="item-icon">${freelancerIcon('corporate')}</div><div><strong>Открыть IT-компанию</strong><small>Новый офис, отделы и полноценная экономика бизнеса.</small></div></div><div class="item-actions"><b>${fmt(COMPANY_PRICE)} ₽</b><button id="open-company" ${(!ready || state.money < COMPANY_PRICE) ? 'disabled' : ''}>Открыть</button></div>`);
     panelContent.append(note, wrapper);
     $('#open-company').onclick = openCompany;
     setActionAvailability($('#open-company'), !ready && (state.activeContract ? 'Сначала заверши текущий заказ.' : 'Выполни условия перехода выше.'), cashReason(state, COMPANY_PRICE));
@@ -113,7 +118,7 @@ export function bindCompanyUI(state) {
     const button = $('#open-company');
     if (button) setActionAvailability(button, !ready && (state.activeContract ? 'Сначала заверши текущий заказ.' : 'Выполни условия перехода выше.'), cashReason(state, COMPANY_PRICE));
     const note = $('#company-transition-note');
-    const text = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v${STARTUP_GOALS.productLevel} · ${fmt(STARTUP_GOALS.productUsers)} пользователей · ${fmt(STARTUP_GOALS.productIncomePerSecond)} ₽/сек с продукта · серверы на ${fmt(STARTUP_GOALS.serverCapacity)} мест · репутация ${state.reputation}% / ${STARTUP_GOALS.reputation}%.`;
+    const text = ready ? 'Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v${STARTUP_GOALS.productLevel} · ${fmt(STARTUP_GOALS.productUsers)} пользователей · ${fmt(STARTUP_GOALS.productIncomePerSecond)} ₽/сек с продукта · серверы на ${fmt(STARTUP_GOALS.serverCapacity)} мест · репутация ${state.reputation}% / ${STARTUP_GOALS.reputation}%.`;
     if (note && note.textContent !== text) note.textContent = text;
   }
 
@@ -229,7 +234,9 @@ export function bindCompanyUI(state) {
     activeBaseRewardMultiplier = state.companyContractRewardMultiplier;
     closeCompanyPanel();
     projectCard.classList.remove('hidden');
-    projectName.textContent = project.name;
+    projectName.classList.remove('ce-project-completed');
+    const displayName=project.name.replace(/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\s]+/u,'');
+    projectName.textContent = displayName;
     refreshActiveProjectMeta();
     projectProgress.style.width = '0%'; projectPercent.textContent = '0%';
     const duration = project.duration / state.speedMultiplier / state.companyContractSpeedMultiplier, startedAt = performance.now();
@@ -252,12 +259,12 @@ export function bindCompanyUI(state) {
       taskTimeBoost = 0;
       taskSalesBonus = 0;
       projectPercent.textContent = '100%';
-      projectName.textContent = `✅ ${project.name}`;
+      projectName.textContent = displayName; projectName.classList.add('ce-project-completed');
       projectMeta.textContent = `+${fmt(finalReward)} ₽ · +${project.rep}% репутации`;
-      window.dispatchEvent(new CustomEvent('project-complete'));
+      window.dispatchEvent(new CustomEvent('project-complete',{detail:{earned:finalReward}}));
       renderCompanyHud();
       setTimeout(() => {
-        if (companyProjectSession === session && projectName.textContent === `✅ ${project.name}`) projectCard.classList.add('hidden');
+        if (companyProjectSession === session && projectName.classList.contains('ce-project-completed')) projectCard.classList.add('hidden');
       }, 1100);
       if (!panel.classList.contains('hidden') && activeCompanyTab === 'work' && panelTitle.textContent === 'Контракты') renderCompanyWork();
     };
@@ -304,7 +311,7 @@ export function bindCompanyUI(state) {
   }, true);
 
   window.addEventListener('laptop-click', () => {
-    if (state.stage === 'company' && companyRunning) clickBoost += clickPower();
+    if (state.stage === 'company' && companyRunning) {clickBoost += clickPower();window.dispatchEvent(new CustomEvent('laptop-feedback'));}
   });
 
   window.addEventListener('company-task-reward', event => {

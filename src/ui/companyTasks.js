@@ -178,7 +178,7 @@ export function bindCompanyTasks(state) {
   function updateButton() {
     if (!tasksButton) return;
     const urgent = tasks.some(task => task.urgent && task.expiresAt > Date.now());
-    tasksButton.innerHTML = `📋<span>Задачи${tasks.length ? ` (${tasks.length})` : ''}${urgent ? ' !' : ''}</span>`;
+    tasksButton.innerHTML = `<span>Задачи${tasks.length ? ` (${tasks.length})` : ''}${urgent ? ' !' : ''}</span>`;
   }
 
   function setActiveNav() {

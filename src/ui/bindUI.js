@@ -48,9 +48,9 @@ const hasSeenEventByStage={freelancer:false,studio:false,startup:false};
 let refreshPanel = () => {};
 let activeEvent = null, projectSession = null;
 const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-const illustrated = stage => stage === 'freelancer' || stage === 'studio' || stage === 'startup';
+const illustrated = stage => stage === 'freelancer' || stage === 'studio' || stage === 'startup' || stage === 'company';
 const icon = (id, fallback) => illustrated(state.stage) ? freelancerIcon(id) : fallback;
-const setHudIcon = (node, id, label) => { if(node.dataset.ceIcon !== id){node.innerHTML=freelancerIcon(id)+'<span></span>';node.dataset.ceIcon=id;}setText(node.lastElementChild,label); };
+const setHudIcon = (node, id, label) => { if(node.dataset.ceIcon !== id||!node.querySelector('.ce-vector-icon')||!node.lastElementChild){node.innerHTML=freelancerIcon(id)+'<span></span>';node.dataset.ceIcon=id;}setText(node.lastElementChild,label); };
 // Decorative emoji are detached, not just drawn at font-size zero, in Freelancer.
 const navLabels = {office:'🏠',work:'📋',growth:'⬆️',team:'👥'};
 function syncFreelancerNavigation() {
@@ -84,14 +84,20 @@ function renderHud() {
   syncFreelancerNavigation();
   if(illustrated(state.stage)){setHudIcon(money,'wallet',`${fmt(state.money)} ₽`);setHudIcon(rep,'reputation',`${state.reputation}%`);}
   else {delete money.dataset.ceIcon;delete rep.dataset.ceIcon;setText(money, `💰 ${fmt(state.money)} ₽`);setText(rep, `⭐ ${state.reputation}%`);}
-  if (state.stage === 'company' || state.stage === 'corporation') return;
+  const chapter=document.querySelector('.freelancer-chapter');
+  if(chapter&&illustrated(state.stage)){
+    const labels={freelancer:['Фрилансер','Домашний офис'],studio:['Студия','Небольшая IT-студия'],startup:['Стартап','CodeFlow · собственный продукт'],company:['IT-компания','Отделы · Центр развития']};
+    const [title,subtitle]=labels[state.stage];setText(chapter.querySelector('strong'),title);setText(chapter.querySelector('span'),subtitle);
+    const button=$('#goals-button');if(!button.querySelector('.ce-vector-icon')){button.firstChild?.remove();button.insertAdjacentHTML('afterbegin',freelancerIcon('target'));}
+  }
+  if (state.stage === 'corporation') {const button=$('#goals-button'),old=button.querySelector('.ce-vector-icon');if(old){old.remove();button.insertAdjacentText('afterbegin','🎯 ');}return;}
+  if (state.stage === 'company') {idleBadge.classList.add('hidden');return;}
   const currentGoals = goals();
   setText(goalsShort, `${currentGoals.filter(goal => goal.ok).length}/${currentGoals.length}`);
   const goalsButton=$('#goals-button');if(illustrated(state.stage)){if(!goalsButton.querySelector('.ce-vector-icon')){goalsButton.firstChild?.remove();goalsButton.insertAdjacentHTML('afterbegin',freelancerIcon('target'));}setHudIcon(idleBadge,'automation','Автоматизация · +50 ₽/сек');}else {const old=goalsButton.querySelector('.ce-vector-icon');if(old){old.remove();goalsButton.insertAdjacentText('afterbegin','🎯 ');}}
   income.classList.toggle('hidden', state.stage === 'freelancer');
   const rate = state.stage === 'startup' ? state.totalIncomePerSecond : state.totalStudioIncomePerSecond;
   if(illustrated(state.stage))setHudIcon(income,'income',`+${fmt(rate)} ₽/сек`);else{delete income.dataset.ceIcon;setText(income, `💵 +${fmt(rate)} ₽/сек`);}
-  const chapter=document.querySelector('.freelancer-chapter');if(chapter&&illustrated(state.stage)){const studio=state.stage==='studio',startup=state.stage==='startup';setText(chapter.children[0],startup?'ГЛАВА 03 / 05':studio?'ГЛАВА 02 / 05':'ГЛАВА 01 / 05');setText(chapter.children[1],startup?'Стартап':studio?'Студия':'Фрилансер');setText(chapter.children[2],startup?'CodeFlow · собственный продукт':studio?'Небольшая IT-студия':'Домашний офис');}
   idleBadge.classList.toggle('hidden', !(state.stage === 'freelancer' && state.automation));
   document.querySelectorAll('.stage-only').forEach(node => node.classList.toggle('hidden', state.stage === 'freelancer'));
 }
@@ -275,7 +281,7 @@ function renderGoals() {
     : stage === 'studio'
       ? { icon: '🚀', title: 'Создать стартап', price: STARTUP_PRICE, label: 'Создать', next: 'startup', buy: () => state.fundStartup(STARTUP_PRICE) }
       : null;
-  panelContent.innerHTML = `<div class="goal-hero"><span>${icon('corporate',transition?.icon ?? '📈')}</span><div><small>${transition ? 'Следующий этап' : 'Глава 3'}</small><h3>${transition?.title ?? 'Масштабировать стартап'}</h3></div></div><div class="goal-list">${goals().map(() => '<div class="goal"><i></i> <span></span></div>').join('')}</div>${transition ? card(`<div class="item-main"><strong>${transition.title}</strong></div><div class="item-actions"><b>${fmt(transition.price)} ₽</b><button data-stage-transition>${transition.label}</button></div>`) : '<p class="panel-note" data-startup-goals-note></p>'}`;
+  panelContent.innerHTML = `<div class="goal-hero"><span>${icon('corporate',transition?.icon ?? '📈')}</span><div><small>${transition ? 'Следующий этап' : 'Стартап'}</small><h3>${transition?.title ?? 'Масштабировать стартап'}</h3></div></div><div class="goal-list">${goals().map(() => '<div class="goal"><i></i> <span></span></div>').join('')}</div>${transition ? card(`<div class="item-main"><strong>${transition.title}</strong></div><div class="item-actions"><b>${fmt(transition.price)} ₽</b><button data-stage-transition>${transition.label}</button></div>`) : '<p class="panel-note" data-startup-goals-note></p>'}`;
   const rows = [...panelContent.querySelectorAll('.goal')];
   const note = panelContent.querySelector('[data-startup-goals-note]');
   const refreshButton = transition && bindAction(panelContent.querySelector('[data-stage-transition]'), () => [

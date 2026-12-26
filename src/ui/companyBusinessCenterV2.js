@@ -34,7 +34,8 @@ export function bindCompanyBusinessCenter(state){
   const icon=unlocked()||unlockReady()?'📡':'🔒';
   if(navButton.dataset.centerIcon!==icon){
    navButton.dataset.centerIcon=icon;
-   navButton.innerHTML=`${icon}<span>Центр</span>`;
+   navButton.innerHTML='<span>Центр</span>';
+   navButton.dataset.centerLocked=String(icon==='🔒');
   }
  }
  function setMiniGameBusy(value){if(value){previousTaskMarker=panel.dataset.companyTaskActive||'false';panel.dataset.companyTaskActive='true';panel.dataset.companyBusinessActive='true';}else{panel.dataset.companyTaskActive=previousTaskMarker;panel.dataset.companyBusinessActive='false';}}
