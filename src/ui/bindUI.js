@@ -48,12 +48,13 @@ const hasSeenEventByStage={freelancer:false,studio:false,startup:false};
 let refreshPanel = () => {};
 let activeEvent = null, projectSession = null;
 const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-const icon = (id, fallback) => state.stage === 'freelancer' ? freelancerIcon(id) : fallback;
+const illustrated = stage => stage === 'freelancer' || stage === 'studio';
+const icon = (id, fallback) => illustrated(state.stage) ? freelancerIcon(id) : fallback;
 const setHudIcon = (node, id, label) => { if(node.dataset.ceIcon !== id){node.innerHTML=freelancerIcon(id)+'<span></span>';node.dataset.ceIcon=id;}setText(node.lastElementChild,label); };
 // Decorative emoji are detached, not just drawn at font-size zero, in Freelancer.
 const navLabels = {office:'🏠',work:'📋',growth:'⬆️',team:'👥'};
 function syncFreelancerNavigation() {
-  const freelancer=state.stage==='freelancer';
+  const freelancer=illustrated(state.stage);
   for(const button of document.querySelectorAll('.bottom-nav button')){
     const leading=button.firstChild;
     if(freelancer && leading?.nodeType===3 && leading.textContent.trim())leading.remove();
@@ -81,15 +82,16 @@ function enterStageEventCooldown(){resetEventTimer(!hasSeenEventByStage[state.st
 function pickRandomEvent(){const stage=state.stage,pool=RANDOM_EVENTS[stage]||[];if(!pool.length)return null;const seen=seenEventsByStage[stage];if(seen.size>=pool.length)seen.clear();let candidates=pool.filter(e=>!seen.has(e.id));if(candidates.length>1&&lastEventByStage[stage])candidates=candidates.filter(e=>e.id!==lastEventByStage[stage]);if(!candidates.length)candidates=pool.filter(e=>e.id!==lastEventByStage[stage]);const event=candidates[Math.floor(Math.random()*candidates.length)];seen.add(event.id);lastEventByStage[stage]=event.id;return event}
 function renderHud() {
   syncFreelancerNavigation();
-  if(state.stage==='freelancer'){setHudIcon(money,'wallet',`${fmt(state.money)} ₽`);setHudIcon(rep,'reputation',`${state.reputation}%`);}
+  if(illustrated(state.stage)){setHudIcon(money,'wallet',`${fmt(state.money)} ₽`);setHudIcon(rep,'reputation',`${state.reputation}%`);}
   else {delete money.dataset.ceIcon;delete rep.dataset.ceIcon;setText(money, `💰 ${fmt(state.money)} ₽`);setText(rep, `⭐ ${state.reputation}%`);}
   if (state.stage === 'company' || state.stage === 'corporation') return;
   const currentGoals = goals();
   setText(goalsShort, `${currentGoals.filter(goal => goal.ok).length}/${currentGoals.length}`);
-  const goalsButton=$('#goals-button');if(state.stage==='freelancer'){if(!goalsButton.querySelector('.ce-vector-icon')){goalsButton.firstChild?.remove();goalsButton.insertAdjacentHTML('afterbegin',freelancerIcon('target'));}setHudIcon(idleBadge,'automation','Автоматизация · +50 ₽/сек');}else {const old=goalsButton.querySelector('.ce-vector-icon');if(old){old.remove();goalsButton.insertAdjacentText('afterbegin','🎯 ');}}
+  const goalsButton=$('#goals-button');if(illustrated(state.stage)){if(!goalsButton.querySelector('.ce-vector-icon')){goalsButton.firstChild?.remove();goalsButton.insertAdjacentHTML('afterbegin',freelancerIcon('target'));}setHudIcon(idleBadge,'automation','Автоматизация · +50 ₽/сек');}else {const old=goalsButton.querySelector('.ce-vector-icon');if(old){old.remove();goalsButton.insertAdjacentText('afterbegin','🎯 ');}}
   income.classList.toggle('hidden', state.stage === 'freelancer');
   const rate = state.stage === 'startup' ? state.totalIncomePerSecond : state.totalStudioIncomePerSecond;
-  setText(income, `💵 +${fmt(rate)} ₽/сек`);
+  if(illustrated(state.stage))setHudIcon(income,'income',`+${fmt(rate)} ₽/сек`);else{delete income.dataset.ceIcon;setText(income, `💵 +${fmt(rate)} ₽/сек`);}
+  const chapter=document.querySelector('.freelancer-chapter');if(chapter&&illustrated(state.stage)){const studio=state.stage==='studio';setText(chapter.children[0],studio?'ГЛАВА 02 / 05':'ГЛАВА 01 / 05');setText(chapter.children[1],studio?'Студия':'Фрилансер');setText(chapter.children[2],studio?'Небольшая IT-студия':'Домашний офис');}
   idleBadge.classList.toggle('hidden', !(state.stage === 'freelancer' && state.automation));
   document.querySelectorAll('.stage-only').forEach(node => node.classList.toggle('hidden', state.stage === 'freelancer'));
 }
@@ -111,7 +113,7 @@ function bindAction(button, requirements, perform) {
 }
 
 function renderUpgradeList(upgrades, intro, studio = false) {
-  const hero = studio ? '<div class="goal-hero"><span>🏢</span><div><small>Развитие студии</small><h3>Строй бизнес, а не только команду</h3></div></div>' : '';
+  const hero = studio ? `<div class="goal-hero"><span>${icon('corporate','🏢')}</span><div><small>Развитие студии</small><h3>Строй бизнес, а не только команду</h3></div></div>` : '';
   const stage = state.stage;
   panelContent.innerHTML = `${hero}<p class="panel-note">${intro}</p><div class="card-list">${upgrades.map(u =>
     card(`<div class="item-main"><div class="item-icon">${icon(u.id,u.icon)}</div><div><strong>${u.name}</strong><small>${u.text}</small></div></div><div class="item-actions"><b data-price></b><button data-upgrade="${u.id}"></button></div>`)
@@ -134,7 +136,7 @@ function renderUpgradeList(upgrades, intro, studio = false) {
 
 function showFireConfirm(member, offer) {
   const lost = [member.income ? `−${fmt(member.income)} ₽/сек` : null, member.speedBonus ? `−${Math.round(member.speedBonus * 100)}% скорости` : null, member.rewardBonus ? `−${Math.round(member.rewardBonus * 100)}% награды` : null].filter(Boolean).join(' · ');
-  panelContent.innerHTML = `<div class="confirm-card"><div class="confirm-icon">⚠️</div><h3>Уволить ${member.name}?</h3><p>Сотруднику нужно выплатить выходное пособие <b>${fmt(offer.price)} ₽</b>.</p><small>${lost ? `После увольнения: ${lost}` : 'Рабочее место освободится.'}</small><div class="confirm-actions"><button id="cancel-fire">Отмена</button><button id="confirm-fire" class="danger-action">Уволить</button></div></div>`;
+  panelContent.innerHTML = `<div class="confirm-card"><div class="confirm-icon">${icon('warning','⚠️')}</div><h3>Уволить ${member.name}?</h3><p>Сотруднику нужно выплатить выходное пособие <b>${fmt(offer.price)} ₽</b>.</p><small>${lost ? `После увольнения: ${lost}` : 'Рабочее место освободится.'}</small><div class="confirm-actions"><button id="cancel-fire">Отмена</button><button id="confirm-fire" class="danger-action">Уволить</button></div></div>`;
   $('#cancel-fire').onclick = renderTeam;
   const refresh = bindAction($('#confirm-fire'), () => [
     staffOffer(state, member.role, true)?.count !== offer.count && 'Состав команды изменился.',
@@ -154,8 +156,8 @@ function renderTeam() {
   const stageNote = state.stage === 'studio'
     ? 'Senior и маркетолог откроются после запуска стартапа.'
     : 'В стартапе доступны 12 рабочих мест и специализированные роли.';
-  panelContent.innerHTML = `<div class="team-summary"><span>👥 Сотрудники: <b data-team-count></b></span><span>💵 Команда: <b data-team-income></b></span></div><p class="panel-note">${stageNote}</p><div class="card-list">${members.map(member =>
-    card(`<div class="item-main"><div class="item-icon">${member.icon}</div><div><strong data-role-name></strong><small>${member.text}</small><small data-severance></small></div></div><div class="item-actions"><b data-price></b><button data-hire-role="${member.role}">Нанять</button><button class="danger-action" data-fire-role="${member.role}">Уволить</button></div>`)
+  panelContent.innerHTML = `<div class="team-summary"><span>${icon('team','👥')} Сотрудники: <b data-team-count></b></span><span>${icon('income','💵')} Команда: <b data-team-income></b></span></div><p class="panel-note">${stageNote}</p><div class="card-list">${members.map(member =>
+    card(`<div class="item-main"><div class="item-icon">${icon(member.role,member.icon)}</div><div><strong data-role-name></strong><small>${member.text}</small><small data-severance></small></div></div><div class="item-actions"><b data-price></b><button data-hire-role="${member.role}">Нанять</button><button class="danger-action" data-fire-role="${member.role}">Уволить</button></div>`)
   ).join('')}</div>`;
   const count = panelContent.querySelector('[data-team-count]');
   const incomeLabel = panelContent.querySelector('[data-team-income]');
@@ -245,7 +247,7 @@ function projectReasons(project) { return projectRequirements(state, project); }
 function renderWork() {
   panelTitle.textContent = state.stage === 'freelancer' ? 'Работа' : state.stage === 'startup' ? 'Контракты стартапа' : 'Контракты студии';
   if (running) {
-    panelContent.innerHTML = `<div class="goal-hero"><span>${icon('laptop2','💻')}</span><div><small>Проект уже выполняется</small><h3>Сначала заверши текущий заказ</h3></div></div><p class="panel-note">Нажимай на любой ноутбук в офисе, чтобы ускорять текущий проект.</p>${state.stage === 'freelancer' ? '<p class="panel-note ce-active-progress">Прогресс: <b data-active-progress></b></p>' : ''}`;
+    panelContent.innerHTML = `<div class="goal-hero"><span>${icon('laptop2','💻')}</span><div><small>Проект уже выполняется</small><h3>Сначала заверши текущий заказ</h3></div></div><p class="panel-note">Нажимай на любой ноутбук в офисе, чтобы ускорять текущий проект.</p>${illustrated(state.stage) ? '<p class="panel-note ce-active-progress">Прогресс: <b data-active-progress></b></p>' : ''}`;
     const activeProgress=panelContent.querySelector('[data-active-progress]');if(activeProgress)setText(activeProgress,projectPercent.textContent);
     return;
   }
@@ -291,7 +293,7 @@ function renderGoals() {
     const current = goals();
     rows.forEach((row, index) => {
       row.classList.toggle('done', current[index].ok);
-      if(stage==='freelancer'){const key=current[index].ok?'check':'unchecked';if(row.firstElementChild.dataset.ceIcon!==key){row.firstElementChild.innerHTML=freelancerIcon(key);row.firstElementChild.dataset.ceIcon=key;}}else setText(row.firstElementChild, current[index].ok ? '✅' : '⬜');
+      if(illustrated(stage)){const key=current[index].ok?'check':'unchecked';if(row.firstElementChild.dataset.ceIcon!==key){row.firstElementChild.innerHTML=freelancerIcon(key);row.firstElementChild.dataset.ceIcon=key;}}else setText(row.firstElementChild, current[index].ok ? '✅' : '⬜');
       setText(row.lastElementChild, current[index].text);
     });
     if (note) setText(note, current.every(goal => goal.ok) ? 'Базовые цели стартапа выполнены.' : 'Развивай продукт, инфраструктуру и аудиторию.');
@@ -392,7 +394,7 @@ function beginProject(project) {
   clickBoost = 0;
   projectCard.classList.remove('hidden');
   idleBadge.classList.toggle('hidden', !(state.stage === 'freelancer' && state.automation));
-  const displayName=stage==='freelancer'?stripLeadingIcon(project.name):project.name;
+  const displayName=illustrated(stage)?stripLeadingIcon(project.name):project.name;
   projectName.textContent = displayName;projectName.classList.remove('ce-project-completed');
   projectMeta.textContent = `${fmt(project.reward)} ₽ · +${project.rep}% репутации${project.eventProject ? ' · случайный заказ' : ''}`;
   progress.style.width = '0%';
@@ -405,7 +407,7 @@ function beginProject(project) {
     const value = Math.min(1, (now - startedAt + clickBoost) / duration);
     progress.style.width = `${value * 100}%`;
     projectPercent.textContent = `${Math.floor(value * 100)}%`;
-    if(stage==='freelancer'){const activeProgress=panelContent.querySelector('[data-active-progress]');if(activeProgress)setText(activeProgress,projectPercent.textContent);}
+    if(illustrated(stage)){const activeProgress=panelContent.querySelector('[data-active-progress]');if(activeProgress)setText(activeProgress,projectPercent.textContent);}
     if (value < 1) {
       requestAnimationFrame(frame);
       return;
@@ -416,8 +418,8 @@ function beginProject(project) {
       return;
     }
     running = false;
-    const completedName=stage==='freelancer'?displayName:`✅ ${project.name}`;
-    projectName.textContent = completedName;projectName.classList.toggle('ce-project-completed',stage==='freelancer');
+    const completedName=illustrated(stage)?displayName:`✅ ${project.name}`;
+    projectName.textContent = completedName;projectName.classList.toggle('ce-project-completed',illustrated(stage));
     projectMeta.textContent = `+${fmt(earned)} ₽ · +${project.rep}% репутации`;
     window.dispatchEvent(new CustomEvent('project-complete', { detail: { earned } }));
     renderHud();

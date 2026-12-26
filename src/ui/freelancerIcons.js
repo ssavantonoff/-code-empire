@@ -24,6 +24,20 @@ const shapes = {
   check: '<path d="m5 12 4 4L19 6"/>',
   unchecked: '<rect x="4" y="4" width="16" height="16" rx="4"/>',
   warning: '<path d="m12 3 10 18H2zM12 9v5m0 3h.1"/>',
+  income:'<path d="M3 18h18M5 15l4-5 4 3 6-8M15 5h4v4"/>',
+  team:'<circle cx="8" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2 20v-3a6 6 0 0 1 12 0v3m2-6a4 4 0 0 1 5 4v2"/>',
+  junior:'<circle cx="12" cy="7" r="3"/><path d="M5 20v-3a7 7 0 0 1 14 0v3M9 17l-2 2m8-2 2 2"/>',
+  middle:'<circle cx="12" cy="7" r="3"/><path d="M5 20v-3a7 7 0 0 1 14 0v3m-10-4 3 3 3-3"/>',
+  pm:'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 3h6v4H9m-1 6 2 2 5-5m-6 7h6"/>',
+  'small-business':'<path d="M3 8l2-4h14l2 4v3H3zM5 11v9h14v-9M9 20v-6h6v6"/>',
+  'studio-shop':'<path d="M3 4h2l2 11h11l3-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  'company-service':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-14 3h5m-5 4h9"/>',
+  'enterprise-system':'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16m-12-9h2m-2 6h2m-2 6h2"/>',
+  'studio-crm':'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16v-1a3 3 0 0 1 6 0v1m3-5h4m-4 4h4"/>',
+  'studio-ads':'<path d="m3 10 5 1 12-6v14L8 13l-5 1zm4 4 2 6h3l-2-5"/>',
+  'studio-processes':'<path d="M4 4h6v6H4zm10 10h6v6h-6zM10 7h7v7M7 10v7h7"/>',
+  'studio-cloud':'<path d="M6 18a4 4 0 0 1 0-8 6 6 0 0 1 11-2 5 5 0 0 1 0 10z"/>',
+  'studio-sales':'<rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 3v3M7 12h2m6 0h2M8 16h8"/>',
   generic: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8"/>'
 };
 export const freelancerIcon = (name) => `<svg class="ce-vector-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${shapes[name] ?? shapes.generic}</svg>`;
