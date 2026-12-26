@@ -1,3 +1,4 @@
+import { STARTUP_GOALS } from '../game/earlyActions.js';
 import { cashReason, setActionAvailability } from './actionAvailability.js';
 const COMPANY_PRICE = 1_500_000;
 
@@ -77,6 +78,7 @@ export function bindCompanyUI(state) {
       const config = labels[button.dataset.tab];
       if (!config) return;
       button.innerHTML = `${config[0]}<span>${config[1]}</span>`;
+      if(enabled && button.dataset.tab==='team')button.classList.remove('hidden');
     });
   }
 
@@ -95,13 +97,13 @@ export function bindCompanyUI(state) {
     const note = document.createElement('p');
     note.className = 'panel-note';
     note.id = 'company-transition-note';
-    note.innerHTML = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v4 · 3 000 пользователей · 2 000 ₽/сек с продукта · серверы на 5 000 мест · репутация ${state.reputation}% / 70%.`;
+    note.innerHTML = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v${STARTUP_GOALS.productLevel} · ${fmt(STARTUP_GOALS.productUsers)} пользователей · ${fmt(STARTUP_GOALS.productIncomePerSecond)} ₽/сек с продукта · серверы на ${fmt(STARTUP_GOALS.serverCapacity)} мест · репутация ${state.reputation}% / ${STARTUP_GOALS.reputation}%.`;
     const wrapper = document.createElement('div');
     wrapper.id = 'open-company-card';
     wrapper.innerHTML = card(`<div class="item-main"><div class="item-icon">🏙️</div><div><strong>Открыть IT-компанию</strong><small>Новый офис, отделы и полноценная экономика бизнеса.</small></div></div><div class="item-actions"><b>${fmt(COMPANY_PRICE)} ₽</b><button id="open-company" ${(!ready || state.money < COMPANY_PRICE) ? 'disabled' : ''}>Открыть</button></div>`);
     panelContent.append(note, wrapper);
     $('#open-company').onclick = openCompany;
-    setActionAvailability($('#open-company'), !ready && 'Выполни условия перехода выше.', cashReason(state, COMPANY_PRICE));
+    setActionAvailability($('#open-company'), !ready && (state.activeContract ? 'Сначала заверши текущий заказ.' : 'Выполни условия перехода выше.'), cashReason(state, COMPANY_PRICE));
   }
 
   function refreshCompanyTransitionButton() {
@@ -109,9 +111,9 @@ export function bindCompanyUI(state) {
     injectCompanyTransition();
     const ready = startupRequirementsReady();
     const button = $('#open-company');
-    if (button) setActionAvailability(button, !ready && 'Выполни условия перехода выше.', cashReason(state, COMPANY_PRICE));
+    if (button) setActionAvailability(button, !ready && (state.activeContract ? 'Сначала заверши текущий заказ.' : 'Выполни условия перехода выше.'), cashReason(state, COMPANY_PRICE));
     const note = $('#company-transition-note');
-    const text = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v4 · 3 000 пользователей · 2 000 ₽/сек с продукта · серверы на 5 000 мест · репутация ${state.reputation}% / 70%.`;
+    const text = ready ? '✅ Стартап готов к масштабированию. Осталось подготовить капитал.' : `Для перехода нужны: CodeFlow v${STARTUP_GOALS.productLevel} · ${fmt(STARTUP_GOALS.productUsers)} пользователей · ${fmt(STARTUP_GOALS.productIncomePerSecond)} ₽/сек с продукта · серверы на ${fmt(STARTUP_GOALS.serverCapacity)} мест · репутация ${state.reputation}% / ${STARTUP_GOALS.reputation}%.`;
     if (note && note.textContent !== text) note.textContent = text;
   }
 
@@ -217,6 +219,7 @@ export function bindCompanyUI(state) {
   function beginCompanyProject(project) {
     if (companyRunning) return false;
     companyRunning = true;
+    if(!state.startTimedContract()){companyRunning=false;return false;}
     activeProject = project;
     clickBoost = 0;
     taskTimeBoost = pendingTaskTimeBoost;
@@ -234,6 +237,7 @@ export function bindCompanyUI(state) {
     companyProjectSession = session;
     const frame = now => {
       if (!companyRunning || companyProjectSession !== session) return;
+      if(state.stage!=='company'){companyRunning=false;companyProjectSession=null;activeProject=null;projectCard.classList.add('hidden');return;}
       const value = Math.min(1, (now - startedAt + clickBoost + taskTimeBoost) / duration);
       projectProgress.style.width = `${value * 100}%`; projectPercent.textContent = `${Math.floor(value * 100)}%`;
       if (value < 1) return requestAnimationFrame(frame);

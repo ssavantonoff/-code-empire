@@ -71,9 +71,9 @@ test('Studio reload restores roles, bonuses, income and eligibility to fund Star
 
 test('Startup reload preserves funded state, users, server capacity, upgrades and Company eligibility', t => {
   const state = startup(fresh(t));
-  for (const price of [120_000, 220_000]) assert.equal(state.upgradeServers(price, 2_000), true);
-  for (const [price, users, income] of [[80_000,250,200],[160_000,500,400],[280_000,750,600]]) assert.equal(state.upgradeProduct({price, users, income}), true);
-  for (const [price, users, income] of [[60_000,400,150],[120_000,800,300],[210_000,1200,450]]) assert.equal(state.runMarketing(price, users, income), true);
+  for (const price of [120_000, 220_000, 350_000]) assert.equal(state.upgradeServers(price, 2_000), true);
+  for (const [price, users, income] of [[80_000,250,200],[160_000,500,400],[280_000,750,600],[450_000,1100,900]]) assert.equal(state.upgradeProduct({price, users, income}), true);
+  for (const [price, users, income] of [[60_000,400,150],[120_000,800,300],[210_000,1200,450],[340_000,1600,650]]) assert.equal(state.runMarketing(price, users, income), true);
   state.setReputation(70);
   const result = new GameState();
   sameFields(result, state, ['stage','money','startupFunded','employeeLimit','productLevel','productUsers','productIncomePerSecond','serverLevel','serverCapacity','marketingLevel','totalIncomePerSecond']);

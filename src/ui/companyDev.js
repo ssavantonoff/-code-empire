@@ -1,3 +1,4 @@
+import { STARTUP_GOALS } from '../game/earlyActions.js';
 const STARTUP_PRICE=300_000,COMPANY_PRICE=1_500_000,CORPORATION_PRICE=15_000_000;
 const SPECIAL=['company-rnd-lab','company-promotion-department','company-capacity-reserve'];
 
@@ -24,7 +25,7 @@ export function bindCompanyDev(state){
     if(state.stage==='freelancer')state.openStudio(0,true);
     if(state.stage==='studio'){state.money+=STARTUP_PRICE;state.fundStartup(STARTUP_PRICE,true);}
     if(state.stage!=='startup')return;
-    state.productLevel=Math.max(state.productLevel,4);state.productUsers=Math.max(state.productUsers,3000);state.productIncomePerSecond=Math.max(state.productIncomePerSecond,2000);state.serverCapacity=Math.max(state.serverCapacity,5000);state.setReputation(Math.max(state.reputation,70),false);state.money+=COMPANY_PRICE;
+    for(const [key,target] of Object.entries(STARTUP_GOALS))state[key]=Math.max(state[key],target);state.serverLevel=state.maxServerLevel;state.money+=COMPANY_PRICE;
     if(!state.openCompany(COMPANY_PRICE))return;
     document.querySelector('#panel')?.classList.add('hidden');document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='office'));
     window.dispatchEvent(new CustomEvent('stage-change',{detail:'company'}));window.dispatchEvent(new CustomEvent('team-change',{detail:0}));

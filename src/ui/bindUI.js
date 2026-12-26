@@ -1,35 +1,6 @@
-import { STAFF, STARTUP_PRICE, STUDIO_PRICE, staffOffer, startupOffer } from '../game/earlyActions.js';
+import { STAFF, STARTUP_PRICE, STUDIO_PRICE, staffOffer, startupOffer, FREELANCER_PROJECTS, STUDIO_PROJECTS, STARTUP_PROJECTS, FREELANCER_UPGRADES, STUDIO_UPGRADES, STARTUP_GOALS, projectRequirements, earlyPassiveIncomeRate } from '../game/earlyActions.js';
 import { cashReason, formatAmount as fmt, hireReasons, serverReason, setActionAvailability } from './actionAvailability.js';
 
-const FREELANCER_PROJECTS=[
-{id:'bug',name:'Исправить баг',duration:5000,reward:300,rep:2,unlock:0,icon:'🐛'},
-{id:'landing',name:'Лендинг для пиццерии',duration:10000,reward:500,rep:3,unlock:1,icon:'🍕'},
-{id:'card',name:'Сайт-визитка',duration:15000,reward:800,rep:4,unlock:2,icon:'🌐'},
-{id:'corporate',name:'Корпоративный сайт',duration:25000,reward:1500,rep:6,unlock:5,icon:'🏢'},
-{id:'shop',name:'Интернет-магазин',duration:40000,reward:3000,rep:8,unlock:8,icon:'🛒'}];
-const STUDIO_PROJECTS=[
-{id:'small-business',name:'Сайт для малого бизнеса',duration:20000,reward:8000,rep:2,icon:'🏪'},
-{id:'studio-shop',name:'Интернет-магазин',duration:30000,reward:15000,rep:3,icon:'🛒'},
-{id:'company-service',name:'Сервис для компании',duration:45000,reward:25000,rep:4,icon:'⚙️'},
-{id:'enterprise-system',name:'Корпоративная система',duration:60000,reward:40000,rep:6,icon:'🏢'}];
-const STARTUP_PROJECTS=[
-{id:'startup-audit',name:'Аудит продукта для стартапа',duration:35000,reward:70000,rep:2,icon:'🔎',minProductLevel:1},
-{id:'api-integration',name:'API-интеграция для сервиса',duration:50000,reward:120000,rep:3,icon:'🔌',minProductLevel:2},
-{id:'corporate-migration',name:'Миграция корпоративной системы',duration:65000,reward:200000,rep:4,icon:'☁️',minProductLevel:2},
-{id:'cloud-platform',name:'Облачная платформа для бизнеса',duration:85000,reward:320000,rep:6,icon:'🛰️',minProductLevel:3},
-{id:'enterprise-rollout',name:'Enterprise-внедрение',duration:110000,reward:500000,rep:8,icon:'🏙️',minProductLevel:4}];
-const FREELANCER_UPGRADES=[
-{id:'laptop2',icon:'💻',name:'Подержанный ноутбук',price:1500,text:'+25% скорости',effect:s=>s.speedMultiplier*=1.25},
-{id:'dev1',icon:'⚡',name:'Навык разработки',price:1000,text:'+10% скорости',effect:s=>s.speedMultiplier*=1.10},
-{id:'experience1',icon:'🧠',name:'Опыт',price:1500,text:'+10% награды',effect:s=>s.rewardMultiplier*=1.10},
-{id:'monitor',icon:'🖥️',name:'Второй монитор',price:2500,text:'+15% скорости',effect:s=>s.speedMultiplier*=1.15},
-{id:'automation',icon:'🤖',name:'Автоматизация',price:7500,text:'+50 ₽/сек, пока нет активного заказа',effect:s=>s.automation=true}];
-const STUDIO_UPGRADES=[
-{id:'studio-crm',icon:'📊',name:'CRM для клиентов',price:20000,text:'+10% к награде за контракты',effect:s=>s.rewardMultiplier*=1.10},
-{id:'studio-ads',icon:'📣',name:'Реклама студии',price:30000,text:'+200 ₽/сек пассивного дохода',effect:s=>s.studioIncomePerSecond+=200},
-{id:'studio-processes',icon:'⚙️',name:'Процессы разработки',price:45000,text:'+15% к скорости контрактов',effect:s=>s.speedMultiplier*=1.15},
-{id:'studio-cloud',icon:'☁️',name:'Облачные серверы',price:60000,text:'+300 ₽/сек пассивного дохода',effect:s=>s.studioIncomePerSecond+=300},
-{id:'studio-sales',icon:'🤖',name:'Автоматизация отдела продаж',price:100000,text:'+500 ₽/сек пассивного дохода',effect:s=>s.studioIncomePerSecond+=500}];
 const RANDOM_EVENTS={
 freelancer:[
 {id:'urgent-fix',icon:'🔥',title:'Срочный заказ',text:'Постоянному клиенту нужно быстро исправить критический баг.',choices:[{label:'Взяться за заказ',project:{id:'event-urgent-fix',name:'🔥 Срочный критический баг',duration:18000,reward:1800,rep:4}},{label:'Отказаться',effect:()=>{},result:'Без последствий'}]},
@@ -72,7 +43,13 @@ const currentProjects=()=>state.stage==='freelancer'?FREELANCER_PROJECTS:state.s
 const availableStaff=()=>STAFF.filter(m=>m.stages.includes(state.stage));
 const freelancerGoals=()=>[{ok:state.completedProjects>=10,text:`Выполнить 10 проектов (${Math.min(state.completedProjects,10)}/10)`},{ok:state.automation,text:'Настроить автоматизацию'},{ok:state.reputation>=60,text:`Репутация ${state.reputation}% / 60%`},{ok:state.money>=STUDIO_PRICE,text:`Накопить ${fmt(STUDIO_PRICE)} ₽ (${fmt(state.money)}/${fmt(STUDIO_PRICE)})`}];
 const studioGoals=()=>[{ok:state.juniors>=3,text:`Нанять 3 Junior-разработчиков (${state.juniors}/3)`},{ok:state.reputation>=65,text:`Репутация ${state.reputation}% / 65%`},{ok:state.money>=500000,text:`Накопить 500 000 ₽ (${fmt(state.money)}/500 000)`},{ok:state.purchases.has('studio-sales'),text:'Автоматизировать отдел продаж'}];
-const startupGoals=()=>[{ok:state.productLevel>=4,text:`Развить продукт до версии 4 (${state.productLevel}/4)`},{ok:state.productUsers>=3000,text:`Привлечь 3 000 пользователей (${fmt(state.productUsers)}/3 000)`},{ok:state.serverCapacity>=5000,text:`Поднять серверы до 5 000 мест (${fmt(state.serverCapacity)}/5 000)`},{ok:state.productIncomePerSecond>=2000,text:`Доход продукта 2 000 ₽/сек (+${fmt(state.productIncomePerSecond)})`},{ok:state.reputation>=70,text:`Репутация ${state.reputation}% / 70%`}];
+const startupGoals=()=>[
+  {ok:state.productLevel>=STARTUP_GOALS.productLevel,text:`Развить продукт до версии ${STARTUP_GOALS.productLevel} (${state.productLevel}/${STARTUP_GOALS.productLevel})`},
+  {ok:state.productUsers>=STARTUP_GOALS.productUsers,text:`Привлечь ${fmt(STARTUP_GOALS.productUsers)} пользователей (${fmt(state.productUsers)}/${fmt(STARTUP_GOALS.productUsers)})`},
+  {ok:state.serverCapacity>=STARTUP_GOALS.serverCapacity,text:`Поднять серверы до ${fmt(STARTUP_GOALS.serverCapacity)} мест (${fmt(state.serverCapacity)}/${fmt(STARTUP_GOALS.serverCapacity)})`},
+  {ok:state.productIncomePerSecond>=STARTUP_GOALS.productIncomePerSecond,text:`Доход продукта ${fmt(STARTUP_GOALS.productIncomePerSecond)} ₽/сек (+${fmt(state.productIncomePerSecond)})`},
+  {ok:state.reputation>=STARTUP_GOALS.reputation,text:`Репутация ${state.reputation}% / ${STARTUP_GOALS.reputation}%`}
+];
 const goals=()=>state.stage==='freelancer'?freelancerGoals():state.stage==='studio'?studioGoals():startupGoals();
 const card=html=>`<div class="item-card">${html}</div>`;
 function randomEventDelay(){return 90000+Math.random()*90000}
@@ -89,7 +66,7 @@ function renderHud() {
   income.classList.toggle('hidden', state.stage === 'freelancer');
   const rate = state.stage === 'startup' ? state.totalIncomePerSecond : state.totalStudioIncomePerSecond;
   setText(income, `💵 +${fmt(rate)} ₽/сек`);
-  idleBadge.classList.toggle('hidden', !(state.stage === 'freelancer' && state.automation && !running));
+  idleBadge.classList.toggle('hidden', !(state.stage === 'freelancer' && state.automation));
   document.querySelectorAll('.stage-only').forEach(node => node.classList.toggle('hidden', state.stage === 'freelancer'));
 }
 function watchPanel(refresh) {
@@ -214,13 +191,13 @@ function renderStartupGrowth() {
       const offer = startupOffer(state, track.kind);
       if (!offer) return ['Достигнут максимальный уровень.'];
       if (offer.level !== shownLevel) return ['Следующий уровень изменился.'];
-      return [cashReason(state, offer.price), serverReason(state, offer.users)];
+      return [cashReason(state, offer.price), serverReason(state, offer.users), state.reputation < (offer.requiredReputation || 0) && `Требуется ${offer.requiredReputation}% репутации.`];
     }, () => state.buyStartupGrowth(track.kind, shownLevel));
     return () => {
       const offer = startupOffer(state, track.kind);
       shownLevel = offer?.level;
       setText(name, track.name(offer));
-      const benefit = offer?.users ? ` · +${fmt(offer.users)} пользователей · +${fmt(offer.income)} ₽/сек` : '';
+      const benefit = offer?.users != null ? ` · +${fmt(offer.users)} пользователей · +${fmt(offer.income)} ₽/сек${offer.users < offer.nominalUsers ? ' · рост ограничен вместимостью' : ''}` : '';
       setText(details, offer ? track.details(offer) + benefit : '');
       setText(price, offer ? `${fmt(offer.price)} ₽` : 'MAX');
       setText(button, offer ? track.label : 'Готово');
@@ -239,12 +216,7 @@ function renderStartupGrowth() {
   });
 }
 
-function projectReasons(project) {
-  return [
-    state.completedProjects < (project.unlock ?? 0) && `Нужно выполнить ${project.unlock} проектов.`,
-    state.productLevel < (project.minProductLevel ?? 0) && `Требуется CodeFlow v${project.minProductLevel}.`,
-  ];
-}
+function projectReasons(project) { return projectRequirements(state, project); }
 
 function renderWork() {
   panelTitle.textContent = state.stage === 'freelancer' ? 'Работа' : state.stage === 'startup' ? 'Контракты стартапа' : 'Контракты студии';
@@ -281,6 +253,7 @@ function renderGoals() {
   const note = panelContent.querySelector('[data-startup-goals-note]');
   const refreshButton = transition && bindAction(panelContent.querySelector('[data-stage-transition]'), () => [
     state.stage !== stage && 'Глава уже завершена.',
+    state.activeContract && 'Сначала заверши текущий заказ.',
     goals().some(goal => !goal.ok) && 'Выполни условия выше.',
   ], () => {
     if (!transition.buy()) return;
@@ -376,13 +349,14 @@ function tryRandomEvent(){if(activeEvent||running||Date.now()-lastEventAt<nextEv
 function openPanel(tab){if(activeEvent)return;panel.classList.remove('hidden');renderPanel(tab)}
 function closePanel(){if(activeEvent)return;panel.classList.add('hidden');document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='office'));activeTab='office'}
 function beginProject(project) {
-  if (running || activeEvent) return;
-  const session = {};
+  if (running || activeEvent || projectReasons(project).some(Boolean)) return;
+  const session = {},stage=state.stage;
   projectSession = session;
   running = true;
+  if(!state.startTimedContract()){running=false;projectSession=null;return;}
   clickBoost = 0;
   projectCard.classList.remove('hidden');
-  idleBadge.classList.add('hidden');
+  idleBadge.classList.toggle('hidden', !(state.stage === 'freelancer' && state.automation));
   projectName.textContent = project.name;
   projectMeta.textContent = `${fmt(project.reward)} ₽ · +${project.rep}% репутации${project.eventProject ? ' · случайный заказ' : ''}`;
   progress.style.width = '0%';
@@ -391,6 +365,7 @@ function beginProject(project) {
   const startedAt = performance.now();
   const frame = now => {
     if (projectSession !== session || !running) return;
+    if(state.stage!==stage){running=false;projectSession=null;projectCard.classList.add('hidden');return;}
     const value = Math.min(1, (now - startedAt + clickBoost) / duration);
     progress.style.width = `${value * 100}%`;
     projectPercent.textContent = `${Math.floor(value * 100)}%`;
@@ -439,7 +414,7 @@ if (['studio', 'startup'].includes(a) && !panel.classList.contains('hidden') && 
 });
 document.body.appendChild(dev);return dev
 }
-window.addEventListener('keydown',e=>{if(e.key.toLowerCase()!=='d'||e.repeat)return;const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement)return;const dev=ensureDevPanel();dev.style.display=dev.style.display==='none'?'block':'none'});
+if(import.meta.env.DEV)window.addEventListener('keydown',e=>{if(e.key.toLowerCase()!=='d'||e.repeat)return;const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement)return;const dev=ensureDevPanel();dev.style.display=dev.style.display==='none'?'block':'none'});
 window.addEventListener('laptop-click',()=>{if(running){clickBoost+=300;window.dispatchEvent(new CustomEvent('laptop-feedback'))}});
 state.addEventListener('change', () => {
   renderHud();
@@ -447,6 +422,6 @@ state.addEventListener('change', () => {
 });
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>b.dataset.tab==='office'?closePanel():openPanel(b.dataset.tab));
 $('#close-panel').onclick=()=>{if(!activeEvent)closePanel()};$('#goals-button').onclick=()=>openPanel('goals');
-setInterval(()=>{let rate=0;if(state.stage==='freelancer'&&state.automation&&!running)rate=50;else if(state.stage==='studio')rate=state.totalStudioIncomePerSecond;else if(state.stage==='startup')rate=state.totalIncomePerSecond;if(rate>0){passiveCarry+=rate/4;if(passiveCarry>=1){const whole=Math.floor(passiveCarry);passiveCarry-=whole;state.accruePassiveIncome(whole)}}tryRandomEvent()},250);
+setInterval(()=>{const rate=earlyPassiveIncomeRate(state);if(rate>0){passiveCarry+=rate/4;if(passiveCarry>=1){const whole=Math.floor(passiveCarry);passiveCarry-=whole;state.accruePassiveIncome(whole)}}tryRandomEvent()},250);
 renderHud();
 }

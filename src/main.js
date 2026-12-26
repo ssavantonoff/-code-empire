@@ -35,7 +35,7 @@ async function boot() {
   bindUI(gameState);
   bindCompanyV3(gameState);
   bindCompanyUI(gameState);
-  bindCompanyDev(gameState);
+  if (import.meta.env.DEV) bindCompanyDev(gameState);
   bindEventWindow(gameState);
   bindCompanyEvents(gameState);
   bindClickProgression(gameState);

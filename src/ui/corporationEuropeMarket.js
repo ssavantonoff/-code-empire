@@ -7,6 +7,7 @@ const STRATEGY_PRESSURE = {
 };
 
 export function bindCorporationEuropeMarket(state){
+  if(!import.meta.env.DEV)return;
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const round1=value=>Math.round(value*10)/10;
   let lastShare=Number(state.corporationEuropeShare||0);
@@ -90,19 +91,6 @@ export function bindCorporationEuropeMarket(state){
     if(note)note.innerHTML=`<b>Условия Европы повлияли на кампанию:</b> базовый результат +${data.rawGain.toFixed(1)}% скорректирован до +${data.adjustedGain.toFixed(1)}%. Потери рынка: Nexora −${data.losses.nexora.toFixed(1)}%, Veltrix −${data.losses.veltrix.toFixed(1)}%, другие −${data.losses.other.toFixed(1)}%.${reveal}`;
     pendingSuccessResult=null;
   }
-
-  state.addEventListener('change',()=>{
-    ensureDefaults();
-    const rawShare=Number(state.corporationEuropeShare||0);
-    if(state.stage==='corporation'&&!applyingOutcome&&rawShare>lastShare+.01){
-      const campaignOutcome=['major','success','partial'].includes(state.corporationEuropePendingCampaignOutcome)?state.corporationEuropePendingCampaignOutcome:'success';
-      state.corporationEuropePendingCampaignOutcome=null;
-      pendingSuccessResult=adjustSuccessfulCampaign(rawShare);
-      lastShare=Number(state.corporationEuropeShare||0);
-      applyOutcome(campaignOutcome);
-      queueMicrotask(patchSuccessResult);
-    }else if(!applyingOutcome)lastShare=rawShare;
-  });
 
   window.addEventListener('corporation-dev-first-win',()=>{
     if(state.stage!=='corporation'||Number(state.corporationEuropeCampaignsWon||0)>0)return;

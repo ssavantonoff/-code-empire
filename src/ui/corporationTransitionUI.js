@@ -120,6 +120,6 @@ export function bindCorporationTransitionUI(state) {
   }
 
   window.addEventListener('corporation-transition-start', event => runTransition(event.detail || {}));
-  window.addEventListener('corporation-transition-replay', () => runTransition({ replay: true }));
+  if(import.meta.env.DEV)window.addEventListener('corporation-transition-replay', () => runTransition({ replay: true }));
   if (state.stage === 'corporation' && !state.corporationOnboardingShown) queueMicrotask(showFinalStage);
 }

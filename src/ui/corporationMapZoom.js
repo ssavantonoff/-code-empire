@@ -29,6 +29,7 @@ export function bindCorporationMapZoom(state){
     .corp-region-arrow:disabled,.corp-region-dot:disabled{cursor:not-allowed;opacity:.35;pointer-events:none}
     .corp-region-dots{display:flex;align-items:center;gap:11px}.corp-region-dot{position:relative;width:10px;height:10px;min-width:10px;padding:0;border:0;border-radius:50%;background:#4b6072;box-shadow:0 0 0 3px rgba(75,96,114,.12);cursor:pointer;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}.corp-region-dot:hover{transform:scale(1.22);background:#7894aa}.corp-region-dot.active{transform:scale(1.35);background:#65bfff;box-shadow:0 0 0 4px rgba(101,191,255,.13),0 0 13px rgba(101,191,255,.7)}.corp-region-dot.locked{background:#71808c}.corp-region-dot.locked:after{content:'🔒';position:absolute;left:50%;top:17px;transform:translateX(-50%);font-size:9px;opacity:.78}
     .corp-locked-region-card{position:absolute;z-index:22;left:50%;top:54%;transform:translate(-50%,-50%);width:min(310px,70%);padding:18px;text-align:center;border:1px solid rgba(185,205,220,.2);border-radius:18px;background:rgba(5,16,27,.82);box-shadow:0 18px 45px rgba(0,0,0,.42);backdrop-filter:blur(9px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s ease .45s,visibility 0s linear .45s}.corp-locked-region-card.visible{opacity:1;visibility:visible}.corp-locked-region-card b{display:grid;place-items:center;margin:0 auto 9px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.06);font-size:19px}.corp-locked-region-card strong{display:block;font-size:16px}.corp-locked-region-card small{display:block;margin-top:6px;color:#91a7ba;line-height:1.4}
+    @media(max-width:820px){.corp-world.region-zoomed:not(.campaign-active) .corp-side{top:68px}.corp-world.campaign-active .corp-side{top:10px}}
     @media(max-width:820px){.corp-map-stage{transition-duration:1.65s}.corp-region-switcher{top:12px;gap:9px;padding:7px 10px}.corp-region-dots{gap:9px}}
   `;
   document.head.appendChild(style);
@@ -38,7 +39,7 @@ export function bindCorporationMapZoom(state){
 
   function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe'&&(region!=='north-america'||!state.corporationNorthAmericaUnlocked);}
   function regionIndex(region){const i=REGIONS.indexOf(region);return i>=0?i:0;}
-  function campaignActive(){return Boolean(currentWorld?.querySelector('.corp-campaign-progress,.corp-abort-confirm'));}
+  function campaignActive(){return Boolean(state.corporationEuropeCampaign);}
 
   function makeSwitcher(world){
     const host=screen()||world;let switcher=host.querySelector(':scope > .corp-region-switcher');if(switcher)return switcher;
@@ -80,7 +81,8 @@ export function bindCorporationMapZoom(state){
   function updateVisuals(){
     if(!currentWorld)return;
     const switcher=makeSwitcher(currentWorld),locked=isLocked(currentRegion),activeCampaign=campaignActive();
-    switcher.classList.toggle('visible',Boolean(currentRegion));
+    switcher.classList.toggle('visible',Boolean(currentRegion)&&!activeCampaign);
+    currentWorld.classList.toggle('campaign-active',activeCampaign);
     switcher.querySelectorAll('[data-region-switch]').forEach(button=>{button.classList.toggle('active',button.dataset.regionSwitch===currentRegion);button.classList.toggle('locked',isLocked(button.dataset.regionSwitch));button.disabled=activeCampaign;});
     switcher.querySelectorAll('[data-region-step]').forEach(button=>button.disabled=activeCampaign);
     currentWorld.querySelectorAll('.corp-marker').forEach(marker=>marker.classList.remove('is-selected-region'));

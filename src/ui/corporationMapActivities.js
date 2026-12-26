@@ -25,9 +25,9 @@ const ACTIVITIES=[
 ];
 
 export function bindCorporationMapActivities(state){
-  let active=null,nextAt=0,lastId=-1,miniTimer=null,miniTimeouts=[],gameBag=[];
+  let active=null,miniTimer=null,miniTimeouts=[];
   const rand=(a,b)=>a+Math.random()*(b-a),screen=()=>document.querySelector('#corporation-screen');
-  const campaignRunning=()=>state.stage==='corporation'&&Boolean(screen()?.querySelector('.corp-campaign-progress'));
+  const campaignRunning=()=>state.stage==='corporation'&&Boolean(state.corporationEuropeCampaign);
   const EUROPE_SPOTS=[[39.8,34.5],[42.2,35.5],[44.1,37.2],[40.8,39.4],[43.1,40.5],[45.0,38.8],[41.4,37.1]];
   const GAME_TYPES=['timing','targets','sequence','memory','route'];
 
@@ -38,22 +38,36 @@ export function bindCorporationMapActivities(state){
     .corp-sequence-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0}.corp-sequence-slot{min-height:62px;padding:8px;border:1px dashed rgba(118,180,224,.35);border-radius:12px;background:rgba(255,255,255,.025);display:flex;align-items:center;justify-content:center;text-align:center;color:#6f8aa0;font-size:12px;transition:.15s}.corp-sequence-slot.over{border-color:#6fc4ff;background:rgba(75,162,222,.10)}.corp-sequence-slot.filled{border-style:solid;color:#eaf5ff;background:rgba(51,112,157,.16)}.corp-sequence-pool{display:flex;flex-wrap:wrap;gap:8px}.corp-sequence-chip{flex:1 1 calc(50% - 8px);min-width:150px;padding:10px 12px;border-radius:11px;background:#132f48;border:1px solid rgba(111,196,255,.22);color:#edf6ff;cursor:grab;text-align:left;touch-action:none;user-select:none}.corp-sequence-chip:active{cursor:grabbing}.corp-sequence-chip.used{opacity:.35;pointer-events:none}.corp-sequence-ghost{position:fixed;z-index:9999;pointer-events:none;margin:0;transform:translate(-50%,-50%) scale(1.03);min-width:150px;max-width:220px;padding:10px 12px;border-radius:11px;background:#1b4263;border:1px solid #6fc4ff;color:#edf6ff;box-shadow:0 12px 30px rgba(0,0,0,.45);opacity:.96}.corp-sequence-actions{display:flex;gap:8px;margin-top:12px}.corp-sequence-actions button{flex:1;padding:10px}
     .corp-memory-board{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}.corp-memory-key{height:72px;border-radius:14px;font-size:28px;background:#102b42;border:1px solid rgba(111,196,255,.24);transition:.12s}.corp-memory-key.show{transform:scale(1.04);background:#226a9e;border-color:#9bd7ff;box-shadow:0 0 22px rgba(98,194,255,.42)}.corp-memory-key:disabled{opacity:.7}.corp-memory-caption{text-align:center;margin:10px 0 0;color:#91a9bd;font-size:12px}
     .corp-route-arena{position:relative;height:205px;margin-top:12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);overflow:hidden;touch-action:none;user-select:none}.corp-route-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.corp-route-line{fill:none;stroke:#6fc4ff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(111,196,255,.5))}.corp-route-point{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#112e47;border:2px solid #75c8ff;font-weight:900;z-index:2;pointer-events:none}.corp-route-point.done{background:#236b48;border-color:#7ce2a3}.corp-route-point.next{box-shadow:0 0 0 6px rgba(111,196,255,.10),0 0 18px rgba(111,196,255,.55)}.corp-route-help{text-align:center;margin-top:9px;color:#91a9bd;font-size:11px}.corp-mini-result{text-align:center;padding:10px 0}.corp-mini-result b{display:block;font-size:21px;margin-bottom:5px}.corp-mini-result.perfect b{color:#70db95}.corp-mini-result.good b{color:#ffd36e}.corp-mini-result.bad b{color:#ff8585}
+    #corp-campaign-map-slot:empty{display:none}
+    @media(max-width:820px){#corp-campaign-map-slot .corp-map-activity{position:relative;left:auto!important;top:auto!important;transform:none;width:100%;height:auto;min-height:44px;padding:8px 12px;border-radius:12px;text-align:left;font-size:13px;animation:none;box-shadow:none}.corp-map-activity-card{max-height:calc(100% - 24px);overflow:auto;bottom:12px!important}.corp-map-activity-hint{display:none}}
     @keyframes corpActivityPulse{0%,100%{box-shadow:0 0 0 5px rgba(76,176,244,.08),0 0 20px rgba(76,176,244,.4)}50%{box-shadow:0 0 0 11px rgba(76,176,244,.02),0 0 34px rgba(76,176,244,.7)}}
   `;document.head.appendChild(style);
 
   function stopMini(){if(miniTimer){clearInterval(miniTimer);miniTimer=null;}miniTimeouts.forEach(clearTimeout);miniTimeouts=[];}
   function later(fn,ms){const id=setTimeout(fn,ms);miniTimeouts.push(id);return id;}
   function clear(){stopMini();document.querySelector('.corp-sequence-ghost')?.remove();screen()?.querySelectorAll('.corp-map-activity,.corp-map-activity-card,.corp-map-activity-hint').forEach(x=>x.remove());active=null;}
-  function schedule(){nextAt=performance.now()+rand(8_000,14_000);}
   function shuffle(list){for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}return list;}
-  function nextGameType(){if(!gameBag.length)gameBag=shuffle([...GAME_TYPES]);return gameBag.pop();}
   function ensureHint(){const root=screen()?.querySelector('.corp-world');if(!root||root.querySelector('.corp-map-activity-hint'))return;const hint=document.createElement('div');hint.className='corp-map-activity-hint';hint.textContent='Во время кампании следи за заданиями внутри активного региона';root.appendChild(hint);}
   function spawn(){
     const root=screen()?.querySelector('.corp-world');if(!root||active)return;
-    const game=nextGameType();let pool=ACTIVITIES.map((activity,id)=>({activity,id})).filter(x=>x.activity.game===game&&x.id!==lastId);
-    if(!pool.length)pool=ACTIVITIES.map((activity,id)=>({activity,id})).filter(x=>x.activity.game===game);
-    const picked=pool[Math.floor(Math.random()*pool.length)];if(!picked)return;
-    lastId=picked.id;const activity=picked.activity,spot=EUROPE_SPOTS[Math.floor(Math.random()*EUROPE_SPOTS.length)],button=document.createElement('button');button.className='corp-map-activity';button.style.left=`${spot[0]}%`;button.style.top=`${spot[1]}%`;button.textContent=activity.icon;button.title=activity.title;root.appendChild(button);active={activity,button};button.addEventListener('click',openGame);
+    const campaign=state.corporationEuropeCampaign;
+    if(!campaign.mapActivity){
+      if(campaign.elapsedMs<campaign.mapNextAtMs)return;
+      const gameBag=campaign.mapGameBag.length?[...campaign.mapGameBag]:shuffle([...GAME_TYPES]);
+      const game=gameBag.pop();let pool=ACTIVITIES.map((activity,id)=>({activity,id})).filter(x=>x.activity.game===game&&x.id!==campaign.mapLastId);
+      if(!pool.length)pool=ACTIVITIES.map((activity,id)=>({activity,id})).filter(x=>x.activity.game===game);
+      const picked=pool[Math.floor(Math.random()*pool.length)];if(!picked||!state.spawnEuropeMapActivity(picked.id,Math.floor(Math.random()*EUROPE_SPOTS.length),gameBag))return;
+    }
+    const saved=state.corporationEuropeCampaign.mapActivity,activity=ACTIVITIES[saved.id],spot=EUROPE_SPOTS[saved.spot],button=document.createElement('button');button.className='corp-map-activity';button.style.left=`${spot[0]}%`;button.style.top=`${spot[1]}%`;button.title=activity.title;active={activity,button,sequence:saved.sequence};attachMarker();button.addEventListener('click',openGame);
+  }
+  function attachMarker(){
+    if(!active)return;
+    const root=screen()?.querySelector('.corp-world'),slot=screen()?.querySelector('#corp-campaign-map-slot');
+    const inline=window.innerWidth<=820 && slot;
+    const parent=inline?slot:root;
+    if(!parent)return;
+    if(active.button.parentElement!==parent)parent.appendChild(active.button);
+    active.button.textContent=inline?`${active.activity.icon} Задание: ${active.activity.title}`:active.activity.icon;
   }
   function cardBase(){screen()?.querySelector('.corp-map-activity-card')?.remove();const card=document.createElement('div');card.className='corp-map-activity-card';screen()?.querySelector('.corp-world')?.appendChild(card);return card;}
   function openGame(){if(!active)return;active.button.style.display='none';const game=active.activity.game;if(game==='timing')timingGame();else if(game==='targets')targetsGame();else if(game==='sequence')sequenceGame();else if(game==='memory')memoryGame();else routeGame();}
@@ -120,13 +134,8 @@ export function bindCorporationMapActivities(state){
     arena.addEventListener('pointerdown',ev=>{if(drawing||reached>0)return;const [x,y,r]=local(ev),first=points[0],px=first[0]/100*r.width,py=first[1]/100*r.height;if(Math.hypot(x-px,y-py)>24)return;ev.preventDefault();drawing=true;reached=1;redraw([x,y]);document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);});
   }
 
-  function finish(level,reward,note){stopMini();document.querySelector('.corp-sequence-ghost')?.remove();if(!active)return;if(reward>0){state.money+=reward;state.emitChange();}const card=screen()?.querySelector('.corp-map-activity-card');const title=level==='perfect'?'✓ Идеально':level==='good'?'✓ Хорошо':'◔ Неудачно';if(card)card.innerHTML=`<div class="corp-mini-result ${level}"><b>${title}</b><p>${note}</p><strong>+${Math.round(reward).toLocaleString('ru-RU')} ₽</strong></div>`;active.button.remove();active=null;setTimeout(()=>card?.remove(),1500);schedule();}
+  function finish(level,reward,note){stopMini();document.querySelector('.corp-sequence-ghost')?.remove();if(!active)return;if(!state.completeEuropeMapActivity(active.sequence,reward,rand(8000,14000))){clear();return;}const card=screen()?.querySelector('.corp-map-activity-card');const title=level==='perfect'?'✓ Идеально':level==='good'?'✓ Хорошо':'◔ Неудачно';if(card)card.innerHTML=`<div class="corp-mini-result ${level}"><b>${title}</b><p>${note}</p><strong>+${Math.round(reward).toLocaleString('ru-RU')} ₽</strong></div>`;active.button.remove();active=null;setTimeout(()=>card?.remove(),1500);}
 
-  function refreshCampaignDecisionProgress(){
-    const root=screen();if(!root)return;const boxes=[...root.querySelectorAll('.corp-info')],decisionBox=boxes.find(box=>box.querySelector('small')?.textContent.trim()==='Решения'),value=decisionBox?.querySelector('b');if(!value)return;const [doneText,totalText]=value.textContent.split('/'),total=Math.max(1,Number(totalText)||4),current=Math.min(total,Number(doneText||0)+1);value.textContent=`${current}/${total}`;const checkpoints=[...root.querySelectorAll('.corp-checkpoint')];checkpoints.slice(0,current).forEach(x=>{x.classList.add('done');x.classList.remove('active');});
-  }
-  document.addEventListener('click',e=>{if(state.stage!=='corporation'||!e.target.closest?.('[data-corp-event-choice]'))return;setTimeout(refreshCampaignDecisionProgress,0);});
-
-  function tick(){if(!campaignRunning()){if(active||screen()?.querySelector('.corp-map-activity-card'))clear();nextAt=0;gameBag=[];return;}ensureHint();if(!nextAt)schedule();if(!active&&performance.now()>=nextAt)spawn();}
-  setInterval(tick,500);window.addEventListener('stage-change',e=>{if(e.detail!=='corporation'){clear();nextAt=0;gameBag=[];}else schedule();});
+  function tick(){if(!campaignRunning()){if(active||screen()?.querySelector('.corp-map-activity-card,.corp-map-activity-hint'))clear();return;}if(document.hidden)return;ensureHint();if(active)attachMarker();else spawn();}
+  setInterval(tick,500);window.addEventListener('corporation-campaign-state-changed',()=>{if(!campaignRunning())clear();});window.addEventListener('stage-change',()=>{if(!campaignRunning())clear();});
 }

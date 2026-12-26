@@ -346,6 +346,7 @@ export function bindCompanyTasks(state) {
       setTaskOpen(false);
     }
 
+    if(!import.meta.env.DEV)return;
     const action = event.target?.dataset?.dev;
     if (action === 'company-task') {
       event.preventDefault();
