@@ -1,17 +1,19 @@
 import * as Phaser from 'phaser';
+import { FreelancerRoom } from './FreelancerRoom.js';
 
 export class OfficeScene extends Phaser.Scene {
   constructor() { super('office'); this.stage = 'freelancer'; this.employeeCount = 0; this.lastUpgrade = null; }
   create() {
     const state = this.registry.get('state');
     if (state) { this.stage = state.stage; this.employeeCount = state.employeeCount; }
-    this.drawRoom(); this.scale.on('resize', () => this.drawRoom());
-    window.addEventListener('project-complete', () => this.completeFx());
-    window.addEventListener('office-upgrade', e => { this.lastUpgrade = e.detail; this.drawRoom(); });
+    this.drawRoom(); this.scale.on('resize', () => this.freelancerRoom ? this.freelancerRoom.setLayout() : this.drawRoom());
+    window.addEventListener('project-complete', e => this.completeFx(e.detail));
+    window.addEventListener('office-upgrade', e => { this.lastUpgrade = e.detail; if (this.freelancerRoom) { this.freelancerRoom.drawDesk(); this.freelancerRoom.update(this.time.now, true); } else { this.drawRoom(); } });
     window.addEventListener('stage-change', e => { this.stage = e.detail; this.drawRoom(); this.stageFx(); });
     window.addEventListener('team-change', e => { this.employeeCount = Number(e.detail) || 0; this.drawRoom(); });
   }
-  completeFx() { const { width, height }=this.scale; const t=this.add.text(width/2,height*.24,'+ проект выполнен!',{fontFamily:'system-ui',fontSize:'20px',fontStyle:'700',color:'#8fe3a8'}).setOrigin(.5); this.tweens.add({targets:t,y:t.y-40,alpha:0,duration:900,onComplete:()=>t.destroy()}); }
+  update(time) { this.freelancerRoom?.update(time); }
+  completeFx(detail) { if (this.freelancerRoom) { this.freelancerRoom.completed(detail?.earned); return; } const { width, height }=this.scale; const t=this.add.text(width/2,height*.24,'+ проект выполнен!',{fontFamily:'system-ui',fontSize:'20px',fontStyle:'700',color:'#8fe3a8'}).setOrigin(.5); this.tweens.add({targets:t,y:t.y-40,alpha:0,duration:900,onComplete:()=>t.destroy()}); }
   stageFx() {
     if(this.stage==='freelancer')return; const {width,height}=this.scale;
     const label=this.stage==='company'?'🏙️ IT-КОМПАНИЯ ОТКРЫТА':this.stage==='startup'?'🚀 СТАРТАП ЗАПУЩЕН':'🏢 СТУДИЯ ОТКРЫТА';
@@ -19,7 +21,12 @@ export class OfficeScene extends Phaser.Scene {
     this.tweens.add({targets:t,scale:1.12,yoyo:true,hold:500,duration:350,onComplete:()=>t.destroy()});
   }
   drawRoom() {
-    const width=this.scale.width,height=this.scale.height; this.children.removeAll(); const g=this.add.graphics(),cx=width/2,cy=height*.50;
+    this.freelancerRoom?.destroy(); this.freelancerRoom = null;
+    const width=this.scale.width,height=this.scale.height;
+    for (const child of [...this.children.list]) child.destroy();
+    document.documentElement.classList.toggle('freelancer-visual', this.stage === 'freelancer');
+    if (this.stage === 'freelancer') { this.freelancerRoom = new FreelancerRoom(this, this.registry.get('state')); return; }
+    const g=this.add.graphics(),cx=width/2,cy=height*.50;
     const freelancer=this.stage==='freelancer',startup=this.stage==='startup',company=this.stage==='company';
     const roomW=Math.min(width*(freelancer?.62:.80),freelancer?680:940),roomH=Math.min(height*.62,480);
     g.fillStyle(company?0x1f334c:startup?0x263b57:freelancer?0x243a56:0x29445f).beginPath().moveTo(cx,cy-roomH*.38).lineTo(cx+roomW*.48,cy).lineTo(cx,cy+roomH*.38).lineTo(cx-roomW*.48,cy).closePath().fillPath();

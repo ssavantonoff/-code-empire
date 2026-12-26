@@ -14,3 +14,34 @@
   line-height: 1.35;
 }
 .action-reason[hidden] { display: none; }
+
+/* Freelancer visual foundation. Other chapters retain their existing layouts. */
+.freelancer-visual {color-scheme:dark;--ce-surface:#121e2b;--ce-border:#293747;--ce-accent:#7ec2c7;--ce-muted:#9cabb9}
+.freelancer-visual .topbar{background:#101a25;border-color:#26333e;padding-inline:clamp(14px,3vw,40px);box-shadow:0 6px 26px #050b1433}
+.freelancer-visual .brand{font-size:clamp(13px,1.3vw,18px);letter-spacing:.13em;color:#e4e6dc;font-weight:850;display:flex;align-items:center;gap:8px}
+.freelancer-visual .brand:before{content:'CE';display:grid;place-items:center;width:34px;height:34px;background:#233541;border:1px solid #536a6f;border-radius:10px;font-size:12px;letter-spacing:-.05em;color:#b9d8d6}
+.freelancer-visual .brand small{border:1px solid #334956;border-radius:5px;padding:3px 4px;color:#99b2b9;font-size:9px;white-space:nowrap}
+.freelancer-visual .stats{gap:10px;font-variant-numeric:tabular-nums;font-weight:650}
+.freelancer-visual .stats>span{display:flex;align-items:center;gap:5px;padding:9px 13px;border-radius:10px;border:1px solid #2c3944;background:#192530;color:#cfe1dd;font-size:14px;white-space:nowrap}
+.freelancer-visual #reputation{color:#e9c88d}
+.freelancer-visual .bottom-nav{background:#101a25;border-color:#283640;gap:12px;align-items:center;box-shadow:0 -8px 26px #050a132a}
+.freelancer-visual .bottom-nav button{color:#91a7b3;min-width:115px;padding:8px 18px;font-size:17px;border:1px solid transparent;border-radius:11px}
+.freelancer-visual .bottom-nav button.active{background:#223841;color:#d4e9e7;border-color:#35545a}
+.freelancer-visual .bottom-nav button:hover:not(.active){border-color:#34434e;background:#1a2934;color:#d2dfdf}
+.freelancer-visual .goals-button,.freelancer-visual .idle-badge{background:#172531;border-color:#344652;color:#e0e6dd;box-shadow:0 6px 20px #04091122;border-radius:10px}
+.freelancer-visual .idle-badge{color:#b4d7b4}
+.freelancer-visual .project-card{background:#14232fee;border-color:#3b4e56;box-shadow:0 12px 35px #02070c66;border-radius:14px;max-width:560px}
+.freelancer-visual .project-card small,.freelancer-visual .project-meta,.freelancer-visual .panel small{color:#9eafb8}
+.freelancer-visual .project-row>b{color:#b3dfdb}.freelancer-visual .progress{height:6px;background:#283b44}.freelancer-visual .progress>div{background:linear-gradient(90deg,#4c929a,#a2d4b8)}
+.freelancer-visual .panel{background:#121f2bfa;border-color:#3a4956;box-shadow:0 24px 70px #0007;border-radius:18px;scrollbar-color:#4c616a #14222c}
+.freelancer-visual .panel-head{background:#162431;border-color:#33444e}.freelancer-visual .panel-head small{letter-spacing:.14em;font-size:10px}.freelancer-visual .panel h2{font-size:23px;font-weight:750;color:#e7e8e0}
+.freelancer-visual .item-card,.freelancer-visual .goal,.freelancer-visual .confirm-card,.freelancer-visual .event-card{background:#1b2b36;border-color:#334650;border-radius:12px}
+.freelancer-visual .item-icon{background:#283d46;border-radius:10px}.freelancer-visual .goal-hero{background:#263c45}.freelancer-visual .goal.done{background:#213b32;color:#b6dfb4}
+.freelancer-visual .primary,.freelancer-visual .item-actions button,.freelancer-visual .event-actions button{background:#40848a;color:#f7ffff;border:1px solid #5b9da0;transition:background .15s,transform .15s}
+.freelancer-visual button:not(:disabled):active{transform:translateY(1px)}.freelancer-visual .primary:hover:not(:disabled),.freelancer-visual .item-actions button:hover:not(:disabled){background:#529a9c}
+.freelancer-visual button:focus-visible{outline:2px solid #a9d8d5;outline-offset:3px}
+@media(max-width:640px){.freelancer-visual .brand{gap:4px;letter-spacing:.045em;font-size:12px}.freelancer-visual .brand:before{width:26px;height:26px;font-size:9px}.freelancer-visual .brand small{font-size:8px;padding:2px}.freelancer-visual .topbar{padding:0 9px;gap:5px}.freelancer-visual .stats{gap:5px}.freelancer-visual .stats>span{font-size:12px;padding:7px 6px}.freelancer-visual .bottom-nav{gap:4px}.freelancer-visual .bottom-nav button{min-width:0;padding:7px 3px}.freelancer-visual .panel{max-height:76%}}
+@media(prefers-reduced-motion:reduce){.freelancer-visual *{transition:none!important;animation:none!important}}
+.freelancer-chapter{display:none}.freelancer-visual .freelancer-chapter{position:absolute;display:grid;gap:4px;left:clamp(14px,3vw,40px);top:20px;pointer-events:none;color:#e0e7e2}.freelancer-chapter small{font-size:10px;font-weight:700;letter-spacing:.18em;color:#84adb0}.freelancer-chapter strong{font-size:clamp(21px,2.1vw,30px);letter-spacing:-.03em}.freelancer-chapter span{font-size:12px;color:#90a2ad}.freelancer-visual .idle-badge{left:clamp(14px,3vw,40px);top:108px}
+.freelancer-visual .bottom-nav button{font-size:0}.freelancer-visual .bottom-nav span{font-size:12px;margin-top:3px}.freelancer-visual .bottom-nav button:before{content:'';display:block;width:21px;height:21px;margin:0 auto;background:currentColor;mask-repeat:no-repeat;mask-size:contain;mask-position:center}.freelancer-visual .bottom-nav [data-tab=office]:before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 11 12 4l9 7v9h-6v-6H9v6H3z'/%3E%3C/svg%3E")}.freelancer-visual .bottom-nav [data-tab=work]:before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='6' width='14' height='15' rx='2'/%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Cpath d='M9 12h6m-6 4h6'/%3E%3C/svg%3E")}.freelancer-visual .bottom-nav [data-tab=growth]:before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M6 17v-5m6 5V8m6 9V4M15 7l3-3 3 3'/%3E%3C/svg%3E")}
+@media(max-width:640px){.freelancer-visual .freelancer-chapter{left:14px;top:15px}.freelancer-chapter small{font-size:9px}.freelancer-chapter strong{font-size:22px}.freelancer-chapter span{font-size:11px}.freelancer-visual .idle-badge{top:94px;left:14px}}

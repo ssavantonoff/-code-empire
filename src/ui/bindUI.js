@@ -381,7 +381,7 @@ function beginProject(project) {
     running = false;
     projectName.textContent = `✅ ${project.name}`;
     projectMeta.textContent = `+${fmt(earned)} ₽ · +${project.rep}% репутации`;
-    window.dispatchEvent(new CustomEvent('project-complete'));
+    window.dispatchEvent(new CustomEvent('project-complete', { detail: { earned } }));
     renderHud();
     if (!panel.classList.contains('hidden') && activeTab === 'work' && ['freelancer', 'studio', 'startup'].includes(state.stage)) renderWork();
     setTimeout(() => {
