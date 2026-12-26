@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Code Empire">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#294d50"/><stop offset="1" stop-color="#172734"/></linearGradient><linearGradient id="tower" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c6d9c6"/><stop offset="1" stop-color="#77b4b1"/></linearGradient></defs>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#bg)" stroke="#547778" stroke-width="2"/>
+  <path d="M16 46V30l6-3v19m6 0V20l6-4v30m6 0V26l7 4v16" fill="url(#tower)" opacity=".92"/>
+  <path d="M10 28l-5 5 5 5m44-10 5 5-5 5" fill="none" stroke="#f1d2a3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15 49h34" stroke="#a5c3c0" stroke-width="2" stroke-linecap="round"/>
+  <path d="M21 33h1m11-10h1m-1 6h1m-1 6h1m11-2h1m-1 6h1" stroke="#21434a" stroke-width="2" stroke-linecap="round"/>
+</svg>

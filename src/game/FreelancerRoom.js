@@ -76,12 +76,13 @@ export class FreelancerRoom {
     const width=this.scene.scale.width,height=this.scene.scale.height;
     // Leave room for top HUD and the contract card below; on phones, use full width.
     const open=!this.panel.classList.contains('hidden'), desktop=width>640;
+    const eventOnLeft=open&&desktop&&this.panel.classList.contains('event-window');
     const areaW=open&&desktop?Math.max(320,width-455):width;
     const areaH=open&&!desktop?Math.max(160,height-this.panel.getBoundingClientRect().height):height;
     const reserve=desktop?116:122;
     const scale=Math.min((areaW-18)/840,Math.max(120,areaH-reserve)/700,1.30);
     const safe=Math.max(.12,open&&!desktop?Math.min(scale,.145):scale);
-    const left=open&&!desktop?areaW*.78-500*safe:(areaW-1000*safe)/2;
+    const left=open&&!desktop?areaW*.78-500*safe:(areaW-1000*safe)/2+(eventOnLeft?width-areaW:0);
     const top=open&&!desktop?57:Math.max(32,(areaH-700*safe-35)/2);
     this.container.setScale(safe).setPosition(left,top);
     this.reward.setFontSize(Math.max(22,16/safe));
@@ -179,20 +180,55 @@ export class FreelancerRoom {
   update(time,force=false){
     const reduced=this.motion?.matches;const frame=Math.floor(time/(reduced?500:100));if(!force&&frame===this.lastFrame)return;this.lastFrame=frame;
     const state=this.state, active=Boolean(state.activeContract), intensive=active&&time<this.clickUntil;
-    const g=this.character;g.clear();const [x,y]=P(327,139,0);const phase=reduced?0:time/1000;const working=active||(!reduced&&Math.floor(phase/12)%2===0);const rest=!active&&!working;const bob=reduced?0:Math.sin(phase*2)*.9;
-    // Chair and seated person, viewed from behind at the same isometric angle.
-    oval(g,x,y+5,59,23,0x151b20,.39);line(g,[[x,y-8],[x-17,y+2],[x,y-4],[x+19,y+1]],0x303b43,4);line(g,[[x,y-6],[x,y-30]],0x404c50,5);oval(g,x,y-37,48,33,0x283740);oval(g,x,y-39,43,29,0x52616b);
-    // Legs, hoodie and head have separate forms; hands alternate at the keyboard.
-    line(g,[[x-7,y-42],[x-14,y-20],[x-27,y-9]],0x344653,13);line(g,[[x+9,y-42],[x+15,y-20],[x+14,y-7]],0x3d4c5d,13);oval(g,x-28,y-7,22,9,0x181e29);oval(g,x+14,y-5,20,9,0x181e29);
-    const hx=x-4+(rest?3:0),hy=y-87+bob;
-    oval(g,x-1,y-59+bob,43,46,0x376778);oval(g,x-7,y-62+bob,32,39,0x4a8290);oval(g,x+11,y-56+bob,17,26,0x275360);
-    const typing=reduced?0:Math.sin(phase*(intensive?26:working?14:3))*2.5; const [kx,ky]=P(318,93,82);
-    line(g,[[x-19,y-67+bob],[x-31,y-76],[rest?x-25:kx-14,rest?y-57:ky+4+typing]],0x3d7481,12);line(g,[[x+16,y-64+bob],[x+23,y-73],[rest?x+22:kx+18,rest?y-57:ky-typing]],0x376775,12);
-    disk(g,rest?x-25:kx-14,rest?y-57:ky+4+typing,5,0xe2ad83);disk(g,rest?x+22:kx+18,rest?y-57:ky-typing,5,0xd29b72);
-    // Neck, skin, hair, subtle highlight and hood.
-    oval(g,hx,hy+15,19,15,0x315e6f);oval(g,hx,hy+2,29,34,0xd6a17e);oval(g,hx-2,hy-2,32,30,0x44332f);oval(g,hx-5,hy-8,25,16,0x60443a);oval(g,hx+12,hy+2,7,10,0xc49376);line(g,[[hx-11,hy+9],[hx-4,hy+14],[hx+7,hy+12]],0x67493e,3);
-    // Front edge of chair back overlays the seated figure.
-    oval(g,x+5,y-37,39,32,0x283b43);oval(g,x+3,y-40,33,26,0x40525c);line(g,[[x-9,y-48],[x+12,y-48]],0x6a7981,1,.7);
+    const g=this.character;g.clear();
+    const phase=reduced?0:time/1000,working=active||(!reduced&&Math.floor(phase/12)%2===0),rest=!active&&!working;
+    const breathing=reduced?0:Math.sin(phase*2)*.65;
+    const typing=reduced?0:Math.sin(phase*(intensive?22:14))*1.65;
+    // Seat and joints are expressed in the same x/y/z space as the desk, not screen offsets.
+    // Hips sit on the chair, knees bend below the worktop, shoes touch the floor, shoulders
+    // sit above the keyboard, and each elbow has a distinct bend as the forearms type.
+    const cx=322,seatY=140,seatZ=43,lean=rest?7:0;
+    const floor=P(cx,seatY,0);
+    oval(g,floor[0],floor[1]+4,61,23,0x151b20,.27);
+    // Five-point swivel base with caster wheels; the chair is firmly on the floor.
+    for(let i=0;i<5;i++){const angle=i*2*Math.PI/5+.3,foot=P(cx+22*Math.cos(angle),seatY+22*Math.sin(angle),4);
+      line(g,[P(cx,seatY,7),foot],0x293740,4);oval(g,foot[0],foot[1]+2,10,5,0x171f28);oval(g,foot[0]-1,foot[1]+1,5,2,0x52636c,.8);}
+    line(g,[P(cx,seatY,7),P(cx,seatY,seatZ-6)],0x3f515b,7);
+    box(g,cx-20,seatY-17,40,34,seatZ-8,8,0x394b54,true);
+    // Bent legs (hips -> knees -> ankles). Shoes point toward the desk and rest at z=0.
+    for(const side of [-1,1]){
+      const hip=P(cx+side*10,seatY-3,seatZ+1),knee=P(cx+side*13,107,39),ankle=P(cx+side*13,111,5),toe=P(cx+side*13,97,4);
+      const contact=P(cx+side*13,103,0);oval(g,contact[0],contact[1]+1,19,7,0x211c1b,.39);
+      const jeans=side<0?0x344653:0x425969;
+      line(g,[hip,knee,ankle],0x22343e,15);line(g,[hip,knee,ankle],jeans,12);disk(g,knee[0],knee[1],5.5,jeans);
+      line(g,[ankle,toe],0x172531,10);oval(g,toe[0]+1,toe[1],9,6,0x263645);line(g,[[ankle[0],ankle[1]+4],[toe[0],toe[1]+4]],0x819091,2,.75);
+    }
+    const neck=P(cx,seatY-13+lean,101+breathing);
+    const torso=[P(cx-13,seatY-2,seatZ+8),P(cx+13,seatY-2,seatZ+8),P(cx+22,seatY-10+lean,88+breathing),P(cx+13,seatY-12+lean,99+breathing),P(cx-14,seatY-12+lean,99+breathing),P(cx-22,seatY-10+lean,88+breathing)];
+    polygon(g,torso,0x376d78,1,0x254751);polygon(g,[torso[0],torso[4],torso[5],P(cx-7,seatY-2,seatZ+9)],0x4d8991);polygon(g,[torso[1],torso[2],torso[3],P(cx+5,seatY-8+lean,seatZ+12)],0x2a5665,.9);
+    // Hoodie hem and seam, visible below the shoulders when leaning forward.
+    line(g,[P(cx-11,seatY+2,seatZ+12),P(cx+10,seatY+2,seatZ+12)],0x264f5a,3);line(g,[P(cx,seatY+1,seatZ+13),P(cx,seatY-8+lean,89+breathing)],0x6a9ca0,1,.4);
+    for(const side of [-1,1]){
+      const upper=P(cx+side*19,seatY-10+lean,91+breathing),elbow=P(cx+side*21,rest?seatY+1:126,rest?68:74+typing*side*.2),wrist=rest?P(cx+side*13,seatY-15,seatZ+13):P(cx+side*13,84+(side===1?2:0),82+typing*side);
+      const sleeve=side<0?0x4a8791:0x396f7b;
+      line(g,[upper,elbow,wrist],0x254b56,12);line(g,[upper,elbow,wrist],sleeve,10);disk(g,elbow[0],elbow[1],5,sleeve);
+      const hand=rest?P(cx+side*13,seatY-17,seatZ+13):P(cx+side*13,78+(side===1?2:0),82+typing*side);
+      line(g,[wrist,hand],side<0?0xe0b28f:0xd19b79,7);oval(g,hand[0],hand[1],8,5,side<0?0xe8c0a0:0xd7a588);
+      line(g,[[hand[0]+2,hand[1]-1],[hand[0]+4,hand[1]-2]],0x9d715b,1,.65);
+    }
+    // Neck, hood and head: a 3/4 rear view looking towards the laptop, not at the camera.
+    oval(g,neck[0],neck[1]+5,23,11,0x204c59);oval(g,neck[0]-2,neck[1]+3,21,10,0x4f8a91);oval(g,neck[0]+2,neck[1]-2,11,13,0xc99675);
+    const head=P(cx+1,seatY-15+lean,117+breathing);
+    oval(g,head[0],head[1],29,32,0xc79273);oval(g,head[0]+3,head[1]-1,25,29,0xe0b08b);
+    oval(g,head[0]-4,head[1]-4,27,29,0x483633);oval(g,head[0]-5,head[1]-9,24,17,0x654b3f);
+    polygon(g,[[head[0]-15,head[1]-3],[head[0]-8,head[1]+7],[head[0]+1,head[1]+11],[head[0]+8,head[1]+4],[head[0]+12,head[1]-6],[head[0]+4,head[1]-14]],0x493932);
+    line(g,[[head[0]-12,head[1]-7],[head[0]-6,head[1]-10],[head[0]+2,head[1]-8]],0x89654e,1.4,.75);
+    oval(g,head[0]+10,head[1]+3,7,10,0xd4a37e);line(g,[[head[0]+10,head[1]+1],[head[0]+11,head[1]+4]],0xa9765d,1.25);
+    // Side armrests and the padded backrest sit behind the lower back, not under it.
+    for(const side of [-1,1]){const support=P(cx+side*24,seatY+6,seatZ),arm=P(cx+side*24,seatY+5,seatZ+21),tip=P(cx+side*24,seatY-13,seatZ+21);line(g,[support,arm,tip],0x2c3c45,4);line(g,[arm,tip],0x53646c,5);}
+    const chairBack=[P(cx-21,seatY+19,seatZ+5),P(cx+21,seatY+19,seatZ+5),P(cx+20,seatY+17,80),P(cx+15,seatY+16,85),P(cx-15,seatY+16,85),P(cx-20,seatY+17,80)];
+    polygon(g,chairBack,0x283b45,1,0x162831);polygon(g,[P(cx-17,seatY+20,seatZ+10),P(cx+17,seatY+20,seatZ+10),P(cx+16,seatY+18,79),P(cx-16,seatY+18,79)],0x465b63);
+    line(g,[P(cx-14,seatY+18,76),P(cx+14,seatY+18,76)],0x74898b,1.5,.7);line(g,[P(cx-14,seatY+20,seatZ+14),P(cx+14,seatY+20,seatZ+14)],0x354953,1.2,.8);
     this.drawEffects(time,phase,working,intensive,reduced);
     const status=time<this.completedUntil?'Заказ выполнен':active?(intensive?'Интенсивная работа':'Работа над заказом'):(state.automation?'Автоматизация работает · +50 ₽/сек':'Свободное время');
     this.caption.setText(active?`${status} · нажимайте на ноутбук`:`${status} · выберите заказ в разделе «Работа»`);
