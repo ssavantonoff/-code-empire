@@ -2,7 +2,7 @@ import { STAFF, STARTUP_PRICE, STUDIO_PRICE, staffOffer, startupOffer, FREELANCE
 import { cashReason, formatAmount as fmt, hireReasons, serverReason, setActionAvailability } from './actionAvailability.js';
 import { freelancerIcon } from './freelancerIcons.js';
 
-const RANDOM_EVENTS={
+export const RANDOM_EVENTS={
 freelancer:[
 {id:'urgent-fix',icon:'🔥',title:'Срочный заказ',text:'Постоянному клиенту нужно быстро исправить критический баг.',choices:[{label:'Взяться за заказ',project:{id:'event-urgent-fix',name:'🔥 Срочный критический баг',duration:18000,reward:1800,rep:4}},{label:'Отказаться',effect:()=>{},result:'Без последствий'}]},
 {id:'referral-job',icon:'🤝',title:'Рекомендация клиента',text:'Довольный клиент посоветовал тебя знакомому.',choices:[{label:'Принять заказ',project:{id:'event-referral',name:'🤝 Заказ по рекомендации',duration:22000,reward:1200,rep:5}},{label:'Отказаться',effect:()=>{},result:'Ты решил не брать дополнительную работу.'}]},
@@ -48,7 +48,7 @@ const hasSeenEventByStage={freelancer:false,studio:false,startup:false};
 let refreshPanel = () => {};
 let activeEvent = null, projectSession = null;
 const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-const illustrated = stage => stage === 'freelancer' || stage === 'studio';
+const illustrated = stage => stage === 'freelancer' || stage === 'studio' || stage === 'startup';
 const icon = (id, fallback) => illustrated(state.stage) ? freelancerIcon(id) : fallback;
 const setHudIcon = (node, id, label) => { if(node.dataset.ceIcon !== id){node.innerHTML=freelancerIcon(id)+'<span></span>';node.dataset.ceIcon=id;}setText(node.lastElementChild,label); };
 // Decorative emoji are detached, not just drawn at font-size zero, in Freelancer.
@@ -91,7 +91,7 @@ function renderHud() {
   income.classList.toggle('hidden', state.stage === 'freelancer');
   const rate = state.stage === 'startup' ? state.totalIncomePerSecond : state.totalStudioIncomePerSecond;
   if(illustrated(state.stage))setHudIcon(income,'income',`+${fmt(rate)} ₽/сек`);else{delete income.dataset.ceIcon;setText(income, `💵 +${fmt(rate)} ₽/сек`);}
-  const chapter=document.querySelector('.freelancer-chapter');if(chapter&&illustrated(state.stage)){const studio=state.stage==='studio';setText(chapter.children[0],studio?'ГЛАВА 02 / 05':'ГЛАВА 01 / 05');setText(chapter.children[1],studio?'Студия':'Фрилансер');setText(chapter.children[2],studio?'Небольшая IT-студия':'Домашний офис');}
+  const chapter=document.querySelector('.freelancer-chapter');if(chapter&&illustrated(state.stage)){const studio=state.stage==='studio',startup=state.stage==='startup';setText(chapter.children[0],startup?'ГЛАВА 03 / 05':studio?'ГЛАВА 02 / 05':'ГЛАВА 01 / 05');setText(chapter.children[1],startup?'Стартап':studio?'Студия':'Фрилансер');setText(chapter.children[2],startup?'CodeFlow · собственный продукт':studio?'Небольшая IT-студия':'Домашний офис');}
   idleBadge.classList.toggle('hidden', !(state.stage === 'freelancer' && state.automation));
   document.querySelectorAll('.stage-only').forEach(node => node.classList.toggle('hidden', state.stage === 'freelancer'));
 }
@@ -199,11 +199,11 @@ function renderTeam() {
 function renderStartupGrowth() {
   panelTitle.textContent = 'Развитие стартапа';
   const tracks = [
-    { kind: 'product', icon: '🧩', label: 'Разработать', name: offer => `CodeFlow v${offer?.level ?? state.productLevel}`, details: offer => offer.name },
-    { kind: 'servers', icon: '🖥️', label: 'Расширить', name: offer => `Серверный кластер Lv.${offer?.level ?? state.serverLevel}`, details: offer => `+${fmt(offer.capacity)} мест для пользователей` },
-    { kind: 'marketing', icon: '📣', label: 'Запустить', name: offer => offer?.name ?? `Маркетинг Lv.${state.marketingLevel}`, details: offer => `Маркетинг Lv.${offer.level}` },
+    { kind: 'product', icon: freelancerIcon('product'), label: 'Разработать', name: offer => `CodeFlow v${offer?.level ?? state.productLevel}`, details: offer => offer.name },
+    { kind: 'servers', icon: freelancerIcon('servers'), label: 'Расширить', name: offer => `Серверный кластер Lv.${offer?.level ?? state.serverLevel}`, details: offer => `+${fmt(offer.capacity)} мест для пользователей` },
+    { kind: 'marketing', icon: freelancerIcon('marketing'), label: 'Запустить', name: offer => offer?.name ?? `Маркетинг Lv.${state.marketingLevel}`, details: offer => `Маркетинг Lv.${offer.level}` },
   ];
-  panelContent.innerHTML = `<div class="goal-hero"><span>🚀</span><div><small>Собственный SaaS-продукт</small><h3 data-product-title></h3></div></div><div class="startup-stats"><span>👥 <b data-users></b><small>пользователей</small></span><span>🖥️ <b data-capacity></b><small>мест на серверах</small></span><span>💵 <b data-product-income></b><small>₽/сек с продукта</small></span></div><div class="card-list">${tracks.map(track =>
+  panelContent.innerHTML = `<div class="goal-hero"><span>${freelancerIcon('product')}</span><div><small>Собственный SaaS-продукт</small><h3 data-product-title></h3></div></div><div class="startup-stats"><span>${freelancerIcon('team')} <b data-users></b><small>пользователей</small></span><span>${freelancerIcon('servers')} <b data-capacity></b><small>мест на серверах</small></span><span>${freelancerIcon('income')} <b data-product-income></b><small>₽/сек с продукта</small></span></div><div class="card-list">${tracks.map(track =>
     card(`<div class="item-main"><div class="item-icon">${track.icon}</div><div><strong data-track-title></strong><small data-track-detail></small></div></div><div class="item-actions"><b data-price></b><button data-growth-track="${track.kind}"></button></div>`)
   ).join('')}</div>`;
   const refreshTracks = tracks.map(track => {
@@ -323,7 +323,7 @@ function eventChoiceReasons(choice) {
 function renderEvent(session) {
   const { event } = session;
   panelTitle.textContent = 'Событие';
-  panelContent.innerHTML = `<div class="event-card"><div class="event-icon">${icon(event.id,event.icon)}</div><small>СЛУЧАЙНОЕ СОБЫТИЕ</small><h3>${event.title}</h3><p>${event.text}</p><div class="event-actions">${event.choices.map((choice, index) => `<button data-event-choice="${index}">${choice.label}</button>`).join('')}</div></div>`;
+  panelContent.innerHTML = `<div class="event-card" data-event-id="${event.id}"><div class="event-icon">${icon(event.id,event.icon)}</div><small>СЛУЧАЙНОЕ СОБЫТИЕ</small><h3>${event.title}</h3><p>${event.text}</p><div class="event-actions">${event.choices.map((choice, index) => `<button data-event-choice="${index}">${choice.label}</button>`).join('')}</div></div>`;
   const refresh = [...panelContent.querySelectorAll('[data-event-choice]')].map(button => {
     const choice = event.choices[Number(button.dataset.eventChoice)];
     button.onclick = () => {

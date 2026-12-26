@@ -2,7 +2,10 @@ import { studioSeats, studioLayout } from './studioVisual.js';
 import { lerp, smooth } from './freelancerAnimation.js';
 
 // World-space isometric geometry; no baked image of the office.
-const P=(x,y,z=0)=>[420+.76*(x-y),230+.38*(x+y)-z];
+const studioProject=(x,y,z=0)=>[420+.76*(x-y),230+.38*(x+y)-z];
+let sequence=0;
+export function createIsoOffice({project=studioProject,stations:configuredSeats=null,canvasWidth=1000,canvasHeight=720,hintX=490,hintY=718,layout=studioLayout}={}){
+const P=project;
 const shade=(c,d)=>{const a=n=>Math.max(0,Math.min(255,n+d));return(a(c>>16&255)<<16)|(a(c>>8&255)<<8)|a(c&255)};
 const poly=(g,ps,c,a=1)=>{g.fillStyle(c,a).beginPath().moveTo(...ps[0]);ps.slice(1).forEach(p=>g.lineTo(...p));g.closePath().fillPath()};
 const line=(g,ps,c,w=1,a=1)=>{g.lineStyle(w,c,a).beginPath().moveTo(...ps[0]);ps.slice(1).forEach(p=>g.lineTo(...p));g.strokePath()};
@@ -21,21 +24,20 @@ const seats=[
   {x:265,y:306},{x:407,y:306},{x:549,y:306}
 ];
 const palettes={founder:0x435f70,junior:0x8c9da1,middle:0x476879,senior:0x8b7c65,pm:0xa18b69,marketer:0x826b7c};
-let sequence=0;
-export class StudioRoom{
+return class IsoOfficeRoom{
   constructor(scene,state){
-    this.scene=scene;this.state=state;this.container=scene.add.container();this.layers=[];this.textures=[];this.id=++sequence;
+    this.scene=scene;this.state=state;this.iso={P,shade,poly,line,floor,wallX,wallY,box,oval,dot,glow,shadow};this.container=scene.add.container();this.layers=[];this.textures=[];this.id=++sequence;
     this.motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
     this.panel=document.querySelector('#panel');this.lastFrame=-1;this.feedbackUntil=0;this.completedUntil=0;this.clicked=0;this.signature='';
     this.environment=this.layer();this.architecture();this.cache(this.environment,'office');
     this.wallSign();
-    this.weather=this.layer();this.board=this.layer();this.decor=this.layer();this.label('ПЛАН РАБОТ',...P(190,19,143),10,'#e1e9e3',26);
+    this.weather=this.layer();this.board=this.layer();this.decor=this.layer();this.addBoardLabel();
     // Furniture, screens, bodies and head images remain separate Phaser objects.
-    this.stations=seats.map((s,i)=>{const base=this.layer(),screen=this.layer(),body=this.layer();this.desk(base,s);this.cache(base,'desk-'+i);
-      const head=scene.add.image(0,0,s.founder?'freelancer-head':'studio-head-'+i).setOrigin(.64,.5);head.setScale(32/head.height);this.container.add(head)
+    this.stations=(configuredSeats??seats).map((s,i)=>{const base=this.layer(),screen=this.layer(),body=this.layer();this.desk(base,s);this.cache(base,'desk-'+i);
+      const head=scene.add.image(0,0,s.founder?'freelancer-head':'studio-head-'+((i-1)%6+1)).setOrigin(.64,.5);head.setScale(32/head.height);this.container.add(head)
       return {...s,screen,body,head,role:null,zone:null};});
     this.effects=this.layer();this.reward=this.label('',0,0,20,'#b9e5bf').setVisible(false);
-    this.hint=this.label('',490,718,14,'#9fb5c3');
+    this.hint=this.label('',hintX,hintY,14,'#9fb5c3');
     this.stations.forEach((s,i)=>{const [x,y]=P(s.x+57,s.y+12,100);s.hitX=x;s.hitY=y;s.zone=scene.add.zone(0,0,1,1).setInteractive({useHandCursor:true});s.zone.on('pointerdown',()=>{this.clicked=i;window.dispatchEvent(new CustomEvent('laptop-click'))})});
     this.panelObserver=new MutationObserver(()=>this.setLayout());this.panelObserver.observe(this.panel,{attributes:true,attributeFilter:['class']});
     this.panelResize=new ResizeObserver(()=>this.setLayout());this.panelResize.observe(this.panel);
@@ -43,11 +45,12 @@ export class StudioRoom{
   }
   layer(){const g=this.scene.add.graphics();this.container.add(g);this.layers.push(g);return g}
   label(t,x,y,size,color='#b5d3d5',angle=0){const node=this.scene.add.text(x,y,t,{fontFamily:'system-ui',fontSize:size+'px',fontStyle:'650',color}).setOrigin(.5).setAngle(angle);this.container.add(node);return node}
+  addBoardLabel(){this.label('ПЛАН РАБОТ',...P(190,19,143),10,'#e1e9e3',26)}
   cache(g,name){
-    const id='studio-'+this.id+'-'+name, canvas=document.createElement('canvas');canvas.width=1000;canvas.height=720;
-    g.generateTexture(canvas,1000,720);
-    const ctx=canvas.getContext('2d',{willReadFrequently:true}),pixels=ctx.getImageData(0,0,1000,720).data;
-    let x0=999,y0=719,x1=0,y1=0;for(let y=0;y<720;y++)for(let x=0;x<1000;x++)if(pixels[(y*1000+x)*4+3]){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+    const id='studio-'+this.id+'-'+name, canvas=document.createElement('canvas');canvas.width=canvasWidth;canvas.height=canvasHeight;
+    g.generateTexture(canvas,canvasWidth,canvasHeight);
+    const ctx=canvas.getContext('2d',{willReadFrequently:true}),pixels=ctx.getImageData(0,0,canvasWidth,canvasHeight).data;
+    let x0=canvasWidth-1,y0=canvasHeight-1,x1=0,y1=0;for(let y=0;y<canvasHeight;y++)for(let x=0;x<canvasWidth;x++)if(pixels[(y*canvasWidth+x)*4+3]){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
     const cropped=document.createElement('canvas');cropped.width=Math.max(1,x1-x0+1);cropped.height=Math.max(1,y1-y0+1);cropped.getContext('2d').drawImage(canvas,x0,y0,cropped.width,cropped.height,0,0,cropped.width,cropped.height);
     this.scene.textures.addCanvas(id,cropped);const p=this.scene.add.image(x0,y0,id).setOrigin(0);this.container.addAt(p,this.container.getIndex(g)+1);g.setVisible(false);this.textures.push(id)
   }
@@ -187,7 +190,7 @@ export class StudioRoom{
   }
   setLayout(immediate=false){
     const width=this.scene.scale.width,height=this.scene.scale.height,open=!this.panel.classList.contains('hidden'),desktop=width>820;
-    this.layoutTo=studioLayout({width,height,panelOpen:open,panelWidth:this.panel.offsetWidth,panelTop:this.panel.offsetTop,eventOnLeft:open&&this.panel.classList.contains('event-window'),active:Boolean(this.state.activeContract)});
+    this.layoutTo=layout({width,height,panelOpen:open,panelWidth:this.panel.offsetWidth,panelTop:this.panel.offsetTop,eventOnLeft:open&&this.panel.classList.contains('event-window'),active:Boolean(this.state.activeContract)});
     if(immediate||!this.layoutFrom||this.motion?.matches){this.layoutFrom={...this.layoutTo};this.layoutStart=null;this.container.setPosition(this.layoutTo.x,this.layoutTo.y).setScale(this.layoutTo.scale)}
     else{this.layoutFrom={x:this.container.x,y:this.container.y,scale:this.container.scaleX};this.layoutStart=this.scene.time.now}
     document.documentElement.classList.toggle('studio-compact-sheet',open&&!desktop&&this.panel.offsetTop<210);
@@ -202,16 +205,27 @@ export class StudioRoom{
     const activeNow=Boolean(this.state.activeContract);if(activeNow!==this.lastActive){this.lastActive=activeNow;this.setLayout()}
     const changed=this.sync(),reduced=Boolean(this.motion?.matches),frame=Math.floor(t/(reduced?400:60));if(!force&&!changed&&frame===this.lastFrame)return;this.lastFrame=frame;
     const active=!!this.state.activeContract,celebrate=t<this.completedUntil?1-(this.completedUntil-t)/2100:0;
-    this.weather.clear();if(!reduced){for(let j=0;j<20;j++){const x=282+(j*43)%333,z=48+((j*23-t*(.007+(j%3)*.002))%77+77)%77;if(Math.abs(z-95)>5)line(this.weather,[P(x,12,z),P(x+1.5,12,z-7)],0xb1ccda,.7,.22)}for(let i=0;i<5;i++){let x=295+i*61,z=59+i%3*13;wallX(this.weather,x,11,4,z,4,Math.sin(t/5000+i)>0?0xe4c28b:0x385068,.72)}}
+    this.updateAmbient(t,reduced);
     this.stations.forEach((s,i)=>{this.drawScreen(s,i,t,active,reduced);this.drawPerson(s,i,t,active,reduced,celebrate)});
     this.effects.clear();const g=this.effects;
-    if(t<this.feedbackUntil){const s=this.stations[this.clicked]||this.stations[0],a=(this.feedbackUntil-t)/500;glow(g,s.hitX,s.hitY,37,0x9de8e7,a*.28);this.reward.setVisible(true).setText('−0,3 с').setPosition(s.hitX,s.hitY-28).setAlpha(a)}
+    if(t<this.feedbackUntil){const s=this.stations[this.clicked]||this.stations[0],a=(this.feedbackUntil-t)/500;glow(g,s.hitX,s.hitY,37,0x9de8e7,a*.28);this.reward.setVisible(true).setText(this.feedbackText()).setPosition(s.hitX,s.hitY-28).setAlpha(a)}
     else if(t<this.completedUntil){const s=this.stations[0];this.reward.setVisible(true).setPosition(s.hitX,s.hitY-35-celebrate*16).setAlpha(1-celebrate*.4)}
     else this.reward.setVisible(false).setAlpha(1);
-    if(this.state.purchases.has('studio-cloud'))for(let i=0;i<4;i++)dot(g,...P(637,112,10+11*i),2,0x8ee5ba,reduced?.9:.55+.4*Math.sin(t/350+i));
-    const status=active?'Контракт выполняется · нажимай на любой монитор':`Команда: ${this.state.employeeCount}/6 · выбери контракт в «Работа»`;
+    this.drawRoomEffects(g,t,reduced);
+    const status=this.statusText(active);
     if(this.hint.text!==status)this.hint.setText(status);
     this.hint.setVisible(!active&&this.panel.classList.contains('hidden'));
   }
+  updateAmbient(t,reduced){
+    this.weather.clear();if(!reduced){for(let j=0;j<20;j++){const x=282+(j*43)%333,z=48+((j*23-t*(.007+(j%3)*.002))%77+77)%77;if(Math.abs(z-95)>5)line(this.weather,[P(x,12,z),P(x+1.5,12,z-7)],0xb1ccda,.7,.22)}for(let i=0;i<5;i++){let x=295+i*61,z=59+i%3*13;wallX(this.weather,x,11,4,z,4,Math.sin(t/5000+i)>0?0xe4c28b:0x385068,.72)}}
+  }
+  drawRoomEffects(g,t,reduced){
+    if(this.state.purchases.has('studio-cloud'))for(let i=0;i<4;i++)dot(g,...P(637,112,10+11*i),2,0x8ee5ba,reduced?.9:.55+.4*Math.sin(t/350+i));
+  }
+  statusText(active){return active?'Контракт выполняется · нажимай на любой монитор':`Команда: ${this.state.employeeCount}/6 · выбери контракт в «Работа»`;}
+  feedbackText(){return '−0,3 с'}
   destroy(){this.panelObserver.disconnect();this.panelResize.disconnect();this.panel.inert=false;document.documentElement.classList.remove('studio-compact-sheet');this.stations.forEach(s=>s.zone.destroy());this.container.destroy(true);for(const id of this.textures)this.scene.textures.remove(id)}
 }
+
+}
+export const StudioRoom=createIsoOffice();

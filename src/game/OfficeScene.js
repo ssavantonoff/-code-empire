@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { FreelancerRoom } from './FreelancerRoom.js';
 import { StudioRoom } from './StudioRoom.js';
+import { StartupRoom } from './StartupRoom.js';
 import freelancerHeadUrl from '../assets/freelancer-head.png';
 import studioHead1 from '../assets/studio-head-1.png';
 import studioHead2 from '../assets/studio-head-2.png';
@@ -26,7 +27,7 @@ export class OfficeScene extends Phaser.Scene {
   completeFx(detail) { if (this.freelancerRoom || this.studioRoom) { (this.freelancerRoom || this.studioRoom).completed(detail?.earned); return; } const { width, height }=this.scale; const t=this.add.text(width/2,height*.24,'+ проект выполнен!',{fontFamily:'system-ui',fontSize:'20px',fontStyle:'700',color:'#8fe3a8'}).setOrigin(.5); this.tweens.add({targets:t,y:t.y-40,alpha:0,duration:900,onComplete:()=>t.destroy()}); }
   stageFx() {
     if(this.stage==='freelancer')return; const {width,height}=this.scale;
-    const label=this.stage==='company'?'🏙️ IT-КОМПАНИЯ ОТКРЫТА':this.stage==='startup'?'🚀 СТАРТАП ЗАПУЩЕН':'СТУДИЯ ОТКРЫТА';
+    const label=this.stage==='company'?'🏙️ IT-КОМПАНИЯ ОТКРЫТА':this.stage==='startup'?'CODEFLOW ЗАПУЩЕН':'СТУДИЯ ОТКРЫТА';
     const t=this.add.text(width/2,height*.20,label,{fontFamily:'system-ui',fontSize:'28px',fontStyle:'800',color:'#f7d67a'}).setOrigin(.5);
     this.tweens.add({targets:t,scale:1.12,yoyo:true,hold:500,duration:350,onComplete:()=>t.destroy()});
   }
@@ -37,8 +38,10 @@ export class OfficeScene extends Phaser.Scene {
     for (const child of [...this.children.list]) child.destroy();
     document.documentElement.classList.toggle('freelancer-visual', this.stage === 'freelancer');
     document.documentElement.classList.toggle('studio-visual', this.stage === 'studio');
+    document.documentElement.classList.toggle('startup-visual', this.stage === 'startup');
     if (this.stage === 'freelancer') { this.freelancerRoom = new FreelancerRoom(this, this.registry.get('state')); return; }
     if (this.stage === 'studio') { this.studioRoom = new StudioRoom(this, this.registry.get('state')); return; }
+    if (this.stage === 'startup') { this.studioRoom = new StartupRoom(this, this.registry.get('state')); return; }
     const g=this.add.graphics(),cx=width/2,cy=height*.50;
     const freelancer=this.stage==='freelancer',startup=this.stage==='startup',company=this.stage==='company';
     const roomW=Math.min(width*(freelancer?.62:.80),freelancer?680:940),roomH=Math.min(height*.62,480);

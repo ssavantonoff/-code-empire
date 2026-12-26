@@ -1,3 +1,4 @@
+import { freelancerIcon } from './freelancerIcons.js';
 import { cashReason, setActionAvailability } from './actionAvailability.js';
 
 export function bindClickProgression(state) {
@@ -8,7 +9,7 @@ export function bindClickProgression(state) {
   const UPGRADES = {
     studio: {
       id: 'studio-hotkeys',
-      icon: '⌨️',
+      icon: freelancerIcon('studio-hotkeys'),
       name: 'Горячие клавиши',
       price: 25_000,
       power: 400,
@@ -16,7 +17,7 @@ export function bindClickProgression(state) {
     },
     startup: {
       id: 'startup-click-tools',
-      icon: '⚡',
+      icon: freelancerIcon('startup-click-tools'),
       name: 'Инструменты команды',
       price: 150_000,
       power: 550,
