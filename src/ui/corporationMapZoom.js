@@ -1,5 +1,5 @@
 import { corpIcon } from './corporationIcons.js';
-import { CORPORATION_REGION_VIEW as REGION_VIEW, corporationCamera, corporationCameraViewport, corporationMarkerPoint, regionMarkerStyle } from './corporationMapVisual.js';
+import { CORPORATION_REGION_VIEW as REGION_VIEW, corporationCamera, corporationCameraViewport, corporationMarkerPointInViewport, interpolateCorporationViewport, reframeCorporationViewport, CORPORATION_CAMERA_DURATION_MS, advanceCorporationCameraTime, regionMarkerStyle } from './corporationMapVisual.js';
 export function bindCorporationMapZoom(state){
   const REGIONS=['north-america','europe','home','asia','south'];
   const REGION_LABELS={home:'Code Empire',europe:'Европа','north-america':'Северная Америка',asia:'Азия',south:'Новые рынки'};
@@ -12,8 +12,8 @@ export function bindCorporationMapZoom(state){
 
     .corp-side{transition:opacity .18s ease,transform .18s ease}.corp-side.corp-region-exiting{opacity:0;transform:translateX(6px);pointer-events:none}
     .corp-world.region-zoomed .corp-world-top,.corp-world.region-zoomed .corp-map-label{opacity:0;transition:opacity .18s ease;pointer-events:none}
-    .corp-world.region-zoomed .corp-marker{opacity:0;visibility:hidden;pointer-events:none;transition:none}
-    .corp-world.region-zoomed .corp-marker.is-selected-region{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease}
+    .corp-world.region-zoomed .corp-marker{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s ease,visibility 0s linear .16s}
+    .corp-world.region-zoomed .corp-marker.is-selected-region{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease,margin .76s ease-in-out}
     .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{white-space:nowrap}
     .corp-world.region-zoomed .corp-lock{opacity:0;transition:none;pointer-events:none}
     .corp-world.region-zoomed .corp-lock.is-selected-lock{opacity:1;transition:opacity .18s ease}
@@ -32,6 +32,11 @@ export function bindCorporationMapZoom(state){
 
   const screen=()=>document.querySelector('#corporation-screen');
   let currentWorld=null,currentRegion=null,worldSizeObserver=null,exitTimer=null,lastNorthAmericaUnlocked=Boolean(state.corporationNorthAmericaUnlocked);
+  let displayedViewport=null,desiredViewport=null,viewportSize=null,cameraFrame=0,movingStage=null;
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const sameViewport=(a,b)=>a&&b&&a.every((n,i)=>Math.abs(n-b[i])<1e-7);
+  function stopCamera(){if(cameraFrame)cancelAnimationFrame(cameraFrame);cameraFrame=0;movingStage?.classList.remove('corp-map-moving');movingStage=null;}
+  function resetCamera(){stopCamera();displayedViewport=desiredViewport=viewportSize=null;}
 
   function isLocked(region){return Boolean(region)&&region!=='home'&&region!=='europe'&&(region!=='north-america'||!state.corporationNorthAmericaUnlocked);}
   function regionIndex(region){const i=REGIONS.indexOf(region);return i>=0?i:0;}
@@ -61,7 +66,7 @@ export function bindCorporationMapZoom(state){
     if(state.stage!=='corporation')return false;
     const world=screen()?.querySelector('.corp-world');if(!world)return false;
     if(world!==currentWorld){
-      worldSizeObserver?.disconnect();
+      worldSizeObserver?.disconnect();resetCamera();
       currentWorld=world;currentRegion=null;
       let stage=world.querySelector(':scope > .corp-map-stage');
       if(!stage){
@@ -94,6 +99,15 @@ export function bindCorporationMapZoom(state){
     const markup=locked?`<b>${corpIcon('lock')}</b><strong>${REGION_LABELS[currentRegion]}</strong>${northAmericaGoal}`:'';if(card.innerHTML!==markup)card.innerHTML=markup;
   }
 
+  function paintCamera(stage,viewport,w,h){
+    displayedViewport=viewport;
+    stage.querySelector('.corp-map-svg')?.setAttribute('viewBox',viewport.join(' '));
+    stage.querySelectorAll('[data-corp-region],[data-corp-locked-region]').forEach(marker=>{
+      const point=corporationMarkerPointInViewport(viewport,w,h,marker.dataset.corpRegion||marker.dataset.corpLockedRegion);
+      if(point){marker.style.left=`${point.x}px`;marker.style.top=`${point.y}px`;}
+    });
+  }
+
   function applyCamera(region,animate=false){
     if(!ensureStage())return;
     const stage=currentWorld.querySelector(':scope > .corp-map-stage');if(!stage)return;
@@ -108,18 +122,38 @@ export function bindCorporationMapZoom(state){
       else if(!mobile)targetX=Math.max(w*.36,sr.left-wr.left-14)*.5;
     }
     const camera=corporationCamera({width:w,height:h,region,targetX,targetY,mobile});
-    // Final-size SVG viewport: no CSS scale or persistent GPU layer to blur on Safari.
-    stage.querySelector('.corp-map-svg')?.setAttribute('viewBox',corporationCameraViewport(camera,w,h).join(' '));
-    stage.querySelectorAll('[data-corp-region],[data-corp-locked-region]').forEach(marker=>{
-      const point=corporationMarkerPoint(camera,marker.dataset.corpRegion||marker.dataset.corpLockedRegion);
-      if(point){marker.style.left=`${point.x}px`;marker.style.top=`${point.y}px`;}
-    });
-    if(animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-      // A restrained cut between regions instead of a long camera flight across the table.
-      stage.classList.remove('corp-map-arriving');
-      void stage.offsetWidth;
-      stage.classList.add('corp-map-arriving');
+    const target=corporationCameraViewport(camera,w,h);
+    const resizing=viewportSize&&(viewportSize.w!==w||viewportSize.h!==h);
+    const wasMoving=Boolean(cameraFrame);
+    // Duplicate ResizeObserver/window events must not restart an in-flight transition.
+    // Repaint any newly added marker without disrupting the camera.
+    if(!resizing&&sameViewport(target,desiredViewport)){
+      if(displayedViewport&&!wasMoving)paintCamera(stage,displayedViewport,w,h);
+      return;
     }
+    if(resizing&&displayedViewport){
+      displayedViewport=reframeCorporationViewport(displayedViewport,w,h);
+      paintCamera(stage,displayedViewport,w,h);
+    }
+    viewportSize={w,h};desiredViewport=target;
+    // A rapid redirect starts at the last displayed frame rather than a stale
+    // region endpoint, so it remains position-continuous.
+    stopCamera();
+    const from=displayedViewport;
+    if(!from||sameViewport(from,target)||reducedMotion.matches||document.hidden||!(animate||(resizing&&wasMoving))){
+      paintCamera(stage,target,w,h);return;
+    }
+    const movingWorld=currentWorld;
+    movingStage=stage;stage.classList.add('corp-map-moving');
+    let lastFrame=performance.now(),elapsed=0;
+    const advance=now=>{
+      if(currentWorld!==movingWorld||!stage.isConnected){stopCamera();return;}
+      elapsed=advanceCorporationCameraTime(elapsed,now-lastFrame);lastFrame=now;
+      const progress=elapsed/CORPORATION_CAMERA_DURATION_MS;
+      paintCamera(stage,interpolateCorporationViewport(from,target,progress),w,h);
+      if(progress<1)cameraFrame=requestAnimationFrame(advance);else stopCamera();
+    };
+    cameraFrame=requestAnimationFrame(advance);
   }
 
   function setZoom(region){
@@ -148,10 +182,21 @@ export function bindCorporationMapZoom(state){
 
   window.addEventListener('corporation-region-opened',event=>{if(state.stage==='corporation'&&REGIONS.includes(event.detail))setZoom(event.detail);});
   window.addEventListener('corporation-campaign-state-changed',updateVisuals);
-  window.addEventListener('corporation-world-rendered',()=>{if(state.stage==='corporation'){ensureStage();if(!currentRegion)setZoom(null);}});
+  window.addEventListener('corporation-world-rendered',()=>{if(state.stage==='corporation'){ensureStage();if(!currentRegion)setZoom(campaignActive()?'europe':null);}});
   window.addEventListener('corporation-world-overview',()=>{if(state.stage==='corporation')smoothExit();});
   window.addEventListener('resize',()=>applyCamera(currentRegion));
-  window.addEventListener('stage-change',event=>{if(event.detail!=='corporation'){worldSizeObserver?.disconnect();worldSizeObserver=null;currentWorld=null;currentRegion=null;}else setTimeout(ensureStage,0);});
+  function finishCamera(){
+    if(!cameraFrame||!desiredViewport||!viewportSize)return;
+    stopCamera();const stage=currentWorld?.querySelector(':scope > .corp-map-stage');
+    if(stage)paintCamera(stage,desiredViewport,viewportSize.w,viewportSize.h);
+  }
+  const motionChanged=()=>{if(reducedMotion.matches)finishCamera();};
+  if(reducedMotion.addEventListener)reducedMotion.addEventListener('change',motionChanged);
+  else reducedMotion.addListener?.(motionChanged);
+  // A hidden tab suspends rAF. Settle the decorative camera immediately so
+  // coming back later never leaves a half-open region or a long catch-up flight.
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)finishCamera();});
+  window.addEventListener('stage-change',event=>{if(event.detail!=='corporation'){worldSizeObserver?.disconnect();worldSizeObserver=null;resetCamera();currentWorld=null;currentRegion=null;}else setTimeout(ensureStage,0);});
   state.addEventListener('change',()=>{const unlocked=Boolean(state.corporationNorthAmericaUnlocked);if(unlocked===lastNorthAmericaUnlocked)return;lastNorthAmericaUnlocked=unlocked;if(ensureStage()){syncNorthAmericaMarker();updateVisuals();applyCamera(currentRegion);}});
   setInterval(()=>{if(state.stage==='corporation'&&campaignActive())updateVisuals();},500);
   if(ensureStage())setZoom(campaignActive()?'europe':null);

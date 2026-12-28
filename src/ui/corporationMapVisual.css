@@ -1,9 +1,7 @@
 /* Native SVG viewport with independent, unscaled HTML map labels. */
 #corporation-screen .corp-world{background:radial-gradient(ellipse at 50% 40%,#203d48 0,#102533 44%,#081621 87%);isolation:isolate}
 #corporation-screen .corp-world:after{background:radial-gradient(ellipse at center,transparent 58%,rgba(4,12,22,.32) 100%);z-index:1}
-#corporation-screen .corp-map-stage{position:absolute;inset:0;z-index:2;pointer-events:none}
-#corporation-screen .corp-map-stage.corp-map-arriving{animation:corp-map-arrival .24s ease-out}
-@keyframes corp-map-arrival{from{opacity:.55}to{opacity:1}}
+#corporation-screen .corp-map-stage{position:absolute;inset:0;z-index:2;pointer-events:none;contain:layout paint}
 #corporation-screen .corp-map-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:none;opacity:1;overflow:hidden}
 #corporation-screen .corp-ocean-grid{opacity:.17;background-size:58px 58px;pointer-events:none}
 .corp-land-shadow{filter:drop-shadow(0 6px 6px #030e18b3)}
@@ -19,7 +17,7 @@
 #corporation-screen .corp-world-top{z-index:5;left:24px;top:20px;max-width:310px;transition:opacity .55s;filter:drop-shadow(0 2px 6px #081621)}
 #corporation-screen .corp-world-top small{color:#8faaa9;font-size:10px}#corporation-screen .corp-world-top h1{font-size:clamp(20px,2.1vw,28px);color:#e5efee}#corporation-screen .corp-world-top p{color:#93acb6;font-size:12px}
 #corporation-screen .corp-world.region-zoomed .corp-world-top{opacity:0;pointer-events:none}
-#corporation-screen .corp-marker{z-index:6;transform:translate(-50%,-50%);white-space:nowrap;transition:opacity .18s,transform .15s;pointer-events:auto}
+#corporation-screen .corp-marker{z-index:6;transform:translate(-50%,-50%);white-space:nowrap;transition:opacity .18s,transform .15s,margin .76s ease-in-out;pointer-events:auto}
 #corporation-screen .corp-marker-card{border:1px solid #608084;background:linear-gradient(145deg,#17313b,#142831);border-radius:11px;padding:8px 10px;gap:8px;box-shadow:0 3px 0 #08171e99;text-align:left;backdrop-filter:none}
 #corporation-screen .corp-marker-card .icon{color:#f1d295;background:#294d52;border-color:#94aaa0;width:30px;height:30px;font-size:18px;flex-shrink:0;box-shadow:none}
 #corporation-screen .corp-marker.europe .corp-marker-card{border-color:#72beb6;box-shadow:0 0 0 1px #72beb629,0 6px 22px #428b7d44}#corporation-screen .corp-marker.europe .icon{background:#20555b;border-color:#83c6bb;color:#b1e2d4}
@@ -69,9 +67,21 @@
 
 /* Labels remain crisp at normal CSS size in both views. */
 #corporation-screen .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:none}
-@media(prefers-reduced-motion:reduce){#corporation-screen .corp-map-stage.corp-map-arriving{animation:none}}
 @media(max-width:480px){
   #corporation-screen .corp-world:not(.region-zoomed) .corp-lock.south{margin-top:24px}
 }
 
 #corporation-screen .corp-world.region-zoomed .corp-marker:not(.is-selected-region){pointer-events:none}
+
+/* Avoid large offscreen filter surfaces while the native SVG camera is moving.
+   The dark extruded land silhouette is still visible; its soft shadow returns
+   at rest. Decorative lights pause in place, while campaign motion is untouched. */
+#corporation-screen .corp-map-moving .corp-land-shadow{filter:none}
+#corporation-screen .corp-map-moving .corp-city-window,
+#corporation-screen .corp-map-moving .corp-hq-window,
+#corporation-screen .corp-map-moving .corp-hq-indicator,
+#corporation-screen .corp-map-moving .corp-hq-screenline,
+#corporation-screen .corp-map-moving .corp-hq-operator,
+#corporation-screen .corp-map-moving .corp-hq-lamp{animation-play-state:paused}
+#corporation-screen:has(.corp-map-moving) .corp-region-switcher,
+#corporation-screen:has(.corp-map-moving) .corp-locked-region-card{backdrop-filter:none}

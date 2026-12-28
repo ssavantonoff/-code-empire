@@ -58,3 +58,34 @@ export function corporationMarkerPoint(camera,region){
  if(!cfg)return null;
  return {x:camera.x+cfg.x*camera.width*camera.scale,y:camera.y+cfg.y*camera.height*camera.scale};
 }
+
+// Interpolating camera centre and zoom together keeps vector edges crisp.
+// Geometric zoom feels even both ways; smoothstep gives a soft start and stop.
+export const CORPORATION_CAMERA_DURATION_MS=760;
+// Keep spatial steps bounded under a slow software renderer or background load.
+// At normal refresh rates the nominal duration is unchanged.
+export function advanceCorporationCameraTime(elapsed,delta){
+ return Math.min(CORPORATION_CAMERA_DURATION_MS,elapsed+Math.max(0,Math.min(50,delta)));
+}
+export function interpolateCorporationViewport(from,to,progress){
+ const t=Math.max(0,Math.min(1,progress));
+ if(t===0)return [...from];
+ if(t===1)return [...to];
+ const eased=t*t*(3-2*t);
+ const mix=(a,b)=>a+(b-a)*eased;
+ const w=from[2]*Math.pow(to[2]/from[2],eased),h=from[3]*Math.pow(to[3]/from[3],eased);
+ const cx=mix(from[0]+from[2]/2,to[0]+to[2]/2),cy=mix(from[1]+from[3]/2,to[1]+to[3]/2);
+ return [cx-w/2,cy-h/2,w,h];
+}
+// On resize, preserve centre and visible area while matching the new aspect.
+export function reframeCorporationViewport(viewport,width,height){
+ const [x,y,w,h]=viewport;
+ const unit=Math.max(w/width,h/height),nextW=width*unit,nextH=height*unit;
+ return [x+(w-nextW)/2,y+(h-nextH)/2,nextW,nextH];
+}
+export function corporationMarkerPointInViewport(viewport,width,height,region){
+ const cfg=CORPORATION_REGION_VIEW[region];
+ if(!cfg)return null;
+ const [x,y,w,h]=viewport;
+ return {x:(cfg.x*MAP_WIDTH-x)*width/w,y:(cfg.y*MAP_HEIGHT-y)*height/h};
+}
