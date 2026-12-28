@@ -1,0 +1,268 @@
+/* Campaign operations share the calm slate/mint/oak styling of the command centre.
+   The map activity and its games are separate UI layers; no camera scaling. */
+#corporation-screen {
+  --activity-text: #e6efee;
+  --activity-muted: #a9bdc6;
+  --activity-edge: #46616b;
+  --activity-surface: #1c303d;
+  --activity-deep: #14232f;
+  --activity-mint: #9bd5c3;
+  --activity-gold: #e6c58e;
+}
+
+#corporation-screen .corp-map-activity {
+  position: absolute;
+  z-index: 15;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 46px; height: 46px; min-width: 46px; padding: 0;
+  appearance: none; -webkit-appearance: none;
+  border: 1.5px solid var(--activity-gold);
+  border-radius: 14px;
+  color: var(--activity-gold); background: #39463f;
+  box-shadow: 0 4px 12px #0a1626a8;
+  font: inherit; font-size: 24px;
+  cursor: pointer; touch-action: manipulation;
+  animation: corpActivityPulse 2.4s ease-in-out infinite;
+  transition: background .16s, border-color .16s, transform .16s;
+}
+#corporation-screen .corp-map-activity::after {
+  content: '';
+  position: absolute; right: -4px; top: -4px;
+  width: 12px; height: 12px; border: 2px solid #26393f; border-radius: 50%;
+  background: var(--activity-gold);
+}
+@media (hover: hover) {
+  #corporation-screen .corp-map-activity:hover {background:#526158; transform:translate(-50%, -50%) scale(1.05)}
+}
+#corporation-screen .corp-map-activity:active {transform:translate(-50%, -50%) scale(.97)}
+@keyframes corpActivityPulse {
+  0%, 100% {box-shadow:0 4px 12px #0a1626a8, 0 0 0 3px #e6c58e24}
+  50% {box-shadow:0 4px 12px #0a1626a8, 0 0 0 8px #e6c58e0d}
+}
+
+#corporation-screen .corp-map-activity-hint {
+  position: absolute; z-index: 8; left: 22px; bottom: 20px;
+  display: flex; align-items: center; gap: 7px;
+  max-width: calc(100% - 480px); padding: 9px 12px;
+  background: #14252f; border: 1px solid #3c5861; border-radius: 11px;
+  color: var(--activity-muted); line-height: 1.35; font-size: 12px; pointer-events: none;
+}
+#corporation-screen .corp-map-activity-hint svg {flex:none;color:var(--activity-mint)}
+#corporation-screen .corp-map-activity-card {
+  position: absolute; z-index: 30; left: 18px; bottom: 64px;
+  width: min(520px, calc(100% - 460px)) !important;
+  max-height: calc(100% - 82px); overflow: auto; overscroll-behavior: contain;
+  padding: 20px !important; border: 1px solid #557079; border-radius: 18px !important;
+  background: linear-gradient(145deg,#203744,#172a35 72%);
+  box-shadow: 0 16px 42px #050f17b3; color: var(--activity-text);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  scrollbar-color: #4a6570 #182a34;
+}
+#corporation-screen .corp-map-activity-card .corp-activity-header {
+  display:grid; grid-template-columns:46px minmax(0,1fr); align-items:center;
+  gap:12px; margin-bottom:12px;
+}
+#corporation-screen .corp-activity-icon {
+  display:grid; place-items:center; width:46px; height:46px;
+  background:#354b50; border:1px solid #5d7678; border-radius:12px;
+  color:var(--activity-gold); font-size:24px;
+}
+#corporation-screen .corp-activity-header small {
+  display:block; font-size:10px; text-transform:uppercase; letter-spacing:.075em;
+  font-weight:750; line-height:1.35; color:var(--activity-mint); margin-bottom:4px;
+}
+#corporation-screen .corp-map-activity-card h3 {
+  color:var(--activity-text); margin:0; line-height:1.18; letter-spacing:-.02em;
+  font-weight:760; font-size:21px !important; overflow-wrap:anywhere;
+}
+#corporation-screen .corp-map-activity-card p {
+  margin:0 0 12px; color:var(--activity-muted); font-size:13px !important; line-height:1.5;
+}
+#corporation-screen .corp-activity-prize {
+  display:flex; align-items:center; gap:8px;
+  width:fit-content; max-width:100%; margin-bottom:14px; padding:7px 10px;
+  border:1px solid #3d5a58; border-radius:9px; background:#203d39;
+  font-size:11px; color:#b6c8c0;
+}
+#corporation-screen .corp-activity-prize svg, #corporation-screen .corp-activity-prize b {color:#bce6c8}
+#corporation-screen .corp-activity-prize b {font-weight:750; font-variant-numeric:tabular-nums}
+
+#corporation-screen .corp-map-activity-card button {
+  appearance:none; -webkit-appearance:none; font:inherit;
+  min-height:40px; padding:10px 12px; border-radius:10px;
+  border:1px solid #496571; background:#29434e; color:var(--activity-text);
+  font-size:13px; font-weight:700; cursor:pointer; touch-action:manipulation;
+  transition:background .15s, color .15s, border-color .15s, transform .12s;
+}
+#corporation-screen .corp-map-activity-card :is(.corp-mini-button,[data-seq-check]) {
+  border-color:#9bd5c3; background:#8cc9ba; color:#102a2a; font-weight:800;
+}
+#corporation-screen .corp-map-activity-card .corp-mini-button {width:100%;min-height:44px}
+@media (hover:hover) {
+  #corporation-screen .corp-map-activity-card button:not(:disabled):hover {background:#3a5960;border-color:#789497}
+  #corporation-screen .corp-map-activity-card :is(.corp-mini-button,[data-seq-check]):not(:disabled):hover {background:#b0e1ce;border-color:#c5eddb}
+}
+#corporation-screen :is(.corp-map-activity-card button,.corp-map-activity):focus-visible {
+  outline:2px solid var(--activity-gold); outline-offset:3px;
+}
+#corporation-screen .corp-map-activity-card button:not(:disabled):active {transform:translateY(1px)}
+#corporation-screen .corp-map-activity-card button:disabled {
+  opacity:1; color:#92a7ad; background:#263940; border-color:#42565d; cursor:not-allowed;
+}
+
+/* Timing: color regions are explicit and remain aligned with the actual runner math. */
+#corporation-screen .corp-mini-timing {
+  position:relative; height:38px; margin:13px 0 10px; border-radius:9px; overflow:hidden;
+  background:#10212c; border:1px solid #46616b;
+}
+#corporation-screen .corp-mini-zone-good, #corporation-screen .corp-mini-zone-perfect {position:absolute;top:0;bottom:0}
+#corporation-screen .corp-mini-zone-good {background:#796744;border-inline:1px solid #caae76}
+#corporation-screen .corp-mini-zone-perfect {background:#397c71;border-inline:1px solid #b6e0d0}
+#corporation-screen .corp-mini-runner {
+  position:absolute; top:2px; bottom:2px; width:4px !important; border-radius:4px;
+  background:#faf5e8; transform:translateX(-50%); box-shadow:none !important;
+}
+#corporation-screen .corp-mini-legend {
+  display:flex; flex-wrap:wrap; gap:8px 14px; margin-bottom:15px;
+  color:var(--activity-muted); font-size:11px;
+}
+#corporation-screen .corp-mini-legend span {display:flex;align-items:center;gap:6px}
+#corporation-screen .corp-mini-legend span::before {content:'';display:block;width:9px;height:9px;border-radius:2px}
+#corporation-screen .corp-mini-legend .perfect::before {background:#75b9ad}
+#corporation-screen .corp-mini-legend .good::before {background:#c9ae76}
+
+/* Reaction and route arenas: a ruled surface styled like the map table. */
+#corporation-screen :is(.corp-mini-arena,.corp-route-arena) {
+  position:relative; overflow:hidden; margin:0; border-radius:12px;
+  background-color:#162c37;
+  background-image:linear-gradient(#b1c8cc0a 1px,transparent 1px),linear-gradient(90deg,#b1c8cc0a 1px,transparent 1px);
+  background-size:24px 24px; border:1px solid #47616b;
+}
+#corporation-screen .corp-mini-arena {height:188px !important}
+#corporation-screen .corp-map-activity-card .corp-mini-target {
+  position:absolute; display:grid; place-items:center; width:36px; height:36px; min-width:36px; min-height:36px; padding:0;
+  background:#365e60; color:#d5eed6; border:1.5px solid #a4d5c1; border-radius:50%;
+  font-size:20px; box-shadow:0 0 0 4px #9bd5c31c,0 4px 8px #091a20aa;
+}
+#corporation-screen .corp-mini-status {
+  display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;
+  color:var(--activity-muted); font-size:11px;
+}
+#corporation-screen .corp-mini-status span {
+  display:flex;justify-content:space-between;align-items:center;gap:4px;
+  padding:9px 10px;background:#1a303d;border:1px solid #3c5662;border-radius:9px;
+}
+#corporation-screen .corp-mini-status b {color:#edf4ef;font-size:13px;font-variant-numeric:tabular-nums}
+
+/* Sequence: visible workflow slots, secondary buttons, distinct primary confirmation. */
+#corporation-screen .corp-sequence-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+#corporation-screen .corp-sequence-slot {
+  display:flex;align-items:center;justify-content:center;text-align:center;min-height:70px;
+  padding:7px; color:#a0b7bc; background:#192c36; border:1px dashed #6b8286; border-radius:10px;
+  font-size:12px;line-height:1.3;overflow-wrap:anywhere;transition:background .15s,border-color .15s
+}
+#corporation-screen .corp-sequence-slot:not(.filled) {font-size:19px;font-weight:650}
+#corporation-screen .corp-sequence-slot.over {border-color:var(--activity-gold);background:#49483b;color:#f5e1b9}
+#corporation-screen .corp-sequence-slot.filled {border-style:solid;border-color:#6fa598;color:#d9ece4;background:#294b49;cursor:pointer}
+#corporation-screen .corp-sequence-pool {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#corporation-screen .corp-map-activity-card .corp-sequence-chip {
+  min-width:0; padding:11px; text-align:left; color:#dce7e7; background:#2b414c; cursor:grab;
+  touch-action:none; user-select:none; overflow-wrap:anywhere;
+}
+#corporation-screen .corp-map-activity-card .corp-sequence-chip:active {cursor:grabbing}
+#corporation-screen .corp-map-activity-card .corp-sequence-chip.used {opacity:.42;pointer-events:none}
+.corp-sequence-ghost {
+  position:fixed; z-index:9999; pointer-events:none; margin:0; transform:translate(-50%, -50%);
+  min-width:120px; max-width:220px; padding:11px 12px; border-radius:10px; border:1px solid #a4d6c6;
+  background:#315454; color:#e7f2eb; box-shadow:0 9px 24px #050f17a8; font-size:13px;
+}
+#corporation-screen .corp-sequence-actions {display:flex;gap:8px;margin-top:12px}
+#corporation-screen .corp-sequence-actions button {flex:1; min-height:44px}
+
+/* Memory: the existing countdown/replay controls are retained. The four symbols remain distinct. */
+#corporation-screen .corp-memory-board {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#corporation-screen .corp-map-activity-card .corp-memory-key {
+  display:grid;place-items:center; height:80px !important;
+  border-radius:12px; background:#253d48; color:#b6d2d5;
+  border:1px solid #537078; font-size:30px !important;
+}
+#corporation-screen .corp-memory-key:disabled {background:#203640;color:#a6c1c6}
+#corporation-screen .corp-map-activity-card .corp-memory-key.show {
+  background:#527d72;border-color:#e3cb96;color:#f7ecd3;box-shadow:inset 0 0 0 1px #e3cb963a;
+}
+#corporation-screen .corp-memory-caption {
+  text-align:center; padding:10px 8px 2px; font-size:12px; line-height:1.4; color:var(--activity-muted);
+}
+#corporation-screen .corp-memory-wrap {border-radius:12px}
+#corporation-screen .corp-memory-ready {background:#20343e;border:1px solid #506973;border-radius:12px;padding:12px}
+#corporation-screen .corp-memory-ready b {color:var(--activity-gold);font-size:44px;font-variant-numeric:tabular-nums}
+#corporation-screen .corp-memory-ready span {color:var(--activity-muted)}
+#corporation-screen .corp-memory-ready.go b {color:var(--activity-mint);font-size:21px;line-height:1.35}
+
+/* Route: clear anchor and completion states without decorative blur. */
+#corporation-screen .corp-route-arena {height:220px !important;touch-action:none;user-select:none}
+#corporation-screen .corp-route-svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#corporation-screen .corp-route-line {fill:none;stroke:#9bd5c3;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#corporation-screen .corp-route-point {
+  position:absolute; transform:translate(-50%,-50%);display:grid;place-items:center;
+  width:34px;height:34px;border-radius:50%;background:#223d49;border:1.5px solid #8aadb5;
+  color:#e6efee;font-size:13px;font-weight:750;z-index:2;pointer-events:none
+}
+#corporation-screen .corp-route-point.done {background:#42695e;border-color:#a9daba}
+#corporation-screen .corp-route-point.next {background:#585d4b;border-color:#e6c58e;box-shadow:0 0 0 4px #e6c58e26;color:#f9ecd4}
+#corporation-screen .corp-route-help {text-align:center;margin-top:10px;color:var(--activity-muted);font-size:11px;line-height:1.4}
+
+/* Results preserve the actual payout and game outcome; color is secondary to explicit text. */
+#corporation-screen .corp-mini-result {
+  --result-accent:#a8d7b8; --result-surface:#27483b;
+  display:grid;justify-items:center;gap:6px;text-align:center;padding:8px 4px;
+}
+#corporation-screen .corp-mini-result.good {--result-accent:#e8c68a;--result-surface:#463f30}
+#corporation-screen .corp-mini-result.bad {--result-accent:#edaaa5;--result-surface:#493739}
+#corporation-screen .corp-result-symbol {
+  display:grid;place-items:center;width:52px;height:52px;border-radius:14px;border:1px solid var(--result-accent);
+  background:var(--result-surface);color:var(--result-accent);font-size:27px;margin-bottom:4px;
+}
+#corporation-screen .corp-mini-result small {font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--activity-muted);font-weight:750}
+#corporation-screen .corp-mini-result b {display:block;font-size:21px;line-height:1.2;color:var(--result-accent)}
+#corporation-screen .corp-mini-result p {margin:0 0 4px}
+#corporation-screen .corp-mini-result strong {
+  display:flex;align-items:center;gap:8px;padding:10px 14px;background:#24433d;border:1px solid #52736d;
+  border-radius:10px;color:#c0e4cb;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;
+}
+#corp-campaign-map-slot:empty {display:none}
+
+@media(max-width:820px) {
+  #corporation-screen #corp-campaign-map-slot .corp-map-activity {
+    position:relative;left:auto !important;top:auto !important;transform:none;
+    display:grid;grid-template-columns:25px minmax(0,1fr);justify-items:start;gap:9px;
+    width:100%;height:auto;min-height:48px;padding:9px 12px;text-align:left;
+    border-radius:11px;animation:none;box-shadow:none;
+  }
+  #corporation-screen #corp-campaign-map-slot .corp-map-activity::after {display:none}
+  #corporation-screen .corp-activity-marker-copy {display:grid;gap:3px;line-height:1.2;min-width:0}
+  #corporation-screen .corp-activity-marker-copy small {color:#e2d4b6;font-size:10px;font-weight:600}
+  #corporation-screen .corp-activity-marker-copy b {color:#f3ead7;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+  #corporation-screen .corp-map-activity-card {
+    left:10px;bottom:10px !important;width:calc(100% - 20px) !important;
+    max-height:calc(100% - 20px);padding:16px !important;
+  }
+  #corporation-screen .corp-map-activity-hint {display:none}
+}
+@media(max-width:390px) {
+  #corporation-screen .corp-map-activity-card {padding:13px !important}
+  #corporation-screen .corp-activity-header {grid-template-columns:40px minmax(0,1fr);gap:9px}
+  #corporation-screen .corp-activity-icon {width:40px;height:40px;font-size:20px}
+  #corporation-screen .corp-map-activity-card h3 {font-size:19px !important}
+  #corporation-screen .corp-mini-arena {height:160px !important}
+  #corporation-screen .corp-route-arena {height:185px !important}
+  #corporation-screen .corp-map-activity-card .corp-memory-key {height:66px !important}
+  #corporation-screen .corp-sequence-slot {min-height:64px;font-size:11px}
+  #corporation-screen .corp-map-activity-card .corp-sequence-chip {font-size:12px;padding:9px}
+}
+@media(prefers-reduced-motion:reduce) {
+  #corporation-screen .corp-map-activity {animation:none !important}
+  #corporation-screen .corp-map-activity-card :is(button,.corp-sequence-slot) {transition:none}
+}

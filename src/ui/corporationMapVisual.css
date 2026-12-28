@@ -1,8 +1,10 @@
-/* Native SVG/DOM map, one camera layer. All motion is decorative. */
+/* Native SVG viewport with independent, unscaled HTML map labels. */
 #corporation-screen .corp-world{background:radial-gradient(ellipse at 50% 40%,#203d48 0,#102533 44%,#081621 87%);isolation:isolate}
 #corporation-screen .corp-world:after{background:radial-gradient(ellipse at center,transparent 58%,rgba(4,12,22,.32) 100%);z-index:1}
-#corporation-screen .corp-map-stage{inset:auto;left:0;top:0;transform-origin:0 0;transition:transform 1.65s cubic-bezier(.55,.05,.22,1);z-index:2;will-change:auto}
-#corporation-screen .corp-map-svg{pointer-events:none;filter:none;opacity:1;overflow:visible}
+#corporation-screen .corp-map-stage{position:absolute;inset:0;z-index:2;pointer-events:none}
+#corporation-screen .corp-map-stage.corp-map-arriving{animation:corp-map-arrival .24s ease-out}
+@keyframes corp-map-arrival{from{opacity:.55}to{opacity:1}}
+#corporation-screen .corp-map-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:none;opacity:1;overflow:hidden}
 #corporation-screen .corp-ocean-grid{opacity:.17;background-size:58px 58px;pointer-events:none}
 .corp-land-shadow{filter:drop-shadow(0 6px 6px #030e18b3)}
 .corp-market-glow{opacity:.1;transition:opacity 1.2s ease}
@@ -17,23 +19,23 @@
 #corporation-screen .corp-world-top{z-index:5;left:24px;top:20px;max-width:310px;transition:opacity .55s;filter:drop-shadow(0 2px 6px #081621)}
 #corporation-screen .corp-world-top small{color:#8faaa9;font-size:10px}#corporation-screen .corp-world-top h1{font-size:clamp(20px,2.1vw,28px);color:#e5efee}#corporation-screen .corp-world-top p{color:#93acb6;font-size:12px}
 #corporation-screen .corp-world.region-zoomed .corp-world-top{opacity:0;pointer-events:none}
-#corporation-screen .corp-marker{z-index:6;transform:translate(-50%,-50%);white-space:nowrap;transition:opacity .45s,filter .4s,transform .28s;filter:drop-shadow(0 8px 8px #07141bb3)}
+#corporation-screen .corp-marker{z-index:6;transform:translate(-50%,-50%);white-space:nowrap;transition:opacity .18s,transform .15s;pointer-events:auto}
 #corporation-screen .corp-marker-card{border:1px solid #608084;background:linear-gradient(145deg,#17313b,#142831);border-radius:11px;padding:8px 10px;gap:8px;box-shadow:0 3px 0 #08171e99;text-align:left;backdrop-filter:none}
 #corporation-screen .corp-marker-card .icon{color:#f1d295;background:#294d52;border-color:#94aaa0;width:30px;height:30px;font-size:18px;flex-shrink:0;box-shadow:none}
 #corporation-screen .corp-marker.europe .corp-marker-card{border-color:#72beb6;box-shadow:0 0 0 1px #72beb629,0 6px 22px #428b7d44}#corporation-screen .corp-marker.europe .icon{background:#20555b;border-color:#83c6bb;color:#b1e2d4}
 #corporation-screen .corp-marker.home .corp-marker-card{border-color:#d6b376}#corporation-screen .corp-marker.home .icon{background:#4b4d40;border-color:#d6b376}
 #corporation-screen .corp-marker-card b{font-size:clamp(10px,1vw,14px);color:#eef2e8}#corporation-screen .corp-marker-card small{color:#a7bfbd;font-size:11px}
-#corporation-screen .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:scale(.43);transform-origin:center}
+
 #corporation-screen .corp-marker:focus-visible,#corporation-screen .corp-lock:focus-visible{outline:2px solid #e6cb91;outline-offset:4px}
-#corporation-screen .corp-lock{pointer-events:auto;border:0;padding:0;background:transparent;box-shadow:none;cursor:pointer;z-index:5;min-width:0;color:#9eb1b9;white-space:nowrap;font-size:12px;transition:opacity .6s}
+#corporation-screen .corp-lock{pointer-events:auto;border:0;padding:0;background:transparent;box-shadow:none;cursor:pointer;z-index:5;min-width:0;color:#9eb1b9;white-space:nowrap;font-size:12px;transition:opacity .18s}
 #corporation-screen .corp-lock b{width:32px;height:32px;font-size:18px;background:#10232bdb;border-color:#667b80;color:#b1c2c2}#corporation-screen .corp-lock small{font-size:11px;font-weight:650}#corporation-screen .corp-lock:hover b{border-color:#94a9ae;color:#e3ecec}
 #corporation-screen .corp-world.region-zoomed .corp-lock{pointer-events:none}#corporation-screen .corp-world.region-zoomed .corp-lock.is-selected-lock{opacity:0}
 #corporation-screen .corp-side{background:linear-gradient(150deg,#132935fa,#0e202bf7);border-color:#52757b80;box-shadow:0 16px 42px #050f17b3;border-radius:16px;backdrop-filter:none}
 #corporation-screen .corp-side h2{color:#e4efed}#corporation-screen .corp-side .corp-kicker{color:#9eafad}#corporation-screen .corp-primary{background:#74b8a9;color:#102729;border:1px solid #aad7ca}#corporation-screen .corp-primary:hover:not(:disabled){background:#95d0be}#corporation-screen .corp-primary:disabled{opacity:.4}
 #corporation-screen .corp-region-switcher{background:#152c37f5;border-color:#627d83;border-radius:13px;gap:12px}#corporation-screen .corp-region-dot.active{background:#e8c788;box-shadow:0 0 0 3px #d4b87b2e,0 0 12px #d4b87b88}#corporation-screen .corp-region-dot.locked:after{content:'';position:absolute;left:3px;top:14px;width:5px;height:5px;border:1px solid #8da3ac;border-radius:1px;transform:none}
 #corporation-screen .corp-locked-region-card{background:#142934f4;border-color:#647f84;color:#e6eeed}
-@media(max-width:820px){#corporation-screen .corp-world-top{left:16px;top:14px;max-width:230px}#corporation-screen .corp-marker-card{padding:5px 6px;gap:4px}#corporation-screen .corp-marker-card .icon{width:22px;height:22px;font-size:13px}#corporation-screen .corp-marker-card b{font-size:10px}#corporation-screen .corp-marker-card small{display:none}#corporation-screen .corp-lock b{width:24px;height:24px;font-size:13px}#corporation-screen .corp-lock small{display:none}#corporation-screen .corp-world.region-zoomed:not(.campaign-active) .corp-side{top:auto;bottom:10px;max-height:62%;width:calc(100% - 20px);padding:14px}#corporation-screen .corp-world.campaign-active .corp-side{top:10px;bottom:10px;width:calc(100% - 20px)}#corporation-screen .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:scale(.48)}}
-@media(max-width:480px){#corporation-screen .corp-marker-card{flex-direction:column;text-align:center;padding:4px 5px}#corporation-screen .corp-marker.home{margin-top:-17px}#corporation-screen .corp-marker.europe{margin-top:16px}#corporation-screen .corp-marker-card b{font-size:9px;white-space:normal;max-width:83px}#corporation-screen .corp-marker.north-america .corp-marker-card b{max-width:72px}#corporation-screen .corp-world-top h1{font-size:19px}}
+@media(max-width:820px){#corporation-screen .corp-world-top{left:16px;top:14px;max-width:230px}#corporation-screen .corp-marker-card{padding:5px 6px;gap:4px}#corporation-screen .corp-marker-card .icon{width:22px;height:22px;font-size:13px}#corporation-screen .corp-marker-card b{font-size:10px}#corporation-screen .corp-marker-card small{display:none}#corporation-screen .corp-lock b{width:24px;height:24px;font-size:13px}#corporation-screen .corp-lock small{display:none}#corporation-screen .corp-world.region-zoomed:not(.campaign-active) .corp-side{top:auto;bottom:10px;max-height:62%;width:calc(100% - 20px);padding:14px}#corporation-screen .corp-world.campaign-active .corp-side{top:10px;bottom:10px;width:calc(100% - 20px)}}
+@media(max-width:480px){#corporation-screen .corp-marker-card{flex-direction:column;text-align:center;padding:4px 5px}#corporation-screen .corp-marker-card b{font-size:9px;white-space:normal;max-width:83px}#corporation-screen .corp-marker.north-america .corp-marker-card b{max-width:72px}#corporation-screen .corp-world-top h1{font-size:19px}}
 @media(prefers-reduced-motion:reduce){#corporation-screen .corp-map-stage,#corporation-screen .corp-marker,#corporation-screen .corp-marker-card,#corporation-screen .corp-side,#corporation-screen .corp-region-switcher,#corporation-screen .corp-locked-region-card{transition-duration:.08s!important;transition-delay:0s!important}.corp-city-window,.corp-route-signal,.corp-market-glow{animation:none!important}}
 #app:has(.corporation-nav) .stats>span:not(.hidden){display:inline-flex;align-items:center;gap:7px;white-space:nowrap}#app:has(.corporation-nav) .stats .ce-vector-icon{width:20px;height:20px;flex-shrink:0;color:#9bcfc0}#app:has(.corporation-nav) .stats #reputation .ce-vector-icon{color:#e8c788}
 @media(max-width:640px){#app:has(.corporation-nav) .stats{gap:7px;font-size:11px}#app:has(.corporation-nav) .stats>span:not(.hidden){gap:3px}#app:has(.corporation-nav) .stats .ce-vector-icon{width:13px;height:13px}#app:has(.corporation-nav) .brand{gap:3px;font-size:12px}#app:has(.corporation-nav) .brand small{display:none}}
@@ -56,7 +58,7 @@
 #corporation-screen .corp-marker-card .icon{background:#344f5b}
 #corporation-screen .corp-side{background:linear-gradient(150deg,#1d3043fa,#122335f7);border-color:#59758586}
 #corporation-screen .corp-region-switcher{background:#1b3042f5;border-color:#587181}
-@media(max-width:480px){#corporation-screen .corp-world-top{max-width:270px}#corporation-screen .corp-marker.home{margin-top:-23px}#corporation-screen .corp-marker.europe{margin-top:19px}}
+@media(max-width:480px){#corporation-screen .corp-world-top{max-width:270px}}
 @media(prefers-reduced-motion:reduce){.corp-hq-window,.corp-hq-indicator,.corp-hq-screenline,.corp-hq-operator,.corp-hq-lamp{animation:none!important}}
 
 /* Separate the neighbouring headquarters and Europe callouts without moving their map anchors. */
@@ -65,9 +67,11 @@
 @media(max-width:820px){#corporation-screen .corp-world:not(.region-zoomed) .corp-marker.home{margin-left:18px;margin-top:-17px}#corporation-screen .corp-world:not(.region-zoomed) .corp-marker.europe{margin-left:-14px;margin-top:13px}}
 @media(max-width:480px){#corporation-screen .corp-world:not(.region-zoomed) .corp-marker.home{margin-left:10px;margin-top:-26px}#corporation-screen .corp-world:not(.region-zoomed) .corp-marker.europe{margin-left:-15px;margin-top:17px}}
 
-/* Camera enlarges scene art, not interface labels. */
-#corporation-screen .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:scale(.28)}
-@media(max-width:820px){#corporation-screen .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:scale(.36)}}
+/* Labels remain crisp at normal CSS size in both views. */
+#corporation-screen .corp-world.region-zoomed .corp-marker.is-selected-region .corp-marker-card{transform:none}
+@media(prefers-reduced-motion:reduce){#corporation-screen .corp-map-stage.corp-map-arriving{animation:none}}
 @media(max-width:480px){
   #corporation-screen .corp-world:not(.region-zoomed) .corp-lock.south{margin-top:24px}
 }
+
+#corporation-screen .corp-world.region-zoomed .corp-marker:not(.is-selected-region){pointer-events:none}

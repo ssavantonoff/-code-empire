@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORPORATION_REGION_VIEW, MAP_WIDTH, MAP_HEIGHT, corporationCamera, corporationMapMarkup, mapPoint, syncCorporationMapVisual, regionMarkerStyle } from '../src/ui/corporationMapVisual.js';
+import { CORPORATION_REGION_VIEW, MAP_WIDTH, MAP_HEIGHT, corporationCamera, corporationCameraViewport, corporationMarkerPoint, corporationMapMarkup, mapPoint, syncCorporationMapVisual, regionMarkerStyle } from '../src/ui/corporationMapVisual.js';
 
 test('world camera preserves map aspect ratio and fits the entire world at desktop and mobile widths',()=>{
  for(const [width,height] of [[1440,748],[390,700],[820,550],[2560,640]]){
@@ -43,4 +43,20 @@ test('command centre includes separate environment, working operators and tablet
  assert.match(markup,/matrix\(\.8 \.15 -\.4 \.62 430 241\)/);
  assert.ok(markup.indexOf('class="corp-hq-room"')<markup.indexOf('class="corp-map-connections"'));
  assert.ok(markup.indexOf('class="corp-map-connections"')<markup.indexOf('class="corp-hq-foreground"'));
+});
+
+test('native-sized SVG viewport and unscaled HTML markers have identical scene coordinates',()=>{
+ for(const [width,height] of [[1440,748],[390,700],[820,550],[2560,640]]){
+  for(const mobile of [false,true])for(const region of [null,...Object.keys(CORPORATION_REGION_VIEW)]){
+   const camera=corporationCamera({width,height,region,targetX:width*.34,targetY:height*.28,mobile});
+   const [x,y,w,h]=corporationCameraViewport(camera,width,height);
+   assert.ok(Math.abs(w/h-width/height)<1e-10);
+   for(const [id,anchor] of Object.entries(CORPORATION_REGION_VIEW)){
+    const marker=corporationMarkerPoint(camera,id);
+    assert.ok(Math.abs(marker.x-(anchor.x*MAP_WIDTH-x)*width/w)<1e-8);
+    assert.ok(Math.abs(marker.y-(anchor.y*MAP_HEIGHT-y)*height/h)<1e-8);
+   }
+  }
+ }
+ assert.equal(corporationMarkerPoint(corporationCamera({width:1440,height:748}),'invalid'),null);
 });

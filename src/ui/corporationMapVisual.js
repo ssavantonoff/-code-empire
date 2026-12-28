@@ -45,3 +45,16 @@ export function corporationCamera({width,height,region=null,targetX=width/2,targ
  const y=cfg?targetY-cfg.y*fitted.height*scale:(height-fitted.height)/2;
  return {...fitted,x,y,scale};
 }
+
+// The SVG is rendered at the actual viewport size rather than compositing a small
+// raster layer and scaling it. Markers use this exact projection, in CSS pixels.
+export function corporationCameraViewport(camera,width,height){
+ const pixelsPerUnit=camera.width*camera.scale/MAP_WIDTH;
+ const pixelsPerUnitY=camera.height*camera.scale/MAP_HEIGHT;
+ return [-camera.x/pixelsPerUnit,-camera.y/pixelsPerUnitY,width/pixelsPerUnit,height/pixelsPerUnitY];
+}
+export function corporationMarkerPoint(camera,region){
+ const cfg=CORPORATION_REGION_VIEW[region];
+ if(!cfg)return null;
+ return {x:camera.x+cfg.x*camera.width*camera.scale,y:camera.y+cfg.y*camera.height*camera.scale};
+}

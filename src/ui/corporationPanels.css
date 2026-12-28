@@ -47,3 +47,120 @@
   #corporation-screen :is(.corp-card-action,.corp-asset-manage,.corp-deal-details,.corp-product-entry button,
   .corp-history-toggle):not(:disabled):hover {filter:brightness(1.11)}
 }
+
+/* Map-side panels use explicit control appearance even in WebKit. Their
+   styles formerly depended on UA buttons for most region/upgrade actions. */
+#corporation-screen #corp-side button:where(.corp-primary,.corp-home-buy,.corp-eu-dev-buy,.corp-close,
+  .corp-abort,.corp-plan-option,.corp-allocation-row button,.corp-strategies button,.corp-result button,
+  .corp-abort-actions button,.na-help-button,.na-strategy,.na-opportunity,.na-actions button) {
+  -webkit-appearance:none;
+  appearance:none;
+  background:#263c49;
+  border:1px solid #45616c;
+  border-radius:11px;
+  color:#e4edf0;
+  font-family:inherit;
+  font-weight:700;
+  line-height:1.35;
+  min-height:40px;
+  cursor:pointer;
+  transition:background-color .15s,border-color .15s,box-shadow .15s,transform .12s;
+}
+#corporation-screen #corp-side button:is(.corp-primary,.corp-home-buy,.corp-eu-dev-buy,.corp-result button) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.35em;
+  color:#112d2b;
+  background:#8cc9b9;
+  border-color:#aedbd0;
+  font-weight:800;
+  padding:12px 13px;
+  box-shadow:0 2px 6px #08171e33;
+}
+#corporation-screen #corp-side button:is(.corp-home-buy,.corp-eu-dev-buy) {
+  font-size:12px;
+  line-height:1.4;
+  padding:9px 10px;
+  white-space:nowrap;
+}
+#corporation-screen #corp-side .corp-eu-dev-buy {min-width:106px;min-height:38px}
+#corporation-screen #corp-side button:where(.corp-result button) {width:100%;margin-top:12px}
+#corporation-screen #corp-side button.corp-close {
+  display:grid;
+  place-items:center;
+  width:40px;
+  min-width:40px;
+  min-height:40px;
+  padding:0;
+  background:#1c3442;
+  color:#d5e6e9;
+  border-color:#456370;
+}
+#corporation-screen #corp-side button.corp-abort {
+  background:#3b2e38;
+  color:#ffc0bf;
+  border-color:#80515e;
+  padding:10px 12px;
+  margin-top:14px;
+  font-weight:700;
+}
+#corporation-screen #corp-side button:is(.corp-plan-option,.na-strategy,.na-opportunity).selected {
+  border-color:#83c1bb;
+  background:#2e4d54;
+  box-shadow:inset 0 0 0 1px #83c1bb;
+  color:#f0f8f6;
+}
+#corporation-screen #corp-side .corp-plan-option {padding:10px 6px;min-height:66px}
+#corporation-screen #corp-side .corp-plan-option > svg {font-size:20px;color:#a6d9cd}
+#corporation-screen #corp-side .corp-allocation-row button {min-height:32px}
+#corporation-screen #corp-side .corp-strategies button {
+  text-align:left;
+  padding:11px 12px;
+  white-space:normal;
+}
+#corporation-screen #corp-side .corp-abort-actions button {margin:0;padding:10px 9px;font-size:12px}
+#corporation-screen #corp-side button:is(.corp-primary,.corp-home-buy,.corp-eu-dev-buy,.corp-close,
+  .corp-abort,.corp-plan-option,.corp-allocation-row button,.corp-strategies button,.corp-result button,
+  .corp-abort-actions button,.na-help-button,.na-strategy,.na-opportunity,.na-actions button):disabled {
+  background:#293c49;
+  border-color:#405663;
+  color:#a0b2bd;
+  opacity:1;
+  cursor:not-allowed;
+  box-shadow:none;
+}
+@media (hover:hover) {
+  #corporation-screen #corp-side button:where(.corp-primary,.corp-home-buy,.corp-eu-dev-buy,.corp-close,
+    .corp-abort,.corp-plan-option,.corp-allocation-row button,.corp-strategies button,.corp-result button,
+    .corp-abort-actions button,.na-help-button,.na-strategy,.na-opportunity,.na-actions button):not(:disabled):hover {
+    background:#355360;border-color:#7297a1;
+  }
+  #corporation-screen #corp-side button:is(.corp-primary,.corp-home-buy,.corp-eu-dev-buy,.corp-result button):not(:disabled):hover {
+    background:#a1dbca;border-color:#d1ede4;
+  }
+  #corporation-screen #corp-side button.corp-abort:not(:disabled):hover {background:#543744;border-color:#bc7e83}
+}
+#corporation-screen #corp-side button:where(.corp-primary,.corp-home-buy,.corp-eu-dev-buy,.corp-close,
+  .corp-abort,.corp-plan-option,.corp-allocation-row button,.corp-strategies button,.corp-result button,
+  .corp-abort-actions button,.na-help-button,.na-strategy,.na-opportunity,.na-actions button):not(:disabled):active {
+  transform:translateY(1px);
+  box-shadow:inset 0 2px 4px #07182036;
+}
+#corporation-screen #corp-side button:focus-visible {outline:2px solid #e8c585;outline-offset:2px}
+#corporation-screen #corp-side .corp-side-head h2 .corp-vector-icon {color:#b4d8cf}
+#corporation-screen #corp-side .action-reason {
+  grid-column:1/-1;max-width:none;line-height:1.4;margin-top:5px;color:#c0cfd6;white-space:normal;
+}
+#corporation-screen #corp-side .corp-eu-dev-effect {white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+#corporation-screen #corp-side .corp-eu-dev-card.locked {opacity:1;filter:none;background:#20313f;border-color:#344958}
+#corporation-screen #corp-side .corp-eu-dev-card.locked :is(.corp-eu-dev-top,.corp-eu-dev-level) {color:#9aadb8}
+#corporation-screen #corp-side .corp-eu-dev-card.locked .corp-eu-dev-effect {color:#94b4a9}
+#corporation-screen #corp-side .corp-eu-dev-lock {color:#a7bac5;background:#2a3a47;border-color:#465963}
+@media(max-width:480px){
+  #corporation-screen #corp-side button:is(.corp-primary,.corp-home-buy,.corp-eu-dev-buy,.corp-abort) {min-height:44px}
+  #corporation-screen #corp-side .corp-eu-dev-card:not(.locked) {grid-template-columns:minmax(0,1fr)}
+  #corporation-screen #corp-side .corp-eu-dev-buy {width:100%;white-space:normal}
+  #corporation-screen #corp-side .corp-abort-actions {grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){#corporation-screen #corp-side button{transition:none}}
