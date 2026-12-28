@@ -54,6 +54,7 @@ const setHudIcon = (node, id, label) => { if(node.dataset.ceIcon !== id||!node.q
 // Decorative emoji are detached, not just drawn at font-size zero, in Freelancer.
 const navLabels = {office:'🏠',work:'📋',growth:'⬆️',team:'👥'};
 function syncFreelancerNavigation() {
+  if(state.stage==='corporation')return;
   const freelancer=illustrated(state.stage);
   for(const button of document.querySelectorAll('.bottom-nav button')){
     const leading=button.firstChild;
@@ -82,7 +83,7 @@ function enterStageEventCooldown(){resetEventTimer(!hasSeenEventByStage[state.st
 function pickRandomEvent(){const stage=state.stage,pool=RANDOM_EVENTS[stage]||[];if(!pool.length)return null;const seen=seenEventsByStage[stage];if(seen.size>=pool.length)seen.clear();let candidates=pool.filter(e=>!seen.has(e.id));if(candidates.length>1&&lastEventByStage[stage])candidates=candidates.filter(e=>e.id!==lastEventByStage[stage]);if(!candidates.length)candidates=pool.filter(e=>e.id!==lastEventByStage[stage]);const event=candidates[Math.floor(Math.random()*candidates.length)];seen.add(event.id);lastEventByStage[stage]=event.id;return event}
 function renderHud() {
   syncFreelancerNavigation();
-  if(illustrated(state.stage)){setHudIcon(money,'wallet',`${fmt(state.money)} ₽`);setHudIcon(rep,'reputation',`${state.reputation}%`);}
+  if(illustrated(state.stage)||state.stage==='corporation'){setHudIcon(money,'wallet',`${fmt(state.money)} ₽`);setHudIcon(rep,'reputation',`${state.reputation}%`);}
   else {delete money.dataset.ceIcon;delete rep.dataset.ceIcon;setText(money, `💰 ${fmt(state.money)} ₽`);setText(rep, `⭐ ${state.reputation}%`);}
   const chapter=document.querySelector('.freelancer-chapter');
   if(chapter&&illustrated(state.stage)){
@@ -90,7 +91,7 @@ function renderHud() {
     const [title,subtitle]=labels[state.stage];setText(chapter.querySelector('strong'),title);setText(chapter.querySelector('span'),subtitle);
     const button=$('#goals-button');if(!button.querySelector('.ce-vector-icon')){button.firstChild?.remove();button.insertAdjacentHTML('afterbegin',freelancerIcon('target'));}
   }
-  if (state.stage === 'corporation') {const button=$('#goals-button'),old=button.querySelector('.ce-vector-icon');if(old){old.remove();button.insertAdjacentText('afterbegin','🎯 ');}return;}
+  if (state.stage === 'corporation') return;
   if (state.stage === 'company') {idleBadge.classList.add('hidden');return;}
   const currentGoals = goals();
   setText(goalsShort, `${currentGoals.filter(goal => goal.ok).length}/${currentGoals.length}`);
@@ -440,7 +441,7 @@ function ensureDevPanel(){
 let dev=$('#dev-panel');if(dev)return dev;
 dev=document.createElement('div');dev.id='dev-panel';
 dev.style.cssText='position:fixed;right:16px;top:76px;z-index:9999;width:260px;padding:14px;border-radius:16px;background:rgba(15,18,28,.96);color:white;display:none';
-dev.innerHTML='<div><strong>🧪 DEV-панель</strong></div><div style="display:grid;gap:8px;margin-top:10px"><button data-dev="money">+100 000 ₽</button><button data-dev="rep">+10% репутации</button><button data-dev="event">Случайное событие</button><button data-dev="studio">Открыть студию</button><button data-dev="startup">Открыть стартап</button><button data-dev="reset">Сбросить прогресс</button></div>';
+dev.innerHTML='<div><strong>'+freelancerIcon('dev1')+' DEV-панель</strong></div><div style="display:grid;gap:8px;margin-top:10px"><button data-dev="money">+100 000 ₽</button><button data-dev="rep">+10% репутации</button><button data-dev="event">Случайное событие</button><button data-dev="studio">Открыть студию</button><button data-dev="startup">Открыть стартап</button><button data-dev="reset">Сбросить прогресс</button></div>';
 dev.addEventListener('click',e=>{
 const a=e.target?.dataset?.dev;
 if(a==='money')state.addMoney(100000);

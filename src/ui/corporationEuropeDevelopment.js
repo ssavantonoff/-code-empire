@@ -1,3 +1,4 @@
+import { corpIcon } from './corporationIcons.js';
 import { cashReason, setActionAvailability } from './actionAvailability.js';
 const BRANCHES={
   product:{icon:'📦',name:'Товар',desc:'Улучшает предложение Code Empire на европейском рынке.',effect:'+8% к базовому результату кампании за уровень',prices:[2_000_000,5_000_000,9_000_000]},
@@ -31,10 +32,10 @@ export function bindCorporationEuropeDevelopment(state){
     const unlocked=Number(state.corporationEuropeShare||0)>0;
     const cards=Object.entries(BRANCHES).map(([id,branch])=>{
       const level=current[id]||0,price=branch.prices[level],bars=[1,2,3].map(n=>`<i class="${n<=level?'on':''}"></i>`).join('');
-      const action=!unlocked?'<div class="corp-eu-dev-lock" title="Откроется после первой успешной кампании">🔒</div>':level<3?`<button class="corp-eu-dev-buy" data-corp-eu-buy="${id}" ${state.money<price?'disabled':''}>${fmt(price)} ₽</button>`:'<div class="corp-eu-dev-max">✓ Максимум</div>';
-      return `<div class="corp-eu-dev-card ${unlocked?'':'locked'}"><div class="corp-eu-dev-main"><div class="corp-eu-dev-top"><span class="icon">${branch.icon}</span><b class="corp-eu-dev-name">${branch.name}</b><span class="corp-eu-dev-level">${level}/3</span></div><div class="corp-eu-dev-effect">${branch.effect}</div><div class="corp-eu-dev-bars">${bars}</div></div>${action}</div>`;
+      const action=!unlocked?`<div class="corp-eu-dev-lock" title="Откроется после первой успешной кампании" aria-label="Заблокировано">${corpIcon('lock')}</div>`:level<3?`<button class="corp-eu-dev-buy" data-corp-eu-buy="${id}" ${state.money<price?'disabled':''}>${fmt(price)} ₽</button>`:`<div class="corp-eu-dev-max">${corpIcon('check')} Максимум</div>`;
+      return `<div class="corp-eu-dev-card ${unlocked?'':'locked'}"><div class="corp-eu-dev-main"><div class="corp-eu-dev-top"><span class="icon">${corpIcon(branch.icon)}</span><b class="corp-eu-dev-name">${branch.name}</b><span class="corp-eu-dev-level">${level}/3</span></div><div class="corp-eu-dev-effect">${branch.effect}</div><div class="corp-eu-dev-bars">${bars}</div></div>${action}</div>`;
     }).join('');
-    return `<div class="corp-eu-dev ${unlocked?'':'locked'}" data-corp-eu-dev-state="${unlocked?'unlocked':'locked'}"><div class="corp-eu-dev-head"><b>${unlocked?'📦':'🔒'} Развитие Европы</b><small class="${unlocked?'corp-eu-unlocked':''}">${unlocked?'✓ ДОСТУПНО':'НУЖНА ПЕРВАЯ ПОБЕДА'}</small></div><div class="corp-eu-dev-list">${cards}</div>${unlocked?`<div class="corp-eu-prep"><b>Подготовка:</b> Товар ${current.product}/3 · Продвижение ${current.promotion}/3 · Присутствие ${current.presence}/3</div>`:'<div class="corp-eu-lock-note">Заверши первую кампанию в Европе успешно, чтобы открыть развитие товара, продвижения и присутствия.</div>'}</div>`;
+    return `<div class="corp-eu-dev ${unlocked?'':'locked'}" data-corp-eu-dev-state="${unlocked?'unlocked':'locked'}"><div class="corp-eu-dev-head"><b>${corpIcon(unlocked?'product':'lock')} Развитие Европы</b><small class="${unlocked?'corp-eu-unlocked':''}">${unlocked?corpIcon('check')+' ДОСТУПНО':'НУЖНА ПЕРВАЯ ПОБЕДА'}</small></div><div class="corp-eu-dev-list">${cards}</div>${unlocked?`<div class="corp-eu-prep"><b>Подготовка:</b> Товар ${current.product}/3 · Продвижение ${current.promotion}/3 · Присутствие ${current.presence}/3</div>`:'<div class="corp-eu-lock-note">Заверши первую кампанию в Европе успешно, чтобы открыть развитие товара, продвижения и присутствия.</div>'}</div>`;
   }
 
   function getStartButton(){return document.getElementById('corp-start-europe');}

@@ -36,7 +36,7 @@ export function bindCompanyBusinessMilestone(state) {
 
   function corporationMarkup(){
     if(!state.companyBusinessCenterUnlocked||!finalGoalsReady())return'';
-    return `<div class="item-card" id="corporation-transition-card"><div class="item-main"><div class="item-icon">🌍</div><div><strong>Создать корпорацию</strong><small>Все требования Company выполнены. После создания корпорация получает 5 000 000 ₽ стартового капитала для первого выхода на мировой рынок.</small></div></div><div class="item-actions"><b>${fmt(CORPORATION_PRICE)} ₽</b><button id="create-corporation" ${state.money<CORPORATION_PRICE?'disabled':''}>Создать</button></div></div>`;
+    return `<div class="item-card" id="corporation-transition-card"><div class="item-main"><div class="item-icon">${freelancerIcon('globe')}</div><div><strong>Создать корпорацию</strong><small>Все требования Company выполнены. После создания корпорация получает 5 000 000 ₽ стартового капитала для первого выхода на мировой рынок.</small></div></div><div class="item-actions"><b>${fmt(CORPORATION_PRICE)} ₽</b><button id="create-corporation" ${state.money<CORPORATION_PRICE?'disabled':''}>Создать</button></div></div>`;
   }
   function bindCorporationButton(){content.querySelector('#create-corporation')?.addEventListener('click',()=>{
     if(!finalGoalsReady()||state.companyCorporationCreated||state.money<CORPORATION_PRICE)return;
@@ -44,7 +44,7 @@ export function bindCompanyBusinessMilestone(state) {
     panel.classList.add('hidden');
     window.dispatchEvent(new CustomEvent('corporation-transition-start'));
   });}
-  function renderGoalsPanel(){const goals=activeGoals(),second=state.companyBusinessCenterUnlocked;title.textContent='Цель главы';content.innerHTML=`<div class="goal-hero"><span>${second?'📡':'🏙️'}</span><div><small>IT-компания</small><h3>${second?'Подготовить IT-компанию к Corporation':'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((g,i)=>`<div class="goal ${g.ok?'done':''}" data-company-milestone-goal="${i}"><i>${freelancerIcon(g.ok?'check':'unchecked')}</i> <span>${g.text}</span></div>`).join('')}</div><p class="panel-note">${second?'15 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.':'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;bindCorporationButton();}
+  function renderGoalsPanel(){const goals=activeGoals(),second=state.companyBusinessCenterUnlocked;title.textContent='Цель главы';content.innerHTML=`<div class="goal-hero"><span>${freelancerIcon(second?'studio-cloud':'corporate')}</span><div><small>IT-компания</small><h3>${second?'Подготовить IT-компанию к Corporation':'Подготовить компанию к Центру развития'}</h3></div></div><div class="goal-list">${goals.map((g,i)=>`<div class="goal ${g.ok?'done':''}" data-company-milestone-goal="${i}"><i>${freelancerIcon(g.ok?'check':'unchecked')}</i> <span>${g.text}</span></div>`).join('')}</div><p class="panel-note">${second?'15 000 000 ₽ не входят в цели: после выполнения требований это отдельная инвестиция в переход к Corporation.':'Выполни эти условия, затем вручную открой Центр развития.'}</p>${corporationMarkup()}`;bindCorporationButton();}
   function refreshOpenGoalsPanel(goals){
     if(panel.classList.contains('hidden')||title.textContent!=='Цель главы'||panel.classList.contains('company-event-window'))return;
     const rows=content.querySelectorAll('[data-company-milestone-goal]');

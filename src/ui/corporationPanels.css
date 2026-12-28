@@ -1,0 +1,49 @@
+/* Shared panel surfaces for the atlas. All selectors are limited to Corporation. */
+#corporation-screen, .corporate-project-screen {
+  color-scheme: dark;
+  --corp-ink: #e6f0ee;
+  --corp-muted: #9eb4bc;
+  --corp-sea: #91d6c3;
+  --corp-edge: #38535c;
+}
+#corporation-screen .corp-section {
+  background: radial-gradient(ellipse at 68% 0%, #17313c 0, transparent 56%), #0b1823;
+  color: var(--corp-ink);
+}
+#corporation-screen .corp-section :is(.corp-section-kicker,.corp-asset-modal-kicker) {color: var(--corp-sea)}
+#corporation-screen :is(.corp-region-card,.corp-market-card,.corp-summary-card,.corp-deal-card) {
+  border-color: #314751;
+  background: linear-gradient(135deg,#192e38,#14242f);
+}
+#corporation-screen :is(.corp-card-head h3,.corp-section h1,.corp-section h2) .corp-vector-icon,
+.corporate-project-screen :is(h1,h2,.cp-kicker) .corp-vector-icon {color: var(--corp-sea)}
+#corporation-screen :is(.corp-section-note,.corp-section-lead) {color: var(--corp-muted)}
+#corporation-screen :is(.corp-market-dev-status) .corp-vector-icon {color: var(--corp-sea)}
+#corporation-screen :is(.corp-region-card,.corp-market-card,.corp-asset-card) button,
+#corporation-screen :is(.corp-deal-details,.corp-asset-manage,.corp-history-toggle,.corp-market-back,
+.corp-asset-upgrade-card button,.corp-asset-confirm button,.corp-product-entry button) {
+  border:1px solid var(--corp-edge);border-radius:8px;
+  background:#243c45;color:var(--corp-ink);font-family:inherit;cursor:pointer;
+}
+#corporation-screen :is(.corp-card-action,.corp-deal-option button,.corp-product-entry button,.corp-asset-manage) {
+  border:1px solid #78b9ad;background:#94cebf;color:#102726;border-radius:8px;
+  font-weight:750;
+}
+#corporation-screen :is(.corp-section,.corp-deal-modal,.corp-asset-modal) button:focus-visible,
+.corporate-project-screen button:focus-visible,.bottom-nav.corporation-nav button:focus-visible {
+  outline:2px solid #e8c585;outline-offset:2px;
+}
+#corporation-screen :is(.corp-section,.corp-deal-modal,.corp-asset-modal) button:disabled {
+  cursor:not-allowed;
+}
+#corporation-screen :is(.corp-card-action,.corp-market-dev button,.corp-product-entry button):disabled {
+  color:#b6c0c2;border-color:#485861;background:#26353c;
+}
+#corporation-screen .corp-deal-modal-close, #corporation-screen .corp-asset-modal-close,
+.corporate-project-screen .cp-close {
+  border:1px solid var(--corp-edge);color:#c3d6d7;background:#1a303d;
+}
+@media(hover:hover) {
+  #corporation-screen :is(.corp-card-action,.corp-asset-manage,.corp-deal-details,.corp-product-entry button,
+  .corp-history-toggle):not(:disabled):hover {filter:brightness(1.11)}
+}

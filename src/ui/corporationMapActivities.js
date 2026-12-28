@@ -1,3 +1,4 @@
+import { corpIcon } from './corporationIcons.js';
 const ACTIVITIES=[
   {icon:'🚚',title:'Срочная поставка',text:'Поймай момент, когда бегунок окажется как можно ближе к центру зоны.',game:'timing',reward:320_000,speed:[1.8,3.1],good:[34,66],perfect:[45,55]},
   {icon:'📦',title:'Срочный заказ',text:'Останови бегунок как можно точнее в центре зоны.',game:'timing',reward:280_000,speed:[2.1,3.4],good:[35,65],perfect:[46,54]},
@@ -67,24 +68,30 @@ export function bindCorporationMapActivities(state){
     const parent=inline?slot:root;
     if(!parent)return;
     if(active.button.parentElement!==parent)parent.appendChild(active.button);
-    active.button.textContent=inline?`${active.activity.icon} Задание: ${active.activity.title}`:active.activity.icon;
+    const mode=inline?'inline':'map';
+    if(active.button.dataset.presentation!==mode){
+      active.button.innerHTML=corpIcon(active.activity.icon);
+      if(inline)active.button.append(document.createTextNode(' Задание: '+active.activity.title));
+      active.button.setAttribute('aria-label','Задание: '+active.activity.title);
+      active.button.dataset.presentation=mode;
+    }
   }
   function cardBase(){screen()?.querySelector('.corp-map-activity-card')?.remove();const card=document.createElement('div');card.className='corp-map-activity-card';screen()?.querySelector('.corp-world')?.appendChild(card);return card;}
   function openGame(){if(!active)return;active.button.style.display='none';const game=active.activity.game;if(game==='timing')timingGame();else if(game==='targets')targetsGame();else if(game==='sequence')sequenceGame();else if(game==='memory')memoryGame();else routeGame();}
 
   function timingGame(){
-    const card=cardBase(),a=active.activity,good=a.good||[34,66],perfect=a.perfect||[45,55],speedRange=a.speed||[1.8,3.1];card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-mini-timing"><i class="corp-mini-zone-good" style="left:${good[0]}%;width:${good[1]-good[0]}%"></i><i class="corp-mini-zone-perfect" style="left:${perfect[0]}%;width:${perfect[1]-perfect[0]}%"></i><i class="corp-mini-runner"></i></div><div class="corp-mini-legend"><span class="perfect">Идеально</span><span class="good">Хорошо</span></div><button class="corp-mini-button">Остановить</button>`;
+    const card=cardBase(),a=active.activity,good=a.good||[34,66],perfect=a.perfect||[45,55],speedRange=a.speed||[1.8,3.1];card.innerHTML=`<h3>${corpIcon(a.icon)} ${a.title}</h3><p>${a.text}</p><div class="corp-mini-timing"><i class="corp-mini-zone-good" style="left:${good[0]}%;width:${good[1]-good[0]}%"></i><i class="corp-mini-zone-perfect" style="left:${perfect[0]}%;width:${perfect[1]-perfect[0]}%"></i><i class="corp-mini-runner"></i></div><div class="corp-mini-legend"><span class="perfect">Идеально</span><span class="good">Хорошо</span></div><button class="corp-mini-button">Остановить</button>`;
     const runner=card.querySelector('.corp-mini-runner'),stopButton=card.querySelector('.corp-mini-button');let pos=0,dir=1,speed=rand(...speedRange),ticks=0,stopped=false;
     miniTimer=setInterval(()=>{ticks++;if(ticks%28===0)speed=rand(...speedRange);pos+=dir*speed;if(pos>=98){pos=98;dir=-1}if(pos<=0){pos=0;dir=1}runner.style.left=`${pos}%`;},25);
     const stopNow=e=>{e.preventDefault();if(stopped)return;stopped=true;stopMini();if(pos>=perfect[0]&&pos<=perfect[1])finish('perfect',a.reward,'Идеальное попадание.');else if(pos>=good[0]&&pos<=good[1])finish('good',Math.round(a.reward*.6),'Хороший момент.');else finish('bad',Math.round(a.reward*.2),'Момент выбран неудачно, но часть результата сохранена.');};
     stopButton.addEventListener('pointerdown',stopNow);
   }
 
-  function targetsGame(){const card=cardBase(),a=active.activity,total=a.targets||4,duration=a.time||8;card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-mini-arena"></div><div class="corp-mini-status"><span>Найдено: <b>0/${total}</b></span><span>Время: <b>${duration}</b> сек</span></div>`;const arena=card.querySelector('.corp-mini-arena'),foundEl=card.querySelector('.corp-mini-status span:first-child b'),timeEl=card.querySelector('.corp-mini-status span:last-child b');let found=0,left=duration;function target(){arena.innerHTML='';const b=document.createElement('button');b.className='corp-mini-target';b.textContent='●';b.style.left=`${rand(5,84)}%`;b.style.top=`${rand(8,70)}%`;arena.appendChild(b);b.addEventListener('click',()=>{found++;foundEl.textContent=`${found}/${total}`;if(found>=total){stopMini();finish('perfect',a.reward,'Все точки собраны вовремя.');}else target();});}target();miniTimer=setInterval(()=>{left--;timeEl.textContent=left;if(left<=0){stopMini();const ratio=found/total;finish(ratio>=.7?'good':'bad',Math.round(a.reward*ratio*.6),`Успели собрать ${found} из ${total} точек.`);}},1000);}
+  function targetsGame(){const card=cardBase(),a=active.activity,total=a.targets||4,duration=a.time||8;card.innerHTML=`<h3>${corpIcon(a.icon)} ${a.title}</h3><p>${a.text}</p><div class="corp-mini-arena"></div><div class="corp-mini-status"><span>Найдено: <b>0/${total}</b></span><span>Время: <b>${duration}</b> сек</span></div>`;const arena=card.querySelector('.corp-mini-arena'),foundEl=card.querySelector('.corp-mini-status span:first-child b'),timeEl=card.querySelector('.corp-mini-status span:last-child b');let found=0,left=duration;function target(){arena.innerHTML='';const b=document.createElement('button');b.className='corp-mini-target';b.textContent='●';b.style.left=`${rand(5,84)}%`;b.style.top=`${rand(8,70)}%`;arena.appendChild(b);b.addEventListener('click',()=>{found++;foundEl.textContent=`${found}/${total}`;if(found>=total){stopMini();finish('perfect',a.reward,'Все точки собраны вовремя.');}else target();});}target();miniTimer=setInterval(()=>{left--;timeEl.textContent=left;if(left<=0){stopMini();const ratio=found/total;finish(ratio>=.7?'good':'bad',Math.round(a.reward*ratio*.6),`Успели собрать ${found} из ${total} точек.`);}},1000);}
 
   function sequenceGame(){
     const card=cardBase(),a=active.activity,options=[...a.steps,a.decoy].sort(()=>Math.random()-.5);let placed=[null,null,null],suppressClick=false;
-    card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-sequence-slots">${[0,1,2].map(i=>`<div class="corp-sequence-slot" data-slot="${i}">${i+1}</div>`).join('')}</div><div class="corp-sequence-pool">${options.map((x,i)=>`<button class="corp-sequence-chip" data-choice="${i}" data-value="${x}">${x}</button>`).join('')}</div><div class="corp-sequence-actions"><button data-seq-reset>Очистить</button><button data-seq-check disabled>Проверить</button></div>`;
+    card.innerHTML=`<h3>${corpIcon(a.icon)} ${a.title}</h3><p>${a.text}</p><div class="corp-sequence-slots">${[0,1,2].map(i=>`<div class="corp-sequence-slot" data-slot="${i}">${i+1}</div>`).join('')}</div><div class="corp-sequence-pool">${options.map((x,i)=>`<button class="corp-sequence-chip" data-choice="${i}" data-value="${x}">${x}</button>`).join('')}</div><div class="corp-sequence-actions"><button data-seq-reset>Очистить</button><button data-seq-check disabled>Проверить</button></div>`;
     const slots=[...card.querySelectorAll('.corp-sequence-slot')],chips=[...card.querySelectorAll('.corp-sequence-chip')],check=card.querySelector('[data-seq-check]');
     function render(){slots.forEach((s,i)=>{s.textContent=placed[i]||String(i+1);s.classList.toggle('filled',Boolean(placed[i]));});chips.forEach(c=>c.classList.toggle('used',placed.includes(c.dataset.value)));check.disabled=placed.some(x=>!x);}
     function place(value,index){const old=placed.indexOf(value);if(old>=0)placed[old]=null;placed[index]=value;render();}
@@ -105,7 +112,7 @@ export function bindCorporationMapActivities(state){
 
   function memoryGame(){
     const card=cardBase(),a=active.activity,length=a.memory||4,symbols=['●','▲','■','◆'],pattern=Array.from({length},()=>Math.floor(Math.random()*4));let input=[],ready=false;
-    card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-memory-board">${symbols.map((s,i)=>`<button class="corp-memory-key" data-memory="${i}" disabled>${s}</button>`).join('')}</div><div class="corp-memory-caption">Смотри внимательно…</div>`;
+    card.innerHTML=`<h3>${corpIcon(a.icon)} ${a.title}</h3><p>${a.text}</p><div class="corp-memory-board">${symbols.map((s,i)=>`<button class="corp-memory-key" data-memory="${i}" disabled>${s}</button>`).join('')}</div><div class="corp-memory-caption">Смотри внимательно…</div>`;
     const keys=[...card.querySelectorAll('.corp-memory-key')],caption=card.querySelector('.corp-memory-caption');
     pattern.forEach((value,i)=>{later(()=>keys[value]?.classList.add('show'),500+i*650);later(()=>keys[value]?.classList.remove('show'),850+i*650);});
     later(()=>{ready=true;keys.forEach(k=>k.disabled=false);caption.textContent=`Повтори сигнал · 0/${length}`;},500+length*650);
@@ -124,7 +131,7 @@ export function bindCorporationMapActivities(state){
     if(Math.random()>.5)points=points.map(([x,y])=>[100-x,y]);
     if(Math.random()>.5)points=points.map(([x,y])=>[x,100-y]);
     let reached=0,drawing=false,current=null;
-    card.innerHTML=`<h3>${a.icon} ${a.title}</h3><p>${a.text}</p><div class="corp-route-arena"><svg class="corp-route-svg"><polyline class="corp-route-line" points=""></polyline></svg>${points.map(([x,y],i)=>`<span class="corp-route-point ${i===0?'next':''}" data-route="${i}" style="left:${x}%;top:${y}%">${i+1}</span>`).join('')}</div><div class="corp-route-help">Зажми 1 и веди курсор через 2 → ${count}. Не отпускай линию.</div>`;
+    card.innerHTML=`<h3>${corpIcon(a.icon)} ${a.title}</h3><p>${a.text}</p><div class="corp-route-arena"><svg class="corp-route-svg"><polyline class="corp-route-line" points=""></polyline></svg>${points.map(([x,y],i)=>`<span class="corp-route-point ${i===0?'next':''}" data-route="${i}" style="left:${x}%;top:${y}%">${i+1}</span>`).join('')}</div><div class="corp-route-help">Зажми 1 и веди курсор через 2 → ${count}. Не отпускай линию.</div>`;
     const arena=card.querySelector('.corp-route-arena'),line=card.querySelector('.corp-route-line'),dots=[...card.querySelectorAll('.corp-route-point')];
     const local=ev=>{const r=arena.getBoundingClientRect();return [ev.clientX-r.left,ev.clientY-r.top,r];};
     const redraw=(mouse=null)=>{const r=arena.getBoundingClientRect(),coords=[];for(let i=0;i<reached;i++)coords.push(`${points[i][0]/100*r.width},${points[i][1]/100*r.height}`);if(mouse&&drawing)coords.push(`${mouse[0]},${mouse[1]}`);line.setAttribute('points',coords.join(' '));dots.forEach((d,i)=>{d.classList.toggle('done',i<reached);d.classList.toggle('next',i===reached);});};
@@ -134,7 +141,7 @@ export function bindCorporationMapActivities(state){
     arena.addEventListener('pointerdown',ev=>{if(drawing||reached>0)return;const [x,y,r]=local(ev),first=points[0],px=first[0]/100*r.width,py=first[1]/100*r.height;if(Math.hypot(x-px,y-py)>24)return;ev.preventDefault();drawing=true;reached=1;redraw([x,y]);document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);});
   }
 
-  function finish(level,reward,note){stopMini();document.querySelector('.corp-sequence-ghost')?.remove();if(!active)return;if(!state.completeEuropeMapActivity(active.sequence,reward,rand(8000,14000))){clear();return;}const card=screen()?.querySelector('.corp-map-activity-card');const title=level==='perfect'?'✓ Идеально':level==='good'?'✓ Хорошо':'◔ Неудачно';if(card)card.innerHTML=`<div class="corp-mini-result ${level}"><b>${title}</b><p>${note}</p><strong>+${Math.round(reward).toLocaleString('ru-RU')} ₽</strong></div>`;active.button.remove();active=null;setTimeout(()=>card?.remove(),1500);}
+  function finish(level,reward,note){stopMini();document.querySelector('.corp-sequence-ghost')?.remove();if(!active)return;if(!state.completeEuropeMapActivity(active.sequence,reward,rand(8000,14000))){clear();return;}const card=screen()?.querySelector('.corp-map-activity-card');const title=level==='perfect'?corpIcon('check')+' Идеально':level==='good'?corpIcon('check')+' Хорошо':corpIcon('clock')+' Неудачно';if(card)card.innerHTML=`<div class="corp-mini-result ${level}"><b>${title}</b><p>${note}</p><strong>+${Math.round(reward).toLocaleString('ru-RU')} ₽</strong></div>`;active.button.remove();active=null;setTimeout(()=>card?.remove(),1500);}
 
   function tick(){if(!campaignRunning()){if(active||screen()?.querySelector('.corp-map-activity-card,.corp-map-activity-hint'))clear();return;}if(document.hidden)return;ensureHint();if(active)attachMarker();else spawn();}
   setInterval(tick,500);window.addEventListener('corporation-campaign-state-changed',()=>{if(!campaignRunning())clear();});window.addEventListener('stage-change',()=>{if(!campaignRunning())clear();});

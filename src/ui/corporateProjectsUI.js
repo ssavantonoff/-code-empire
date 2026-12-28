@@ -1,3 +1,4 @@
+import { corpIcon } from './corporationIcons.js';
 import { cashReason, setActionAvailability } from './actionAvailability.js';
 import {
   CORPORATE_PROJECT_CONFIG,
@@ -107,17 +108,17 @@ export function bindCorporateProjectsUI(state) {
     const temporary = employeeTemporaryTask(current, employee.id);
     const selected = selectedEmployee === employee.id ? ' selected' : '';
     const role = current.assignments[employee.id];
-    return `<button class="cp-employee${selected}${temporary ? ' busy' : ''}" draggable="true" data-cp-employee="${employee.id}" title="${temporary ? 'Временно занят' : 'Универсальный сотрудник'}" aria-label="${temporary ? 'Временно занятый сотрудник' : 'Сотрудник'}"><span class="cp-role-badge ${role || ''}">👤</span></button>`;
+    return `<button class="cp-employee${selected}${temporary ? ' busy' : ''}" draggable="true" data-cp-employee="${employee.id}" title="${temporary ? 'Временно занят' : 'Универсальный сотрудник'}" aria-label="${temporary ? 'Временно занятый сотрудник' : 'Сотрудник'}"><span class="cp-role-badge ${role || ''}">${corpIcon('junior')}</span></button>`;
   }
 
   function requirementText(requires) {
-    return Object.entries(requires).map(([role, count]) => `${PROJECT_ROLES[role].icon} ${PROJECT_ROLES[role].name} ×${count}`).join(' · ');
+    return Object.entries(requires).map(([role, count]) => `${corpIcon(PROJECT_ROLES[role].icon)} ${PROJECT_ROLES[role].name} ×${count}`).join(' · ');
   }
 
   function assignedMarkup(current, task) {
     if (!task.assigned.length) return '<div class="cp-assigned"><small>Никто не назначен</small></div>';
     return `<div class="cp-assigned">${task.assigned.map(id => {
-      return `<button class="cp-return" data-cp-return="${id}" title="Вернуть сотрудника к основной роли" aria-label="Вернуть сотрудника">👤</button>`;
+      return `<button class="cp-return" data-cp-return="${id}" title="Вернуть сотрудника к основной роли" aria-label="Вернуть сотрудника">${corpIcon('junior')}</button>`;
     }).join('')}</div>`;
   }
 
@@ -127,8 +128,8 @@ export function bindCorporateProjectsUI(state) {
     const staffing = taskHasFullStaffing(current, problem);
     const severityClass = problem.severity >= 67 ? 'critical' : problem.severity >= 34 ? 'serious' : 'neutral';
     return `<article class="cp-event problem ${severityClass} cp-task-target" data-event-key="problem:${problem.id}" data-task-target="problem:${problem.id}">
-      <div class="cp-event-top"><b class="cp-event-title">${definition.icon} ${definition.name}</b><span data-problem-status>${stateLabel}</span></div>
-      <div class="cp-event-meta" data-event-meta>${requirementText(problem.requires)} · ${staffing ? 'исправление идёт' : problem.assigned.length ? 'нужен полный состав' : 'ухудшается'}</div>
+      <div class="cp-event-top"><b class="cp-event-title">${corpIcon(definition.icon)} ${definition.name}</b><span data-problem-status>${stateLabel}</span></div>
+      <div class="cp-event-meta" data-event-meta>${requirementText(problem.requires)} · <span data-event-state>${staffing ? 'исправление идёт' : problem.assigned.length ? 'нужен полный состав' : 'ухудшается'}</span></div>
       <div class="cp-meter"><i data-event-progress style="width:${problem.severity}%"></i></div>${assignedMarkup(current, problem)}
     </article>`;
   }
@@ -137,8 +138,8 @@ export function bindCorporateProjectsUI(state) {
     const progress = Math.min(100, opportunity.progress / opportunity.duration * 100);
     const working = taskHasFullStaffing(current, opportunity);
     return `<article class="cp-event opportunity ${working ? 'working' : ''} cp-task-target" data-event-key="opportunity:${opportunity.id}" data-task-target="opportunity:${opportunity.id}">
-      <div class="cp-event-top"><b class="cp-event-title">${opportunity.icon} ${opportunity.name}</b><span data-opportunity-status>${working ? `В работе — ${Math.round(progress)}%` : `Окно возможности: ${Math.max(0, Math.ceil(opportunity.lifetime))} сек`}</span></div>
-      <div class="cp-event-meta" data-event-meta>${requirementText(opportunity.requires)} · ${working ? 'таймер остановлен, команда выполняет задачу' : opportunity.progress > 0 ? 'выполнение остановлено, прогресс снижается' : 'ожидает команду'}</div>
+      <div class="cp-event-top"><b class="cp-event-title">${corpIcon(opportunity.icon)} ${opportunity.name}</b><span data-opportunity-status>${working ? `В работе — ${Math.round(progress)}%` : `Окно возможности: ${Math.max(0, Math.ceil(opportunity.lifetime))} сек`}</span></div>
+      <div class="cp-event-meta" data-event-meta>${requirementText(opportunity.requires)} · <span data-event-state>${working ? 'таймер остановлен, команда выполняет задачу' : opportunity.progress > 0 ? 'выполнение остановлено, прогресс снижается' : 'ожидает команду'}</span></div>
       <div class="cp-meter"><i data-event-progress style="width:${progress}%"></i></div>${assignedMarkup(current, opportunity)}
     </article>`;
   }
@@ -149,7 +150,7 @@ export function bindCorporateProjectsUI(state) {
     const progress = Math.min(100, task.progress / task.duration * 100);
     const closeToEnd = PROJECT_PHASES[current.phase].end - current.readiness < 2 && task.progress > 0;
     return `<article class="cp-event special cp-task-target" data-event-key="special:${task.id}" data-task-target="special:${task.id}">
-      <div class="cp-event-top"><b class="cp-event-title">${task.icon} ${task.name}</b><span>До конца этапа</span></div>
+      <div class="cp-event-top"><b class="cp-event-title">${corpIcon(task.icon)} ${task.name}</b><span>До конца этапа</span></div>
       <div class="cp-event-meta">${requirementText(task.requires)} · ${taskHasFullStaffing(current, task) ? 'выполняется' : 'необязательная задача'}</div>
       ${closeToEnd ? '<div class="cp-warning">Этап почти завершён: незаконченная специальная задача будет потеряна.</div>' : ''}
       <div class="cp-meter"><i data-event-progress style="width:${progress}%"></i></div>${assignedMarkup(current, task)}
@@ -161,7 +162,7 @@ export function bindCorporateProjectsUI(state) {
   }
 
   function strategyScreen(current) {
-    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Новый продукт · Code Empire</div><h1>Выберите стратегию Code Cloud</h1><p>Стратегия фиксируется до релиза. Внутренние коэффициенты скрыты — ориентируйтесь на стиль управления и риски.</p><div class="cp-strategies">${Object.entries(PROJECT_STRATEGIES).map(([id, strategy]) => `<button class="cp-strategy" data-cp-strategy="${id}"><span>${strategy.icon}</span><strong>${strategy.name}</strong><small>${strategy.description}</small></button>`).join('')}</div><div class="cp-actions"><button data-cp-close>Закрыть окно</button><button class="cp-danger" data-cp-cancel>Отменить проект</button></div></div></div>`;
+    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Новый продукт · Code Empire</div><h1>Выберите стратегию Code Cloud</h1><p>Стратегия фиксируется до релиза. Внутренние коэффициенты скрыты — ориентируйтесь на стиль управления и риски.</p><div class="cp-strategies">${Object.entries(PROJECT_STRATEGIES).map(([id, strategy]) => `<button class="cp-strategy" data-cp-strategy="${id}"><span>${corpIcon(strategy.icon)}</span><strong>${strategy.name}</strong><small>${strategy.description}</small></button>`).join('')}</div><div class="cp-actions"><button data-cp-close>Закрыть окно</button><button class="cp-danger" data-cp-cancel>Отменить проект</button></div></div></div>`;
   }
 
   function distributionScreen(current) {
@@ -172,12 +173,12 @@ export function bindCorporateProjectsUI(state) {
     const tutorial = tutorialText(current);
     const finalDistribution = current.readiness >= 100;
     return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">${finalDistribution ? 'Разработка завершена' : `Этап ${current.phase} из 4`}</div><h1>${finalDistribution ? 'Финальная подготовка к релизу' : phase.name}</h1><p>${finalDistribution ? 'Готовность зафиксирована на 100%. Перераспределите команду для проверки, систем, продвижения и решения оставшихся проблем.' : phase.priority}</p>
-      ${tutorial ? `<div class="cp-tutorial">💡 ${tutorial}</div>` : ''}
+      ${tutorial ? `<div class="cp-tutorial">${corpIcon('idea')} ${tutorial}</div>` : ''}
       ${knownProblems.length ? `<div class="cp-phase-problems"><b>Активные проблемы сохранятся:</b> ${knownProblems.map(item => item.name).join(', ')}. Временные назначения нужно сделать заново после старта этапа.</div>` : ''}
       <div class="cp-pool" data-role-target=""><small>Свободная команда · ${pool.length}</small><div class="cp-employees">${pool.map(employee => employeeChip(employee, current, true)).join('')}</div></div>
       <div class="cp-team">${Object.entries(PROJECT_ROLES).map(([role, data]) => {
         const employees = current.employees.filter(employee => current.assignments[employee.id] === role);
-        return `<div class="cp-role role-${role}${selectedEmployee ? ' selected' : ''}" data-role-target="${role}"><div class="cp-role-head"><b>${data.icon} ${data.name}</b><span>${employees.length}</span></div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current, true)).join('')}</div></div>`;
+        return `<div class="cp-role role-${role}${selectedEmployee ? ' selected' : ''}" data-role-target="${role}"><div class="cp-role-head"><b>${corpIcon(data.icon)} ${data.name}</b><span>${employees.length}</span></div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current, true)).join('')}</div></div>`;
       }).join('')}</div>
       <div class="cp-distribution-summary">Распределено ${assigned}/10. Нулевое назначение разрешено: на поздних этапах готовность может расти за счёт других направлений.</div>
       <div class="cp-actions"><button class="cp-primary" data-cp-confirm-distribution ${assigned === 10 ? '' : 'disabled'}>${finalDistribution ? 'Продолжить подготовку' : 'Начать этап'}</button></div>
@@ -198,16 +199,16 @@ export function bindCorporateProjectsUI(state) {
     ].filter(Boolean).join('');
     const nexoraStatus = nexoraStatusText(current);
     const completeLabel = current.readiness >= 100 ? 'Разработка завершена' : phase.name;
-    return `<div class="cp-shell"><header class="cp-header"><div class="cp-header-main"><div class="cp-kicker">${PROJECT_STRATEGIES[current.strategy].icon} ${PROJECT_STRATEGIES[current.strategy].name} · этап ${current.phase}/4</div><h1>☁️ Code Cloud</h1></div><div class="cp-header-meta"><span class="cp-pill">${completeLabel}</span><span class="cp-pill"><b data-cp-readiness-text>${current.readiness.toFixed(1)}%</b> готово</span></div>${current.readiness >= 100 ? '<button class="cp-primary" data-cp-redistribute>Перераспределить команду</button>' : ''}${current.readiness >= 80 ? '<button class="cp-primary cp-release" data-cp-release>Выпустить продукт</button>' : ''}<button class="cp-danger" data-cp-cancel>Отменить</button><button class="cp-close" data-cp-close>✕</button></header>
+    return `<div class="cp-shell"><header class="cp-header"><div class="cp-header-main"><div class="cp-kicker">${corpIcon(PROJECT_STRATEGIES[current.strategy].icon)} ${PROJECT_STRATEGIES[current.strategy].name} · этап ${current.phase}/4</div><h1>${corpIcon('studio-cloud')} Code Cloud</h1></div><div class="cp-header-meta"><span class="cp-pill">${completeLabel}</span><span class="cp-pill"><b data-cp-readiness-text>${current.readiness.toFixed(1)}%</b> готово</span></div>${current.readiness >= 100 ? '<button class="cp-primary" data-cp-redistribute>Перераспределить команду</button>' : ''}${current.readiness >= 80 ? '<button class="cp-primary cp-release" data-cp-release>Выпустить продукт</button>' : ''}<button class="cp-danger" data-cp-cancel>Отменить</button><button class="cp-close" data-cp-close aria-label="Закрыть">${corpIcon('close')}</button></header>
       <div class="cp-body"><div class="cp-readiness"><i data-cp-readiness-bar style="width:${current.readiness}%"></i></div>${current.phase >= 3 && current.readiness < 100 ? `<div class="cp-tutorial" style="margin-top:10px"><b>${current.phase === 3 ? 'Фокус этапа: готовность к запуску' : 'Фокус этапа: финальная проверка'}</b><br>${phase.priority}</div>` : ''}
       ${reportLines.length ? `<div class="cp-report"><b>Пока вас не было</b>${reportLines.map(line => `<div>• ${line}</div>`).join('')}</div>` : ''}
-      ${tutorial ? `<div class="cp-tutorial">💡 ${tutorial}</div>` : ''}
+      ${tutorial ? `<div class="cp-tutorial">${corpIcon('idea')} ${tutorial}</div>` : ''}
       <div class="cp-stats"><div class="cp-stat"><small>Уверенность в качестве</small><b data-cp-confidence>${qualitative(qualityConfidence(current))}</b></div><div class="cp-metric" title="Показывает готовность инфраструктуры выдержать запуск и нагрузку аудитории."><div class="cp-metric-head"><span>Техническая готовность ⓘ</span><b data-cp-metric-label="technical">${qualitative(current.technicalReadiness)}</b></div><div class="cp-metric-bar"><i data-cp-metric-bar="technical" style="width:${current.technicalReadiness}%"></i></div></div><div class="cp-metric" title="Показывает текущий интерес рынка к Code Cloud и влияет на результат запуска."><div class="cp-metric-head"><span>Интерес аудитории ⓘ</span><b data-cp-metric-label="audience">${qualitative(current.audience)}</b></div><div class="cp-metric-bar"><i data-cp-metric-bar="audience" style="width:${current.audience}%"></i></div></div></div>
       <div class="cp-main-grid"><div><section class="cp-card"><div class="cp-card-head"><div><h2>Команда</h2><small>10 универсальных сотрудников · роли фиксируются до конца этапа</small></div></div><div class="cp-team">${Object.entries(PROJECT_ROLES).map(([role, data]) => {
         const employees = current.employees.filter(employee => current.assignments[employee.id] === role);
         const active = counts[role];
         const status = employees.length === 0 ? `${data.name} остановлена` : active < employees.length ? `Работают ${active} из ${employees.length}` : active >= 4 ? 'Высокая эффективность' : active >= 2 ? 'Умеренная эффективность' : 'Низкая эффективность';
-        return `<div class="cp-role role-${role}"><div class="cp-role-head"><b>${data.icon} ${data.name}</b><span>${active}/${employees.length}</span></div><div class="cp-role-status">${status}</div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current)).join('')}</div></div>`;
+        return `<div class="cp-role role-${role}"><div class="cp-role-head"><b>${corpIcon(data.icon)} ${data.name}</b><span>${active}/${employees.length}</span></div><div class="cp-role-status">${status}</div><div class="cp-employees">${employees.map(employee => employeeChip(employee, current)).join('')}</div></div>`;
       }).join('')}</div></section>
       <section class="cp-card cp-events-panel" style="margin-top:12px"><div class="cp-card-head"><div><h2>События проекта</h2><small>Выберите сотрудника, затем карточку задачи — или перетащите его</small></div></div><div class="cp-events">${eventCards || '<div class="cp-empty">Сейчас команда работает по плану. Новых событий нет.</div>'}</div></section></div>
       <aside><section class="cp-card cp-news-panel"><div class="cp-card-head"><div><h3>Новости рынка</h3><small>${current.nexora.started ? 'Точный прогресс конкурента скрыт' : 'Внешних угроз пока не обнаружено'}</small></div></div>${current.nexora.started ? `<div class="cp-nexora-status"><small>ТЕКУЩИЙ СТАТУС NEXORA</small><strong data-cp-nexora-status>${nexoraStatus}</strong></div>` : ''}<div class="cp-news">${current.news.length ? current.news.slice(0, 8).map(item => `<div class="cp-news-item" data-news-id="${item.id}">${item.text}</div>`).join('') : '<div class="cp-empty">Значимых новостей пока нет.</div>'}</div></section></aside></div></div></div>`;
@@ -224,7 +225,7 @@ export function bindCorporateProjectsUI(state) {
   }
 
   function startConfirmScreen() {
-    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Новый продукт</div><h1>Создать Code Cloud?</h1><div class="cp-start-price"><span>Инвестиция при запуске</span><b>2 500 000 ₽</b></div><p>Сначала выберите подход. До нажатия кнопки запуска деньги не списываются, а проект не создаётся.</p><div class="cp-strategies">${Object.entries(PROJECT_STRATEGIES).map(([id, strategy]) => `<button class="cp-strategy ${selectedStartStrategy === id ? 'selected' : ''}" data-cp-start-strategy="${id}"><span>${strategy.icon}</span><strong>${strategy.name}</strong><small>${strategy.description}</small></button>`).join('')}</div><div class="cp-actions"><button data-cp-close>Отмена</button><button class="cp-primary" data-cp-start ${!selectedStartStrategy || state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Начать разработку — 2.5m</button></div></div></div>`;
+    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Новый продукт</div><h1>Создать Code Cloud?</h1><div class="cp-start-price"><span>Инвестиция при запуске</span><b>2 500 000 ₽</b></div><p>Сначала выберите подход. До нажатия кнопки запуска деньги не списываются, а проект не создаётся.</p><div class="cp-strategies">${Object.entries(PROJECT_STRATEGIES).map(([id, strategy]) => `<button class="cp-strategy ${selectedStartStrategy === id ? 'selected' : ''}" data-cp-start-strategy="${id}"><span>${corpIcon(strategy.icon)}</span><strong>${strategy.name}</strong><small>${strategy.description}</small></button>`).join('')}</div><div class="cp-actions"><button data-cp-close>Отмена</button><button class="cp-primary" data-cp-start ${!selectedStartStrategy || state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Начать разработку — 2.5m</button></div></div></div>`;
   }
 
   function cancelConfirmScreen(current) {
@@ -240,12 +241,12 @@ export function bindCorporateProjectsUI(state) {
   }
 
   function resultScreen(current, releasedProduct) {
-    return `<div class="cp-center"><div class="cp-modal"><div class="cp-result-icon">☁️</div><div class="cp-kicker">Результат релиза</div><h1>${releasedProduct.categoryName}</h1><p>${releaseSummaryText(releasedProduct)}</p><div class="cp-result-grid"><div><small>Product Value</small><b>${fmt(releasedProduct.productValue)} ₽</b></div><div><small>Пассивный доход</small><b>+${fmt(releasedProduct.incomePerSecond)} ₽/сек</b></div><div><small>Репутация</small><b>${releasedProduct.reputationChange > 0 ? '+' : ''}${releasedProduct.reputationChange}%</b></div></div><p>Product Value — стоимость актива и не добавляется в наличные деньги.</p><button class="cp-primary" data-cp-close style="width:100%">Вернуться в Code Empire</button></div></div>`;
+    return `<div class="cp-center"><div class="cp-modal"><div class="cp-result-icon">${corpIcon('studio-cloud')}</div><div class="cp-kicker">Результат релиза</div><h1>${releasedProduct.categoryName}</h1><p>${releaseSummaryText(releasedProduct)}</p><div class="cp-result-grid"><div><small>Product Value</small><b>${fmt(releasedProduct.productValue)} ₽</b></div><div><small>Пассивный доход</small><b>+${fmt(releasedProduct.incomePerSecond)} ₽/сек</b></div><div><small>Репутация</small><b>${releasedProduct.reputationChange > 0 ? '+' : ''}${releasedProduct.reputationChange}%</b></div></div><p>Product Value — стоимость актива и не добавляется в наличные деньги.</p><button class="cp-primary" data-cp-close style="width:100%">Вернуться в Code Empire</button></div></div>`;
   }
 
   function productDetailsScreen(releasedProduct) {
     const strategy = PROJECT_STRATEGIES[releasedProduct.strategy];
-    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Активный продукт</div><h1>☁️ Code Cloud</h1><p>${releaseSummaryText(releasedProduct)}</p><div class="cp-result-grid"><div><small>Итог запуска</small><b>${releasedProduct.categoryName}</b></div><div><small>Стратегия</small><b>${strategy?.name || '—'}</b></div><div><small>Готовность при релизе</small><b>${Number(releasedProduct.readiness).toFixed(1)}%</b></div><div><small>Уверенность в качестве</small><b>${qualitative(releasedProduct.qualityConfidence)}</b></div><div><small>Техническая готовность</small><b>${qualitative(releasedProduct.technicalReadiness)}</b></div><div><small>Интерес аудитории</small><b>${qualitative(releasedProduct.audience)}</b></div><div><small>Product Value</small><b>${fmt(releasedProduct.productValue)} ₽</b></div><div><small>Доход</small><b>+${fmt(releasedProduct.incomePerSecond)} ₽/сек</b></div></div><button class="cp-primary" data-cp-close style="width:100%">Закрыть</button></div></div>`;
+    return `<div class="cp-center"><div class="cp-modal"><div class="cp-kicker">Активный продукт</div><h1>${corpIcon('studio-cloud')} Code Cloud</h1><p>${releaseSummaryText(releasedProduct)}</p><div class="cp-result-grid"><div><small>Итог запуска</small><b>${releasedProduct.categoryName}</b></div><div><small>Стратегия</small><b>${strategy?.name || '—'}</b></div><div><small>Готовность при релизе</small><b>${Number(releasedProduct.readiness).toFixed(1)}%</b></div><div><small>Уверенность в качестве</small><b>${qualitative(releasedProduct.qualityConfidence)}</b></div><div><small>Техническая готовность</small><b>${qualitative(releasedProduct.technicalReadiness)}</b></div><div><small>Интерес аудитории</small><b>${qualitative(releasedProduct.audience)}</b></div><div><small>Product Value</small><b>${fmt(releasedProduct.productValue)} ₽</b></div><div><small>Доход</small><b>+${fmt(releasedProduct.incomePerSecond)} ₽/сек</b></div></div><button class="cp-primary" data-cp-close style="width:100%">Закрыть</button></div></div>`;
   }
 
   function renderOverlay() {
@@ -313,7 +314,7 @@ export function bindCorporateProjectsUI(state) {
       card.classList.remove('neutral', 'serious', 'critical');
       card.classList.add(problem.severity >= 67 ? 'critical' : problem.severity >= 34 ? 'serious' : 'neutral');
       card.querySelector('[data-problem-status]').textContent = status;
-      card.querySelector('[data-event-meta]').textContent = `${requirementText(problem.requires)} · ${staffing ? 'исправление идёт' : problem.assigned.length ? 'нужен полный состав' : 'ухудшается'}`;
+      card.querySelector('[data-event-state]').textContent = staffing ? 'исправление идёт' : problem.assigned.length ? 'нужен полный состав' : 'ухудшается';
       card.querySelector('[data-event-progress]').style.width = `${problem.severity}%`;
     }
     for (const opportunity of current.opportunities) {
@@ -322,7 +323,7 @@ export function bindCorporateProjectsUI(state) {
       const progress = Math.min(100, opportunity.progress / opportunity.duration * 100);
       card.classList.toggle('working', working);
       card.querySelector('[data-opportunity-status]').textContent = working ? `В работе — ${Math.round(progress)}%` : `Окно возможности: ${Math.max(0, Math.ceil(opportunity.lifetime))} сек`;
-      card.querySelector('[data-event-meta]').textContent = `${requirementText(opportunity.requires)} · ${working ? 'таймер остановлен, команда выполняет задачу' : opportunity.progress > 0 ? 'выполнение остановлено, прогресс снижается' : 'ожидает команду'}`;
+      card.querySelector('[data-event-state]').textContent = working ? 'таймер остановлен, команда выполняет задачу' : opportunity.progress > 0 ? 'выполнение остановлено, прогресс снижается' : 'ожидает команду';
       card.querySelector('[data-event-progress]').style.width = `${progress}%`;
     }
     if (current.specialTask && !current.specialTask.completed) {
@@ -380,7 +381,15 @@ export function bindCorporateProjectsUI(state) {
     }
     const attention = current.phaseState === 'distribution' || Boolean(current.majorEvent?.pending);
     const status = current.majorEvent?.pending ? 'Требуется управленческое решение' : current.phaseState === 'distribution' ? current.readiness >= 100 ? 'Нужно финальное распределение команды' : 'Нужно распределить команду на новый этап' : current.readiness >= 100 ? 'Разработка завершена · можно выпускать' : `${PROJECT_PHASES[current.phase]?.name || 'Разработка'} · ${current.readiness.toFixed(1)}%`;
-    miniCard.innerHTML = `<strong>☁️ Code Cloud${attention ? ' · требуется внимание' : ''}</strong><small>${status}</small><div class="cp-mini-progress"><i style="width:${current.readiness}%"></i></div>`;
+    if (!miniCard.firstElementChild) {
+      miniCard.innerHTML = `<strong>${corpIcon('studio-cloud')} <span></span></strong><small></small><div class="cp-mini-progress"><i></i></div>`;
+    }
+    const label = 'Code Cloud' + (attention ? ' · требуется внимание' : '');
+    const heading = miniCard.querySelector('strong span'), detail = miniCard.querySelector('small');
+    if (heading.textContent !== label) heading.textContent = label;
+    if (detail.textContent !== status) detail.textContent = status;
+    const bar = miniCard.querySelector('.cp-mini-progress i'), width = current.readiness + '%';
+    if (bar.style.width !== width) bar.style.width = width;
     miniCard.classList.toggle('attention', attention);
     miniCard.classList.remove('hidden');
   }
@@ -404,11 +413,11 @@ export function bindCorporateProjectsUI(state) {
     existing?.remove();
     let content;
     if (releasedProduct) {
-      content = `<h3>Продукты компании</h3><p>Постоянные продукты Code Empire.</p><div class="corp-product-entry"><strong>☁️ Code Cloud</strong><small>Активный продукт · ${releasedProduct.categoryName}<br>Стоимость ${fmt(releasedProduct.productValue)} ₽ · +${fmt(releasedProduct.incomePerSecond)} ₽/сек</small><button data-cp-product-details>Открыть детали</button></div>`;
+      content = `<h3>Продукты компании</h3><p>Постоянные продукты Code Empire.</p><div class="corp-product-entry"><strong>${corpIcon('studio-cloud')} Code Cloud</strong><small>Активный продукт · ${releasedProduct.categoryName}<br>Стоимость ${fmt(releasedProduct.productValue)} ₽ · +${fmt(releasedProduct.incomePerSecond)} ₽/сек</small><button data-cp-product-details>Открыть детали</button></div>`;
     } else if (current) {
-      content = `<h3>Corporate Projects</h3><p>Один активный проект может продолжать работу в фоне.</p><div class="corp-product-entry"><strong>☁️ Code Cloud</strong><small>${current.status === 'strategy' ? 'Ожидает выбора стратегии' : `${PROJECT_PHASES[current.phase]?.name || 'Разработка'} · ${current.readiness.toFixed(1)}%`}</small><button data-cp-open>Открыть проект</button></div>`;
+      content = `<h3>Corporate Projects</h3><p>Один активный проект может продолжать работу в фоне.</p><div class="corp-product-entry"><strong>${corpIcon('studio-cloud')} Code Cloud</strong><small>${current.status === 'strategy' ? 'Ожидает выбора стратегии' : `${PROJECT_PHASES[current.phase]?.name || 'Разработка'} · ${current.readiness.toFixed(1)}%`}</small><button data-cp-open>Открыть проект</button></div>`;
     } else {
-      content = `<h3>Новый продукт</h3><p>Создайте первый постоянный продукт Code Empire.</p><div class="corp-product-entry"><strong>☁️ Code Cloud</strong><small>Облачная платформа · инвестиция 2 500 000 ₽</small><button data-cp-create ${state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Создать продукт</button></div>`;
+      content = `<h3>Новый продукт</h3><p>Создайте первый постоянный продукт Code Empire.</p><div class="corp-product-entry"><strong>${corpIcon('studio-cloud')} Code Cloud</strong><small>Облачная платформа · инвестиция 2 500 000 ₽</small><button data-cp-create ${state.money < CORPORATE_PROJECT_CONFIG.investment ? 'disabled' : ''}>Создать продукт</button></div>`;
     }
     host.insertAdjacentHTML('beforeend', `<section class="corp-products-block" data-cp-mode="${modeKey}">${content}</section>`);
     const createButton = host.querySelector('[data-cp-create]');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameState } from '../src/game/GameState.js';
 import { COMPANY_STATIONS, companyLayout, companyProject, companyVisualState } from '../src/game/companyVisual.js';
-import { companyIconKey } from '../src/ui/companyVisualIcons.js';
+import { companyIconKey, companyIcon, setCompanyIcon } from '../src/ui/companyVisualIcons.js';
 import { freelancerIcon } from '../src/ui/freelancerIcons.js';
 
 test('Company visual state follows real department, specialization, task and business progression, including reload', t=>{
@@ -48,4 +48,18 @@ test('Company department positions stay separate and mobile layout reserves spac
 test('Company business, events and department symbols use distinct shared SVG icons',()=>{
   for(const symbol of ['🏙️','📊','☁️','🛡️','🔒','🧠','🤝','🎧','🚨','🏆','📑','🧪','📣','🖥️','✅'])
     assert.notEqual(freelancerIcon(companyIconKey(symbol)),freelancerIcon('generic'),symbol);
+});
+
+test('Company locked goals and completion badges update SVG without rebuilding unchanged icon nodes',()=>{
+  let html='',writes=0;
+  const node={dataset:{},get innerHTML(){return html},set innerHTML(value){html=value;writes++},querySelector(){return html.includes('ce-vector-icon')?{}:null}};
+  setCompanyIcon(node,'unchecked');assert.equal(html,freelancerIcon('unchecked'));assert.equal(writes,1);
+  // Passive income updates can refresh the same goal repeatedly.
+  for(let i=0;i<20;i++)setCompanyIcon(node,'unchecked');
+  assert.equal(writes,1);
+  setCompanyIcon(node,'check');assert.equal(html,freelancerIcon('check'));assert.equal(writes,2);
+  setCompanyIcon(node,'lock');assert.equal(html,freelancerIcon('lock'));assert.equal(writes,3);
+  assert.equal(companyIcon('💻'),freelancerIcon('laptop2'));
+  assert.equal(companyIcon('☕'),freelancerIcon('coffee'));
+  assert.equal(companyIcon('🎧'),freelancerIcon('headset'));
 });

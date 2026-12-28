@@ -1,3 +1,5 @@
+import { freelancerIcon } from './freelancerIcons.js';
+import { companyIcon } from './companyVisualIcons.js';
 const MAX_TASKS = 5;
 const URGENT_CHANCE = 0.25;
 const URGENT_MS = 60_000;
@@ -236,7 +238,7 @@ export function bindCompanyTasks(state) {
       const task = taskById(element.dataset.taskDeadline);
       if (!task || !task.urgent) return;
       const seconds = Math.max(0, Math.ceil((task.expiresAt - Date.now()) / 1000));
-      element.textContent = `🔴 Срочная · ${seconds} сек`;
+      const label=element.querySelector('.task-status-label');if(label&&label.textContent!==`Срочная · ${seconds} сек`)label.textContent=`Срочная · ${seconds} сек`;
     });
   }
 
@@ -266,7 +268,7 @@ export function bindCompanyTasks(state) {
     setTaskOpen(false);
     updateButton();
     panelTitle.textContent = 'Задача выполнена';
-    panelContent.innerHTML = `<div class="task-result ${correct ? 'success' : 'partial'}"><div class="task-result-icon">${correct ? '✅' : '⚠️'}</div><h3>${correct ? 'Решение верное' : 'Решение неидеальное'}</h3><p>${correct ? 'Команда получила полный эффект.' : 'Компания всё равно получила уменьшенный бонус.'}</p><div class="task-reward">${category.icon} ${reward}</div><button class="primary" id="back-to-company-tasks">К списку задач</button></div>`;
+    panelContent.innerHTML = `<div class="task-result ${correct ? 'success' : 'partial'}"><div class="task-result-icon">${freelancerIcon(correct?'check':'warning')}</div><h3>${correct ? 'Решение верное' : 'Решение неидеальное'}</h3><p>${correct ? 'Команда получила полный эффект.' : 'Компания всё равно получила уменьшенный бонус.'}</p><div class="task-reward">${companyIcon(category.icon)} <span>${reward}</span></div><button class="primary" id="back-to-company-tasks">К списку задач</button></div>`;
     document.querySelector('#back-to-company-tasks')?.addEventListener('click', renderList);
   }
 
@@ -279,7 +281,7 @@ export function bindCompanyTasks(state) {
     panel.classList.remove('hidden');
     panelTitle.textContent = task.template.title;
     const category = CATEGORY[task.template.role];
-    panelContent.innerHTML = `<div class="goal-hero"><span>${category.icon}</span><div><small>${category.name}${task.urgent ? ' · срочная задача' : ''}</small><h3>${task.template.title}</h3></div></div><div class="task-difficulty">Сложность: <b>${DIFFICULTY_NAME[task.difficulty]}</b></div><p class="panel-note">${task.variant.context}</p><div class="task-question"><strong>${task.template.prompt}</strong><div class="task-options">${task.variant.options.map((option, index) => `<button data-task-answer="${index}">${option}</button>`).join('')}</div></div><button class="task-back" id="task-back">← Назад к очереди</button>`;
+    panelContent.innerHTML = `<div class="goal-hero"><span>${companyIcon(category.icon)}</span><div><small>${category.name}${task.urgent ? ' · срочная задача' : ''}</small><h3>${task.template.title}</h3></div></div><div class="task-difficulty">Сложность: <b>${DIFFICULTY_NAME[task.difficulty]}</b></div><p class="panel-note">${task.variant.context}</p><div class="task-question"><strong>${task.template.prompt}</strong><div class="task-options">${task.variant.options.map((option, index) => `<button data-task-answer="${index}">${option}</button>`).join('')}</div></div><button class="task-back" id="task-back">← Назад к очереди</button>`;
     panelContent.querySelectorAll('[data-task-answer]').forEach(button => button.addEventListener('click', () => resolveTask(uid, Number(button.dataset.taskAnswer))));
     document.querySelector('#task-back')?.addEventListener('click', renderList);
   }
@@ -291,11 +293,11 @@ export function bindCompanyTasks(state) {
     setActiveNav();
     panel.classList.remove('hidden');
     panelTitle.textContent = 'Задачи';
-    panelContent.innerHTML = `<div class="goal-hero"><span>📋</span><div><small>Рабочая очередь · ${tasks.length}/${MAX_TASKS}</small><h3>Текущие дела компании</h3></div></div><p class="panel-note">Задачи появляются сами и не останавливают контракты. Сложность растёт вместе с уровнем соответствующего отдела.</p>${tasks.length ? `<div class="card-list">${tasks.map(task => {
+    panelContent.innerHTML = `<div class="goal-hero"><span>${freelancerIcon('pm')}</span><div><small>Рабочая очередь · ${tasks.length}/${MAX_TASKS}</small><h3>Текущие дела компании</h3></div></div><p class="panel-note">Задачи появляются сами и не останавливают контракты. Сложность растёт вместе с уровнем соответствующего отдела.</p>${tasks.length ? `<div class="card-list">${tasks.map(task => {
       const category = CATEGORY[task.template.role];
-      const urgency = task.urgent ? `<small data-task-deadline="${task.uid}">🔴 Срочная</small>` : '<small>🟢 Обычная</small>';
-      return `<div class="item-card company-task-card"><div class="item-main"><div class="item-icon">${category.icon}</div><div><strong>${task.template.title}</strong><small>${category.name} · ${DIFFICULTY_NAME[task.difficulty]}</small>${urgency}</div></div><div class="item-actions"><button data-open-task="${task.uid}">Решить</button></div></div>`;
-    }).join('')}</div>` : '<div class="task-empty"><span>☕</span><strong>Сейчас очередь пуста</strong><small>Новые задачи появятся автоматически.</small></div>'}`;
+      const urgency = task.urgent ? `<small data-task-deadline="${task.uid}">${freelancerIcon('status-dot')}<span class="task-status-label">Срочная</span></small>` : `<small class="task-normal">${freelancerIcon('status-dot')}<span>Обычная</span></small>`;
+      return `<div class="item-card company-task-card"><div class="item-main"><div class="item-icon">${companyIcon(category.icon)}</div><div><strong>${task.template.title}</strong><small>${category.name} · ${DIFFICULTY_NAME[task.difficulty]}</small>${urgency}</div></div><div class="item-actions"><button data-open-task="${task.uid}">Решить</button></div></div>`;
+    }).join('')}</div>` : `<div class="task-empty"><span>${freelancerIcon('coffee')}</span><strong>Сейчас очередь пуста</strong><small>Новые задачи появятся автоматически.</small></div>`}`;
     panelContent.querySelectorAll('[data-open-task]').forEach(button => button.addEventListener('click', () => renderTask(button.dataset.openTask)));
     updateUrgentLabels();
   }

@@ -1,21 +1,17 @@
+import './corporationPanels.css';
+import { setCorporationNav } from './corporationIcons.js';
 export function bindCorporationNavigationGuard(state){
   const nav=document.querySelector('.bottom-nav');
   if(!nav)return;
 
   const style=document.createElement('style');
   style.textContent=`
-    .bottom-nav.corporation-nav button{font-size:0}
-    .bottom-nav.corporation-nav button span{display:none!important}
-    .bottom-nav.corporation-nav button::before{display:block;font-size:18px;line-height:1.1;color:inherit}
-    .bottom-nav.corporation-nav button::after{display:block;margin-top:3px;font-size:12px;line-height:1.15;color:inherit}
-    .bottom-nav.corporation-nav button[data-tab="office"]::before{content:'🌍'}
-    .bottom-nav.corporation-nav button[data-tab="office"]::after{content:'Мир'}
-    .bottom-nav.corporation-nav button[data-tab="work"]::before{content:'📍'}
-    .bottom-nav.corporation-nav button[data-tab="work"]::after{content:'Рынки'}
-    .bottom-nav.corporation-nav button[data-tab="growth"]::before{content:'🏆'}
-    .bottom-nav.corporation-nav button[data-tab="growth"]::after{content:attr(data-deals-label)}
-    .bottom-nav.corporation-nav button[data-tab="team"]::before{content:'🏢'}
-    .bottom-nav.corporation-nav button[data-tab="team"]::after{content:'Активы'}
+    .bottom-nav.corporation-nav button:not(.hidden){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;font-size:12px}
+    .bottom-nav.corporation-nav button::before,.bottom-nav.corporation-nav button::after{content:none}
+    .bottom-nav.corporation-nav button>.corp-vector-icon{display:block;width:21px;height:21px;color:#93acb6}
+    .bottom-nav.corporation-nav button.active>.corp-vector-icon{color:#8ed4bd}
+    .bottom-nav.corporation-nav button>span{display:block;margin:0;font-size:12px;line-height:1.15}
+    @media(max-width:600px){.bottom-nav.corporation-nav{gap:4px}.bottom-nav.corporation-nav button{flex:1;padding-inline:3px}}
   `;
   document.head.appendChild(style);
 
@@ -24,8 +20,8 @@ export function bindCorporationNavigationGuard(state){
     nav.classList.toggle('corporation-nav',active);
     if(active){
       nav.querySelector('button[data-tab="team"]')?.classList.remove('hidden');
-      const dealsButton=nav.querySelector('button[data-tab="growth"]');
-      if(dealsButton&&!dealsButton.dataset.dealsLabel)dealsButton.dataset.dealsLabel='Сделки';
+      const pending=state.corporationDeals?.pendingOffers?.length||0;
+      nav.querySelectorAll('button').forEach(button=>setCorporationNav(button,pending));
     }
   }
 

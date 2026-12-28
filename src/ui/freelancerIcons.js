@@ -65,6 +65,11 @@ const shapes = {
   'enterprise-demo':'<rect x="8" y="3" width="8" height="13" rx="4"/><path d="M5 12a7 7 0 0 0 14 0M12 19v3m-4 0h8"/>',
   'integration-request':'<path d="M10 7V4m4 3V4M7 7h10v4a5 5 0 0 1-10 0zm5 9v5M2 12h2m16 0h2"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+  'status-dot':'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+  coffee:'<path d="M4 10h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zm13 1h2a2 2 0 0 1 0 4h-2M7 3v4m4-4v4m4-4v4M3 22h15"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/>',
+  headset:'<path d="M4 14V11a8 8 0 0 1 16 0v3M4 12h3v7H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 1-2m16 0h-3v7h2a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-2M18 19c0 2-3 3-6 3"/>',
+  return:'<path d="m9 6-5 5 5 5M4 11h10a5 5 0 0 1 0 10"/>',
   generic: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8"/>'
 };
 export const freelancerIcon = (name) => `<svg class="ce-vector-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${shapes[name] ?? shapes.generic}</svg>`;

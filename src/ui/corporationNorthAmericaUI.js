@@ -1,3 +1,4 @@
+import { corpIcon } from './corporationIcons.js';
 import { CURRENT_NORTH_AMERICA_INTRO_VERSION } from '../game/northAmericaRules.js';
 import {
   NORTH_AMERICA_SEGMENT_LABELS as SEGMENT_LABELS, NORTH_AMERICA_STRATEGY_LABELS as STRATEGY_LABELS,
@@ -70,8 +71,8 @@ export function northAmericaPanelMarkup(view, ui = {}) {
   if (view.unlocked && view.introSeenVersion < CURRENT_NORTH_AMERICA_INTRO_VERSION) mode = 'help';
   else if (view.result && !['milestone', 'help'].includes(mode)) mode = 'result';
   if (!view.unlocked) mode = 'locked';
-  const header = `<div class="corp-side-head na-header"><div><div class="corp-kicker">CORPORATION · РЫНОК</div><h2>🌎 Северная Америка</h2></div><div class="na-header-actions">${mode !== 'help' && mode !== 'locked' ? '<button class="na-help-button" data-na-action="help" aria-label="? Как играть" title="Как играть">?</button>' : ''}<button class="corp-close" data-na-action="close" aria-label="Закрыть">✕</button></div></div>`;
-  if (mode === 'locked') body = '<div class="corp-locked-panel">🔒<p>Нужно: репутация Code Empire 40 и две успешные кампании в Европе.</p></div>';
+  const header = `<div class="corp-side-head na-header"><div><div class="corp-kicker">CORPORATION · РЫНОК</div><h2>${corpIcon('globe')} Северная Америка</h2></div><div class="na-header-actions">${mode !== 'help' && mode !== 'locked' ? '<button class="na-help-button" data-na-action="help" aria-label="? Как играть" title="Как играть">?</button>' : ''}<button class="corp-close" data-na-action="close" aria-label="Закрыть">${corpIcon('close')}</button></div></div>`;
+  if (mode === 'locked') body = `<div class="corp-locked-panel">${corpIcon('lock')}<p>Нужно: репутация Code Empire 40 и две успешные кампании в Европе.</p></div>`;
   else if (mode === 'help') body = helpMarkup();
   else if (mode === 'strategy') body = `<h3>Стратегия квартала</h3><div class="na-strategies">${Object.entries(view.strategies).map(([id, strategy]) => `<button class="na-strategy ${ui.selectedStrategy === id ? 'selected' : ''}" data-na-action="select-strategy" data-na-strategy="${id}" aria-pressed="${ui.selectedStrategy === id}"><b>${STRATEGY_LABELS[id]}</b><small>Все возможности направления «${SEGMENT_LABELS[strategy.segment]}» дают +20% позиции в этом квартале.</small></button>`).join('')}</div><p class="corp-note">Стратегия действует только в этом квартале.<br>Другие направления всё равно можно развивать.</p><button class="corp-primary" data-na-action="start" ${ui.selectedStrategy ? '' : 'disabled'}>Начать квартал</button>`;
   else if (mode === 'quarter') body = quarterMarkup(view, ui);

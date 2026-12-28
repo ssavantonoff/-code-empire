@@ -1,3 +1,4 @@
+import { companyIcon } from './companyVisualIcons.js';
 import { cashReason, setActionAvailability } from './actionAvailability.js';
 const SPECIAL_UPGRADES = [
   { id:'company-rnd-lab', icon:'🧪', name:'R&D лаборатория', role:'engineering', price:1_500_000, text:'Усиливает Продукт в Центре развития на 12%.' },
@@ -35,7 +36,7 @@ export function bindCompanyV3(state) {
     let section=content.querySelector('#company-special-upgrades');
     if(!section){
       section=document.createElement('div');section.id='company-special-upgrades';section.className='company-special-upgrades';
-      section.innerHTML=`<div class="company-special-upgrades-title">СПЕЦИАЛИЗАЦИЯ ОТДЕЛОВ · ${specialBoughtCount()}/3</div><div class="card-list">${SPECIAL_UPGRADES.map(upgrade=>{const bought=state.purchases.has(upgrade.id);return `<div class="item-card"><div class="item-main"><div class="item-icon">${upgrade.icon}</div><div><strong>${upgrade.name}</strong><small>${upgrade.text}</small></div></div><div class="item-actions"><b data-special-price>${bought?'Куплено':`${fmt(upgrade.price)} ₽`}</b><button data-company-special-upgrade="${upgrade.id}" ${(bought||state.money<upgrade.price)?'disabled':''}>${bought?'✓':'Улучшить'}</button></div></div>`;}).join('')}</div>`;
+      section.innerHTML=`<div class="company-special-upgrades-title">СПЕЦИАЛИЗАЦИЯ ОТДЕЛОВ · ${specialBoughtCount()}/3</div><div class="card-list">${SPECIAL_UPGRADES.map(upgrade=>{const bought=state.purchases.has(upgrade.id);return `<div class="item-card"><div class="item-main"><div class="item-icon">${companyIcon(upgrade.icon)}</div><div><strong>${upgrade.name}</strong><small>${upgrade.text}</small></div></div><div class="item-actions"><b data-special-price>${bought?'Куплено':`${fmt(upgrade.price)} ₽`}</b><button data-company-special-upgrade="${upgrade.id}" ${(bought||state.money<upgrade.price)?'disabled':''}>${bought?'✓':'Улучшить'}</button></div></div>`;}).join('')}</div>`;
       content.appendChild(section);
       section.querySelectorAll('[data-company-special-upgrade]').forEach(button=>button.addEventListener('click',()=>{const upgrade=SPECIAL_UPGRADES.find(item=>item.id===button.dataset.companySpecialUpgrade);if(!upgrade||state.purchases.has(upgrade.id))return;if(state.buy(upgrade.id,upgrade.price,()=>{})){const heading=content.querySelector('.company-special-upgrades-title');if(heading)heading.textContent=`СПЕЦИАЛИЗАЦИЯ ОТДЕЛОВ · ${specialBoughtCount()}/3`;refreshSpecialAvailability();}}));
     }

@@ -175,3 +175,12 @@
 .company-visual #panel.company-event-window .company-event-countdown-bar{background:var(--company-event-accent)}
 @media(min-width:821px){.company-visual .game-shell:has(.panel.company-event-window:not(.hidden)) .project-card{left:calc((100% + 456px)/2)}}
 @media(max-width:820px){.company-visual #panel.company-event-window{left:12px;right:12px;top:auto;bottom:10px;width:auto;max-height:72%}.company-visual .bottom-nav{gap:4px;padding-inline:5px}.company-visual .bottom-nav button{flex:1;padding:7px 2px}.company-visual .bottom-nav span{font-size:clamp(9px,2.3vw,12px)}}
+/* Company status icons stay SVG even when the underlying progress changes. */
+.company-visual .task-reward:has(.ce-vector-icon){display:flex;align-items:center;justify-content:center;gap:8px;background:#263a42;border:1px solid #40575e}
+.company-visual .task-reward .ce-vector-icon{width:24px;height:24px;color:inherit}
+.company-visual .task-empty .ce-vector-icon{width:32px;height:32px;color:#a8c7c8}
+.company-visual .company-task-card [data-task-deadline],.company-visual .company-task-card .task-normal{display:flex;align-items:center;gap:5px}
+.company-visual .company-task-card [data-task-deadline] .ce-vector-icon,.company-visual .company-task-card .task-normal .ce-vector-icon{width:13px;height:13px}
+.company-visual .company-task-card .task-normal{color:#a8d7b8}
+.company-visual .business-tutorial-list .ce-vector-icon,.company-visual .business-point .ce-vector-icon{width:18px;height:18px;margin-right:5px;color:#a8d7d1}
+.company-visual .business-stage-head>.ce-vector-icon{color:#91a7b3}
